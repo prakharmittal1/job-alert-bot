@@ -1,0 +1,112 @@
+company,tier,region,careers_url,ats,token,confidence,notes
+Tower Research Capital,0-quant,India,https://www.tower-research.com/open-positions/,detect,tower-research,verify,Gurugram; may use Greenhouse
+Optiver,0-quant,India/EU,https://optiver.com/working-at-optiver/career-opportunities/,detect,optiver,verify,Mumbai + Amsterdam
+Graviton Research Capital,0-quant,India,https://www.gravitontrading.com/careers.html,detect,graviton,verify,Gurgaon; likely custom board
+D.E. Shaw,0-quant,India,https://www.deshaw.com/careers,detect,deshaw,verify,Hyderabad/Gurgaon; custom board
+Citadel Securities,0-quant,India/Global,https://www.citadelsecurities.com/careers/,detect,citadelsecurities,verify,custom/Greenhouse
+Jane Street,0-quant,Global,https://www.janestreet.com/join-jane-street/open-roles/,detect,janestreet,verify,custom board
+Quadeye,0-quant,India,https://www.quadeye.com/careers,detect,quadeye,verify,Gurgaon
+AlphaGrep,0-quant,India,https://www.alpha-grep.com/careers/,detect,alphagrep,verify,domain unverified
+NK Securities,0-quant,India,https://www.nksecurities.com/careers,detect,nksecurities,verify,domain unverified
+Binance,0-quant,Remote,https://www.binance.com/en/careers,detect,binance,verify,crypto; custom
+CoinSwitch,0-quant,India,https://coinswitch.co/in/careers,detect,coinswitch,verify,crypto
+Google,1-india-global,India/Canada/EU,https://www.google.com/about/careers/applications/jobs/results/,custom,google,high,Custom board (careers.google.com) - needs its own fetcher
+Microsoft,1-india-global,India/Canada/EU,https://jobs.careers.microsoft.com/global/en/search,custom,microsoft,high,Custom board
+Adobe,1-india-global,India,https://careers.adobe.com/us/en/search-results,workday,adobe,med,Workday tenant
+Atlassian,1-india-global,India/EU,https://www.atlassian.com/company/careers/all-jobs,custom,atlassian,ok,Public JSON listings endpoint; fetch_atlassian()
+NVIDIA,1-india-global,India/Global,https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite,workday,nvidia,high,Workday (verified)
+Apple,1-india-global,India,https://jobs.apple.com/en-us/search,custom,apple,high,Custom board
+Salesforce,1-india-global,India,https://careers.salesforce.com/en/jobs/,custom,salesforce,med,Custom (Radancy)
+Airbnb,1-india-global,India/EU,https://careers.airbnb.com/positions/,greenhouse,airbnb,med,Greenhouse
+Autodesk,1-india-global,India,https://www.autodesk.com/careers/overview,workday,autodesk,med,Workday
+Akamai,1-india-global,India,https://akamaicareers.inflightcloud.com/search,custom,akamai,verify,vendor board
+VMware,1-india-global,India,https://careers.broadcom.com/,workday,broadcom,med,Now Broadcom
+Intuit,1-india-global,India,https://www.intuit.com/careers/find-a-job/,workday,intuit,med,Workday
+BlackRock,1-india-global,India,https://careers.blackrock.com/,workday,blackrock,med,Workday
+Fidelity,1-india-global,India,https://jobs.fidelity.com/,custom,fidelity,verify,custom
+LinkedIn,1-india-global,India/EU,https://www.linkedin.com/jobs/linkedin-jobs,custom,linkedin,med,Microsoft-owned; own board
+Uber,1-india-global,India/EU/Canada,https://www.uber.com/us/en/careers/list/,custom,uber,med,Custom board
+ServiceNow,1-india-global,India,https://careers.servicenow.com/jobs/,smartrecruiters,servicenow,med,SmartRecruiters
+Stripe,1-india-global,India/EU/Remote,https://stripe.com/jobs/search,greenhouse,stripe,high,Greenhouse (verified)
+Databricks,1-india-global,India/EU,https://www.databricks.com/company/careers/open-positions,greenhouse,databricks,high,Greenhouse (verified)
+Confluent,1-india-global,India/Remote,https://careers.confluent.io/jobs,ashby,confluent,ok,Verified 2026-08-03
+Snowflake,1-india-global,India,https://careers.snowflake.com/us/en/search-results,workday,snowflake,med,Workday
+MongoDB,1-india-global,India/Remote,https://www.mongodb.com/company/careers/teams/engineering,greenhouse,mongodb,med,Greenhouse
+American Express,1-india-global,India,https://aexp.eightfold.ai/careers,custom,amex,verify,Eightfold
+Rubrik,1-india-global,India,https://www.rubrik.com/company/careers,greenhouse,rubrik,med,Greenhouse
+Nutanix,1-india-global,India,https://nutanix.eightfold.ai/careers,custom,nutanix,verify,Eightfold
+Arista Networks,1-india-global,India,https://www.arista.com/en/careers,custom,arista,verify,custom
+Goldman Sachs,1-india-global,India,https://www.goldmansachs.com/careers/students/programs,custom,goldmansachs,verify,custom
+Amazon,1-india-global,India/Canada/EU,https://www.amazon.jobs/en/search,custom,amazon,high,Custom board (amazon.jobs)
+Meta,1-india-global,India/EU,https://www.metacareers.com/jobs,custom,meta,high,Custom board
+CRED,2-india-startup,India,https://careers.cred.club/,lever,cred,med,Lever/custom
+Razorpay,2-india-startup,India,https://razorpay.com/jobs/jobs-listing/,greenhouse,razorpaysoftwareprivatelimited,ok,Verified 2026-08-03
+Zerodha,2-india-startup,India,https://zerodha.com/careers/,custom,zerodha,verify,custom
+PhonePe,2-india-startup,India,https://www.phonepe.com/careers/job-openings/,custom,phonepe,verify,custom
+Sarvam AI,2-india-startup,India,https://www.sarvam.ai/careers,detect,sarvam,verify,AI lab; likely Ashby/Lever
+Krutrim,2-india-startup,India,https://www.olakrutrim.com/careers,detect,krutrim,verify,AI lab
+Zoho,2-india-startup,India,https://www.zoho.com/careers/,custom,zoho,verify,custom
+Swiggy,2-india-startup,India,https://careers.swiggy.com/,darwinbox,swiggy,verify,Darwinbox
+Flipkart,2-india-startup,India,https://www.flipkartcareers.com/,custom,flipkart,verify,custom
+Zepto,2-india-startup,India,https://www.zeptonow.com/careers,detect,zepto,verify,likely Greenhouse/Lever
+Groww,2-india-startup,India,https://groww.in/careers,greenhouse,groww,ok,Verified 2026-08-03 (EU greenhouse shard)
+Meesho,2-india-startup,India,https://www.meesho.io/jobs,lever,meesho,med,Lever
+Postman,2-india-startup,India/Remote,https://www.postman.com/company/careers/open-positions/,greenhouse,postman,med,Greenhouse
+Hasura,2-india-startup,India/Remote,https://hasura.io/careers/,custom,hasura,verify,No public ATS API found 2026-08-03; needs bespoke fetcher
+Atlan,2-india-startup,India/Remote,https://atlan.com/careers/,ashby,atlan,ok,Verified 2026-08-03
+Perplexity,2-india-startup,Remote,https://www.perplexity.ai/hub/careers,ashby,perplexity,med,Ashby
+Rippling,2-india-startup,India,https://www.rippling.com/careers/open-roles,custom,rippling,verify,Self-hosted ATS; no public API found 2026-08-03; low Blind rating
+Adyen,3-netherlands,Netherlands,https://careers.adyen.com/vacancies,greenhouse,adyen,med,Greenhouse
+Booking.com,3-netherlands,Netherlands,https://jobs.booking.com/careers/,custom,booking,verify,Smart/custom
+eBay,3-netherlands,Netherlands,https://careers.ebayinc.com/us/en/search-results,workday,ebay,med,Workday
+Miro,3-netherlands,Netherlands,https://miro.com/careers/vacancies/,ashby,miro,ok,Verified 2026-08-03
+Shopify,4-canada,Canada/Remote,https://www.shopify.com/careers/search,custom,shopify,med,Custom board
+Cohere,4-canada,Canada/Remote,https://cohere.com/careers,ashby,cohere,med,Ashby (AI lab)
+Wealthsimple,4-canada,Canada,https://www.wealthsimple.com/en-ca/careers,lever,wealthsimple,med,Lever
+1Password,4-canada,Canada/Remote,https://1password.com/careers/all-jobs/,ashby,1password,ok,Verified 2026-08-03
+Lightspeed,4-canada,Canada,https://careers.lightspeedhq.com/,smartrecruiters,lightspeed,verify,SmartRecruiters
+Clio,4-canada,Canada,https://www.clio.com/about/careers/,custom,clio,verify,No public ATS API found 2026-08-03; needs bespoke fetcher
+Hopper,4-canada,Canada,https://www.hopper.com/careers,ashby,hopper,ok,Verified 2026-08-03
+SAP,5-eu,Germany,https://jobs.sap.com/,successfactors,sap,med,SuccessFactors
+Zalando,5-eu,Germany,https://jobs.zalando.com/en/jobs/,smartrecruiters,zalando,med,SmartRecruiters
+Celonis,5-eu,Germany,https://www.celonis.com/careers/jobs/,greenhouse,celonis,med,Greenhouse
+Personio,5-eu,Germany,https://www.personio.com/careers/,personio,personio,med,Personio (own ATS)
+N26,5-eu,Germany,https://n26.com/en/careers,greenhouse,n26,med,Greenhouse
+Delivery Hero,5-eu,Germany,https://careers.deliveryhero.com/global/en/search-results,smartrecruiters,deliveryhero,verify,SmartRecruiters
+Spotify,5-eu,Sweden,https://www.lifeatspotify.com/jobs,custom,spotify,med,Custom (Greenhouse-backed)
+Klarna,5-eu,Sweden,https://www.klarna.com/careers/jobs/,custom,klarna,verify,No public ATS API found 2026-08-03; needs bespoke fetcher
+King,5-eu,Sweden,https://king.com/jobs,workday,king,verify,Workday (Microsoft)
+Mojang,5-eu,Sweden,https://careers.microsoft.com/,workday,microsoft,verify,Under Microsoft
+HubSpot,5-eu,Ireland,https://www.hubspot.com/careers/jobs,greenhouse,hubspot,med,Greenhouse
+Workday,5-eu,Ireland,https://www.workday.com/en-us/company/careers.html,workday,workday,verify,own Workday
+Mistral AI,5-eu,France,https://mistral.ai/careers,custom,mistral,verify,Ashby board jobs.ashbyhq.com/mistral but public posting API disabled (404) 2026-08-03
+Datadog,5-eu,France/Remote,https://careers.datadoghq.com/all-jobs/,greenhouse,datadog,med,Greenhouse
+Doctolib,5-eu,France,https://careers.doctolib.com/,smartrecruiters,doctolib,verify,SmartRecruiters
+Criteo,5-eu,France,https://careers.criteo.com/en/jobs/,smartrecruiters,criteo,verify,SmartRecruiters
+Revolut,5-eu,UK,https://www.revolut.com/careers/,custom,revolut,verify,custom
+Wise,5-eu,UK,https://www.wise.jobs/,smartrecruiters,wise,ok,Verified 2026-08-03
+Monzo,5-eu,UK,https://monzo.com/careers/,greenhouse,monzo,med,Greenhouse
+DeepMind,5-eu,UK,https://boards.greenhouse.io/deepmind,greenhouse,deepmind,med,Greenhouse
+Palantir,5-eu,UK/Global,https://www.palantir.com/careers/,lever,palantir,high,Lever (verified)
+Figma,global,Global/Remote,https://www.figma.com/careers/,greenhouse,figma,ok,Verified 2026-08-03
+Canva,global,Remote,https://www.lifeatcanva.com/en/jobs/,smartrecruiters,canva,ok,Verified 2026-08-03
+Notion,global,Remote,https://www.notion.so/careers,ashby,notion,ok,Verified 2026-08-03
+Linear,global,Remote,https://linear.app/careers,ashby,linear,med,Ashby
+Framer,global,Remote,https://www.framer.com/careers/,custom,framer,verify,No public ATS API found 2026-08-03; needs bespoke fetcher
+Vercel,global,Remote,https://vercel.com/careers,greenhouse,vercel,med,Greenhouse/Ashby - detect
+Pinterest,global,Global,https://www.pinterestcareers.com/jobs/,workday,pinterest,med,Workday
+Reddit,global,Remote,https://www.redditinc.com/careers,greenhouse,reddit,med,Greenhouse
+Snap,global,Global,https://careers.snap.com/jobs,custom,snap,verify,custom
+Discord,global,Remote,https://discord.com/careers,greenhouse,discord,med,Greenhouse
+Netflix,global,Global,https://explore.jobs.netflix.net/careers,custom,netflix,med,Custom board
+GitHub,global,Remote,https://www.github.careers/careers-home,custom,github,verify,Avature
+GitLab,global,Remote,https://about.gitlab.com/jobs/all-jobs/,greenhouse,gitlab,med,Greenhouse
+Cloudflare,global,India/Remote,https://www.cloudflare.com/careers/jobs/,greenhouse,cloudflare,med,Greenhouse
+HashiCorp,global,Remote,https://www.hashicorp.com/en/careers/open-positions,custom,hashicorp,verify,Moved to IBM careers post-acquisition; no public ATS API found 2026-08-03
+Elastic,global,Remote,https://www.elastic.co/careers/,greenhouse,elastic,med,Greenhouse
+Twilio,global,India/Remote,https://www.twilio.com/en-us/company/jobs,greenhouse,twilio,med,Greenhouse
+Hugging Face,global,Remote,https://apply.workable.com/huggingface/,workable,huggingface,med,Workable
+TikTok,global,India/Global,https://lifeattiktok.com/search,custom,tiktok,verify,ByteDance custom
+DoorDash,global,Global,https://careers.doordash.com/,eightfold,doordash,verify,Eightfold
+Instacart,global,Remote,https://instacart.careers/current-openings/,greenhouse,instacart,verify,Greenhouse
+Coinbase,global,Remote,https://www.coinbase.com/careers/positions,greenhouse,coinbase,med,Greenhouse; low culture rating

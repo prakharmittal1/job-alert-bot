@@ -1,0 +1,73 @@
+# Runs the bot every 6h in a PRIVATE repo.
+#
+# Required secrets (Settings > Secrets and variables > Actions):
+#   SMTP_USER, SMTP_PASS, EMAIL_TO
+#   RESUME_INDIA_B64, RESUME_US_B64
+#
+# The resumes are injected as base64 secrets rather than committed, because
+# resumes/ is gitignored on purpose (CLAUDE.md: never commit secrets or resumes).
+# The bot needs them for BOTH skill loading and per-region attachments, so
+# without these two secrets cloud runs silently fall back to BASE_SKILLS.
+# Generate them with:
+#   base64 -i resumes/prakhar_india.pdf | pbcopy   # -> RESUME_INDIA_B64
+#   base64 -i resumes/prakhar_us.pdf    | pbcopy   # -> RESUME_US_B64
+
+name: job-alerts
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # every 6 hours (UTC)
+  workflow_dispatch: {}       # lets you run it manually from the Actions tab
+
+permissions:
+  contents: write             # so the workflow can commit updated seen_jobs.json
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore resumes from secrets
+        env:
+          RESUME_INDIA_B64: ${{ secrets.RESUME_INDIA_B64 }}
+          RESUME_US_B64: ${{ secrets.RESUME_US_B64 }}
+        run: |
+          if [ -z "$RESUME_INDIA_B64" ] || [ -z "$RESUME_US_B64" ]; then
+            echo "::error::RESUME_INDIA_B64 / RESUME_US_B64 not set — matching would"
+            echo "::error::silently degrade to BASE_SKILLS and no resume would attach."
+            exit 1
+          fi
+          mkdir -p resumes
+          printf '%s' "$RESUME_INDIA_B64" | base64 -d > resumes/prakhar_india.pdf
+          printf '%s' "$RESUME_US_B64"    | base64 -d > resumes/prakhar_us.pdf
+
+      - name: Run job alert bot
+        env:
+          SMTP_HOST: smtp.gmail.com
+          SMTP_PORT: "465"
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_TO:  ${{ secrets.EMAIL_TO }}
+        run: python job_alert_bot.py
+
+      - name: Persist seen-jobs state
+        if: always()
+        run: |
+          git config user.name  "job-alerts-bot"
+          git config user.email "actions@github.com"
+          # -f because seen_jobs.json is gitignored for local hygiene; the cloud
+          # run still needs it committed or every run re-alerts the whole board.
+          git add -f seen_jobs.json
+          git commit -m "update seen jobs [skip ci]" || echo "no changes"
+          git push || echo "nothing to push"
+
+      - name: Scrub resumes from the runner
+        if: always()
+        run: rm -rf resumes

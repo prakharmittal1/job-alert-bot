@@ -1,0 +1,13 @@
+# secrets & personal docs — never commit
+resumes/
+.env
+CLAUDE.local.md
+
+# runtime state (regenerated each run)
+seen_jobs.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
