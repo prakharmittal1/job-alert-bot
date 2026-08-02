@@ -68,6 +68,13 @@ jobs:
         run: |
           git config user.name  "job-alerts-bot"
           git config user.email "actions@github.com"
+          # The bot only writes seen_jobs.json after a successful send, so if the
+          # run failed (e.g. SMTP auth) there is nothing to persist — and that is
+          # correct: the backlog must survive so the first real email is complete.
+          if [ ! -f seen_jobs.json ]; then
+            echo "no seen_jobs.json (run failed before send) — backlog preserved"
+            exit 0
+          fi
           # -f because seen_jobs.json is gitignored for local hygiene; the cloud
           # run still needs it committed or every run re-alerts the whole board.
           git add -f seen_jobs.json
