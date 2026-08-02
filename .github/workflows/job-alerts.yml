@@ -32,6 +32,20 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Require SMTP config
+        env:
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+        run: |
+          # Without SMTP the bot prints the digest and still writes seen_jobs.json,
+          # so an unconfigured scheduled run would silently consume the backlog and
+          # leave the first real email nearly empty. Fail before that can happen.
+          if [ -z "$SMTP_PASS" ]; then
+            echo "::error::SMTP_PASS not set — refusing to run, or this run would"
+            echo "::error::mark every current match as seen with no email sent."
+            echo "::error::Set it with: gh secret set SMTP_PASS"
+            exit 1
+          fi
+
       - name: Check skills snapshot is present
         run: |
           if [ ! -s resume_skills.txt ]; then
