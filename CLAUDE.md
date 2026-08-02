@@ -9,6 +9,8 @@ Single-file Python + a CSV of targets. Keep it that way.
 - Run (prints digest to stdout if SMTP env unset — use this to test matching):
   `python job_alert_bot.py`
 - Reset alert history: `rm seen_jobs.json`
+- Regenerate the CI skills snapshot after editing the resume (then commit it):
+  `python job_alert_bot.py --dump-skills`
 - Syntax check: `python -c "import ast; ast.parse(open('job_alert_bot.py').read())"`
 
 ## Architecture — do NOT scrape HTML
@@ -43,6 +45,11 @@ Single-file Python + a CSV of targets. Keep it that way.
   resolves it.
 - **Never commit secrets or resumes.** SMTP creds come from env vars
   (`SMTP_USER`/`SMTP_PASS`/`EMAIL_TO`). `resumes/` and `seen_jobs.json` are gitignored.
+- CI can't see `resumes/` (gitignored, and the PDFs are ~5x over GitHub's 48 KB
+  secret cap), so `load_skills()` falls back to the committed `resume_skills.txt`
+  snapshot — skill tokens only, no PII. **It goes stale:** re-run `--dump-skills`
+  and commit after any resume edit. Cloud digests therefore name the per-region
+  resume but can't attach it; local runs still attach.
 
 ## Known gaps / next up
 - Custom boards not yet fetched: Google, Meta, Apple, Netflix, TikTok, plus

@@ -71,14 +71,24 @@ The workflow already lives at `.github/workflows/job-alerts.yml`. Push to a
 | `SMTP_USER` | your Gmail address |
 | `SMTP_PASS` | Gmail **app password**, not your login password |
 | `EMAIL_TO` | where the digest goes |
-| `RESUME_INDIA_B64` | `base64 -i resumes/prakhar_india.pdf \| pbcopy` |
-| `RESUME_US_B64` | `base64 -i resumes/prakhar_us.pdf \| pbcopy` |
 
-Resumes go in as base64 secrets rather than committed files, because `resumes/`
-is gitignored on purpose. The bot needs them for skill loading *and* attachments,
-so the workflow fails loudly if they're missing instead of quietly degrading to
-`BASE_SKILLS`. It runs every 6 hours and force-adds `seen_jobs.json` back so state
-survives between runs.
+Your resumes are **never uploaded**. `resumes/` stays gitignored, and the PDFs are
+~5× over GitHub's 48 KB secret cap anyway. Instead `resume_skills.txt` — skill
+tokens only, no personal detail — is committed so CI matches exactly as accurately
+as a local run. The workflow fails loudly if that file is missing rather than
+quietly degrading to `BASE_SKILLS`.
+
+**Trade-off:** cloud digests name the right resume per region (`use
+prakhar_india.pdf`) but can't attach it. Local runs still attach normally.
+
+**Regenerate the snapshot whenever you edit your resume**, or CI keeps matching on
+stale skills:
+```bash
+python job_alert_bot.py --dump-skills && git commit -am "update skills" && git push
+```
+
+It runs every 6 hours and force-adds `seen_jobs.json` back so state survives
+between runs.
 
 ## Known gaps
 - **LinkedIn** has no clean public API. Use a unified aggregator API if you want it,

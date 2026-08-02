@@ -2,15 +2,13 @@
 #
 # Required secrets (Settings > Secrets and variables > Actions):
 #   SMTP_USER, SMTP_PASS, EMAIL_TO
-#   RESUME_INDIA_B64, RESUME_US_B64
 #
-# The resumes are injected as base64 secrets rather than committed, because
-# resumes/ is gitignored on purpose (CLAUDE.md: never commit secrets or resumes).
-# The bot needs them for BOTH skill loading and per-region attachments, so
-# without these two secrets cloud runs silently fall back to BASE_SKILLS.
-# Generate them with:
-#   base64 -i resumes/prakhar_india.pdf | pbcopy   # -> RESUME_INDIA_B64
-#   base64 -i resumes/prakhar_us.pdf    | pbcopy   # -> RESUME_US_B64
+# The resumes themselves are never uploaded — resumes/ is gitignored (CLAUDE.md:
+# never commit secrets or resumes) and the PDFs are ~5x over GitHub's 48 KB
+# secret cap anyway. Instead, resume_skills.txt (skill tokens only, no personal
+# detail) is committed so CI matches as accurately as a local run. Regenerate it
+# whenever you edit the resume:  python job_alert_bot.py --dump-skills
+# Trade-off: cloud digests name the right resume per region but can't attach it.
 
 name: job-alerts
 
@@ -34,19 +32,13 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Restore resumes from secrets
-        env:
-          RESUME_INDIA_B64: ${{ secrets.RESUME_INDIA_B64 }}
-          RESUME_US_B64: ${{ secrets.RESUME_US_B64 }}
+      - name: Check skills snapshot is present
         run: |
-          if [ -z "$RESUME_INDIA_B64" ] || [ -z "$RESUME_US_B64" ]; then
-            echo "::error::RESUME_INDIA_B64 / RESUME_US_B64 not set — matching would"
-            echo "::error::silently degrade to BASE_SKILLS and no resume would attach."
+          if [ ! -s resume_skills.txt ]; then
+            echo "::error::resume_skills.txt missing — matching would silently"
+            echo "::error::degrade to BASE_SKILLS. Run: python job_alert_bot.py --dump-skills"
             exit 1
           fi
-          mkdir -p resumes
-          printf '%s' "$RESUME_INDIA_B64" | base64 -d > resumes/prakhar_india.pdf
-          printf '%s' "$RESUME_US_B64"    | base64 -d > resumes/prakhar_us.pdf
 
       - name: Run job alert bot
         env:
@@ -67,7 +59,3 @@ jobs:
           git add -f seen_jobs.json
           git commit -m "update seen jobs [skip ci]" || echo "no changes"
           git push || echo "nothing to push"
-
-      - name: Scrub resumes from the runner
-        if: always()
-        run: rm -rf resumes
