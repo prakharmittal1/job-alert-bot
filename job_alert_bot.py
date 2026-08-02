@@ -73,6 +73,14 @@ LOCATION_KEYWORDS = [
     "toronto", "waterloo", "ottawa", "vancouver", "montreal", "germany",
     "berlin", "munich", "ireland", "dublin", "sweden", "stockholm", "france",
     "paris", "united kingdom", "london",
+    # Canadian provinces — boards often write "CA Remote Ontario"
+    "ontario", "british columbia", "quebec", "alberta", "nova scotia",
+    # rest of the EU/EEA + the umbrella term boards use for it
+    "emea", "europe", "poland", "spain", "portugal", "estonia", "italy",
+    "denmark", "copenhagen", "norway", "oslo", "finland", "helsinki",
+    "belgium", "brussels", "austria", "vienna", "switzerland", "zurich",
+    "czech", "prague", "romania", "bucharest", "lisbon", "madrid",
+    "barcelona", "warsaw", "milan", "hamburg", "manchester", "edinburgh",
 ]
 ALLOW_REMOTE = True
 
@@ -82,9 +90,10 @@ ALLOW_REMOTE = True
 # re-add them there if you ever want APAC/Middle East back.)
 LOCATION_EXCLUDE = [
     "united states", "usa", "u.s.", "us-remote", "remote-us", "remote - us",
-    "remote, us", "america", "americas", "latam", "brazil", "mexico",
-    "argentina", "colombia", "chile", "japan", "australia", "new zealand",
-    "china", "korea", "philippines", "vietnam", "indonesia", "israel",
+    "remote, us", "us remote", "america", "americas", "latam", "brazil",
+    "mexico", "argentina", "colombia", "chile", "japan", "australia",
+    "new zealand", "china", "korea", "philippines", "vietnam", "indonesia",
+    "israel", "singapore", "dubai", "uae", "hong kong", "apac",
     # US states/cities that show up as bare location strings
     "california", "new york", "washington", "texas", "massachusetts",
     "illinois", "colorado", "georgia", "arizona", "oregon", "seattle",
@@ -461,7 +470,15 @@ def matches(job):
         pass
     elif _has_any(loc, LOCATION_EXCLUDE):
         return False
-    elif not (ALLOW_REMOTE and ("remote" in loc or job["location"] == "")):
+    elif ALLOW_REMOTE and ("remote" in loc or job["location"] == ""):
+        # Unqualified remote. Some boards (Hugging Face) leave `location` empty
+        # and put the region in the title — "... Xet Storage - US Remote" — so
+        # re-check there before accepting, allowed keywords still winning.
+        loc_blob = f"{loc} {title.lower()}"
+        if (_has_any(loc_blob, LOCATION_EXCLUDE)
+                and not _has_any(loc_blob, LOCATION_KEYWORDS)):
+            return False
+    else:
         return False
 
     # If no description (Workday/SmartRecruiters lists), score on title only and
@@ -481,11 +498,18 @@ def region_for(location):
                       "bengaluru", "bangalore", "hyderabad", "mumbai", "pune"]):
         return "india"
     if _has_any(loc, ["canada", "toronto", "waterloo", "ottawa", "vancouver",
-                      "montreal"]):
+                      "montreal", "ontario", "british columbia", "quebec",
+                      "alberta", "nova scotia"]):
         return "canada"
     if _has_any(loc, ["netherlands", "amsterdam", "germany", "berlin", "munich",
                       "ireland", "dublin", "sweden", "stockholm", "france",
-                      "paris", "united kingdom", "london"]):
+                      "paris", "united kingdom", "london", "emea", "europe",
+                      "poland", "warsaw", "spain", "madrid", "barcelona",
+                      "portugal", "lisbon", "estonia", "italy", "milan",
+                      "denmark", "copenhagen", "norway", "oslo", "finland",
+                      "helsinki", "belgium", "brussels", "austria", "vienna",
+                      "switzerland", "zurich", "czech", "prague", "romania",
+                      "bucharest", "hamburg", "manchester", "edinburgh"]):
         return "eu"
     return "default"
 
