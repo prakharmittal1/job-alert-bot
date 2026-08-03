@@ -21,10 +21,22 @@ Single-file Python + a CSV of targets. Keep it that way.
 - `career-pages.csv` is the source of truth for targets. Columns:
   `company,tier,region,careers_url,ats,token,confidence,notes`. The `ats` column
   selects the fetcher; `detect` probes the common ATSs in order.
-- Matching = three gates in `matches()`: ROLE_KEYWORDS/ROLE_EXCLUDE on the title,
-  location, and skill hits ≥ `SKILL_MIN`. Skills auto-load from the resume via
-  `load_skills()` against `SKILL_VOCAB` — **don't hardcode skills**; edit the
-  resume or extend SKILL_VOCAB.
+- Matching gates in `matches()`, in order: ROLE_KEYWORDS/ROLE_EXCLUDE on the
+  title, SPECIALISATION_EXCLUDE, location, skill hits ≥ `SKILL_MIN`, freshness
+  (`MAX_AGE_DAYS`), experience band (`EXP_MIN_YEARS`..`EXP_MAX_YEARS`),
+  sponsorship, and finally `fit_score() >= FIT_MIN`. Skills auto-load from the
+  resume via `load_skills()` against `SKILL_VOCAB` — **don't hardcode skills**;
+  edit the resume or extend SKILL_VOCAB.
+- `fit_score()` is the profile-focus knob: CORE_TERMS (react/typescript/frontend/
+  css/next.js…) weigh heavily, SUPPORTING_TERMS mildly, and a title hit counts
+  `TITLE_WEIGHT`× a body hit. Digest is sorted by it. Tuned on a 7,172-posting
+  snapshot: `FIT_MIN` 10→22 roles, 12→20, 15→17, 6→34.
+- Every fetcher must set `posted`; `_parse_date()` normalises the wildly
+  different formats (lever epoch ms, workday "Posted 3 Days Ago", amazon
+  "August  3, 2026" with a double space). Coverage is currently 100%.
+- Experience parsing keeps a role if ANY stated minimum lands in the band, and
+  keeps roles that state nothing. Sponsorship exclusion is regex-based so
+  "we DO offer sponsorship" doesn't trip the same words.
 - Location gate order matters: a LOCATION_KEYWORDS hit wins first, then
   LOCATION_EXCLUDE rejects, then bare/empty remote passes. Owner is **not US
   work-authorised** — LOCATION_EXCLUDE drops US-only roles while still keeping

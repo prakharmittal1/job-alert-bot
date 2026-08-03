@@ -36,6 +36,15 @@ A role qualifies only if it clears all three gates:
 3. **Skills** — the bot reads `RESUME_FOR_SKILLS`, extracts skills against
    `SKILL_VOCAB`, and requires `SKILL_MIN` hits. Update your resume → matching
    updates itself. (Boards with no description, like Workday, match on title.)
+4. **Freshness** — posted within `MAX_AGE_DAYS` (45).
+5. **Experience** — the post's stated year range overlaps `EXP_MIN_YEARS`..
+   `EXP_MAX_YEARS` (3–7). Posts that state no range are kept.
+6. **Sponsorship** — dropped if the text explicitly rules out sponsoring.
+7. **Profile fit** — `fit_score()` ≥ `FIT_MIN`. Frontend terms (react, typescript,
+   next.js, css, html, web) weigh heavily; a hit in the *title* counts 3× a hit
+   in the body. This is what keeps GPU/Kafka/security roles out even when their
+   description name-drops React. The digest is sorted by this score, so the top
+   of each region section is the best fit.
 
 `seen_jobs.json` tracks what you've already been alerted to, so you only ever get
 new postings. Delete it to reset.

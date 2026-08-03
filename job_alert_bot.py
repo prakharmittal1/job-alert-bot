@@ -30,6 +30,7 @@ import ssl
 import sys
 import time
 import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
 from urllib.parse import urlparse
@@ -73,6 +74,74 @@ ROLE_EXCLUDE = [
 SENIORITY_HINTS = ["senior", "sr.", "staff", "lead", "5+ years", "6+ years",
                    "7+ years", "8+ years"]
 REQUIRE_SENIORITY = False
+
+# --- Profile fit weighting ------------------------------------------------- #
+# A bare "software engineer" title matches half the internet, which is how
+# GPU/Kafka/security roles kept surfacing. Weight the frontend stack heavily and
+# require a minimum score, so the digest ranks by how much a role looks like YOU.
+CORE_TERMS = {          # your actual stack — heavily weighted
+    "frontend": 6, "front end": 6, "front-end": 6, "react": 6, "reactjs": 6,
+    "typescript": 5, "javascript": 4, "next.js": 5, "nextjs": 5,
+    "ui engineer": 6, "web engineer": 6, "web": 3, "html": 3, "css": 3,
+    "tailwind": 3, "redux": 3, "web performance": 4, "core web vitals": 4,
+    "accessibility": 3, "a11y": 3, "design system": 4, "ssr": 3,
+    "full stack": 4, "fullstack": 4, "product engineer": 4,
+}
+SUPPORTING_TERMS = {    # true but not differentiating — mild credit only
+    "graphql": 2, "apollo": 2, "node": 2, "node.js": 2, "jest": 1,
+    "storybook": 1, "playwright": 1, "cypress": 1, "vite": 1, "webpack": 1,
+    "i18n": 1, "seo": 1, "mcp": 2, "rag": 1, "llm": 1, "agentic": 1,
+}
+TITLE_WEIGHT = 3        # a term in the title counts far more than in the body
+# Tuned against a 7,172-posting snapshot (2026-08-03). fit>=10 keeps 22 roles;
+# 12 keeps 20, 15 keeps 17, 6 keeps 34. Lower for volume, raise for precision.
+FIT_MIN = 10
+# Boards with no description (Workday/SmartRecruiters) can only score off the
+# title, so they need a core term there — "react"/"frontend"/"ui engineer".
+FIT_MIN_NO_DESC = CORE_TERMS_MIN_TITLE = 18
+
+# Specialisations you would not realistically win — these outrank a generic
+# "Software Engineer" title match, so they are rejected outright.
+SPECIALISATION_EXCLUDE = [
+    "machine learning", " ml ", "ml engineer", "deep learning", "nlp",
+    "data engineer", "data scientist", "data platform", "analytics engineer",
+    "security engineer", "security software", "cryptograph", "malware",
+    "infrastructure", "site reliability", " sre", "devops", "platform engineer",
+    "network", "kernel", "compiler", "database", "distributed systems",
+    "storage", "gpu", "hpc", "hardware", "firmware", "robotics",
+    "blockchain", "solidity", "protocol engineer", "quantitative",
+    "systems engineer", "cloud engineer", "observability engineer",
+]
+
+# --- Freshness ------------------------------------------------------------- #
+# Only alert on recently-posted roles; anything older has usually moved on.
+# Every ATS here exposes a real posted date (verified 100% coverage), so this is
+# reliable. At 21d only 38 roles survived the other gates, 45d gives 56, 30d 42 —
+# 45 keeps genuinely-open roles without dredging up months-old listings.
+MAX_AGE_DAYS = 45
+
+# --- Experience band ------------------------------------------------------- #
+# Keep roles asking roughly 3-7 years. A post demanding 10+ is a staff/principal
+# stretch; one asking 1-2 is below you. Roles that state nothing are kept.
+EXP_MIN_YEARS = 3
+EXP_MAX_YEARS = 7
+
+# --- Visa sponsorship ------------------------------------------------------ #
+# Drop posts that explicitly rule out sponsoring. Phrased as regexes because
+# "we DO offer sponsorship" must not trip the same words.
+NO_SPONSORSHIP_RE = [
+    re.compile(p) for p in [
+        r"\b(?:do(?:es)?\s+not|don'?t|cannot|can'?t|unable\s+to|not\s+able\s+to|"
+        r"no(?:t)?\s+in\s+a\s+position\s+to)\s+(?:\w+\s+){0,3}sponsor",
+        r"\bno\s+(?:visa\s+|immigration\s+|employment\s+)?sponsorship",
+        r"\bsponsorship\s+is\s+not\s+(?:available|offered|provided)",
+        r"\bwithout\s+(?:the\s+need\s+for\s+)?(?:visa\s+|current\s+or\s+future\s+)?"
+        r"(?:employment\s+)?sponsorship",
+        r"\bnot\s+(?:currently\s+)?(?:offer|provide|support)(?:ing)?\s+"
+        r"(?:\w+\s+){0,3}sponsorship",
+        r"\bwe\s+are\s+unable\s+to\s+(?:provide|offer)\s+(?:\w+\s+){0,3}sponsor",
+    ]
+]
 
 LOCATION_KEYWORDS = [
     "india", "delhi", "noida", "gurgaon", "gurugram", "bengaluru", "bangalore",
@@ -261,6 +330,7 @@ def fetch_greenhouse(token):
         "location": (j.get("location") or {}).get("name", ""),
         "url": j.get("absolute_url", ""),
         "description": _strip_html(j.get("content", "")),
+        "posted": j.get("first_published") or j.get("updated_at"),
     } for j in data.get("jobs", [])]
 
 
@@ -271,6 +341,7 @@ def fetch_lever(token):
         "location": (j.get("categories") or {}).get("location", ""),
         "url": j.get("hostedUrl", ""),
         "description": _strip_html(j.get("descriptionPlain") or j.get("description", "")),
+        "posted": j.get("createdAt"),
     } for j in data]
 
 
@@ -285,6 +356,7 @@ def fetch_ashby(token):
             "location": j.get("location", "") or j.get("locationName", ""),
             "url": j.get("jobUrl", "") or j.get("applyUrl", ""),
             "description": _strip_html(j.get("descriptionHtml", "")),
+            "posted": j.get("publishedAt") or j.get("updatedAt"),
         })
     return out
 
@@ -299,6 +371,7 @@ def fetch_smartrecruiters(token):
             "location": f"{loc.get('city','')} {loc.get('country','')}".strip(),
             "url": f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}",
             "description": "",
+            "posted": j.get("releasedDate"),
         })
     return out
 
@@ -310,6 +383,7 @@ def fetch_workable(token):
         "location": (j.get("location") or {}).get("location_str", ""),
         "url": j.get("url", ""),
         "description": _strip_html(j.get("description", "")),
+        "posted": j.get("published_on") or j.get("created_at"),
     } for j in data.get("jobs", [])]
 
 
@@ -328,6 +402,7 @@ def fetch_personio(token):
             "location": g("office"),
             "url": f"https://{token}.jobs.personio.com/job/{pid}",
             "description": _strip_html(g("jobDescriptions") or g("description")),
+            "posted": g("createdAt") or g("occupationCategory"),
         })
     return out
 
@@ -364,6 +439,7 @@ def fetch_workday(host, site):
                 "location": j.get("locationsText", ""),
                 "url": f"https://{host}/en-US/{site}{ext}",
                 "description": "",
+                "posted": j.get("postedOn") or j.get("startDate"),
             })
         total = data.get("total", 0)
         offset += 20
@@ -387,6 +463,7 @@ def fetch_amazon(_token=None):
                             or j.get("location", ""),
                 "url": "https://www.amazon.jobs" + j.get("job_path", ""),
                 "description": _strip_html(j.get("description_short", "")),
+                "posted": j.get("posted_date") or j.get("updated_time"),
             })
         if len(data.get("jobs", [])) < 100:
             break
@@ -409,6 +486,7 @@ def fetch_atlassian(_token=None):
             "location": ", ".join(j.get("locations") or []),
             "url": j.get("applyUrl") or portal.get("portalUrl", ""),
             "description": _strip_html(desc),
+            "posted": portal.get("updatedDate"),
         })
     return out
 
@@ -481,6 +559,95 @@ def _skill_score(text):
     return len(_skill_hits(text))
 
 
+_TERM_PATTERNS = {t: _skill_pattern(t) for t in {**CORE_TERMS, **SUPPORTING_TERMS}}
+
+
+def fit_score(job):
+    """How much does this role look like Prakhar's profile? Higher is better.
+
+    Title hits count TITLE_WEIGHT times a body hit, so "Senior Frontend Engineer"
+    beats a backend role that merely name-drops React in a tech-stack list.
+    """
+    title = job["title"].lower()
+    desc = (job["description"] or "").lower()
+    score = 0
+    for term, weight in {**CORE_TERMS, **SUPPORTING_TERMS}.items():
+        pat = _TERM_PATTERNS[term]
+        if pat.search(title):
+            score += weight * TITLE_WEIGHT
+        elif pat.search(desc):
+            score += weight
+    return score
+
+
+def years_required(text):
+    """Every minimum year-count the post states, e.g. {3, 8} for '3-5 or 8+'."""
+    mins = set()
+    for m in re.finditer(
+            r"(\d{1,2})\s*(?:\+|plus)?\s*(?:-|–|to)?\s*(\d{1,2})?\s*\+?\s*"
+            r"(?:or\s+more\s+)?year", text.lower()):
+        lo = int(m.group(1))
+        if 0 < lo <= 25:
+            mins.add(lo)
+    return mins
+
+
+def experience_ok(text):
+    """Keep unless the post only asks for a band outside EXP_MIN..EXP_MAX."""
+    mins = years_required(text)
+    if not mins:
+        return True                      # unstated — can't judge, keep it
+    # Any stated minimum landing in your band is enough to qualify.
+    return any(EXP_MIN_YEARS <= y <= EXP_MAX_YEARS for y in mins)
+
+
+def blocks_sponsorship(text):
+    t = re.sub(r"\s+", " ", (text or "").lower())
+    return any(p.search(t) for p in NO_SPONSORSHIP_RE)
+
+
+def _parse_date(value):
+    """Best-effort date parsing across the very different ATS formats."""
+    if not value:
+        return None
+    if isinstance(value, (int, float)):   # lever: epoch millis
+        try:
+            return datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+        except (ValueError, OSError, OverflowError):
+            return None
+    s = re.sub(r"\s+", " ", str(value)).strip()   # amazon: "August  3, 2026"
+    if s.isdigit() and len(s) >= 10:
+        return _parse_date(int(s))
+    s = s.replace("Z", "+00:00")
+    for fmt in (None, "%Y-%m-%d %I:%M %p", "%Y-%m-%d", "%B %d, %Y", "%d %b %Y"):
+        try:
+            dt = datetime.fromisoformat(s) if fmt is None else datetime.strptime(s, fmt)
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    # Workday says things like "Posted 3 Days Ago" / "Posted Yesterday"
+    m = re.search(r"(\d+)\+?\s*day", s.lower())
+    if m:
+        return datetime.now(timezone.utc) - timedelta(days=int(m.group(1)))
+    if "today" in s.lower() or "yesterday" in s.lower():
+        return datetime.now(timezone.utc) - timedelta(days=1)
+    if re.search(r"(\d+)\+?\s*month", s.lower()):
+        return datetime.now(timezone.utc) - timedelta(days=90)
+    return None
+
+
+def age_days(job):
+    dt = _parse_date(job.get("posted"))
+    if dt is None:
+        return None
+    return (datetime.now(timezone.utc) - dt).days
+
+
+def is_fresh(job):
+    age = age_days(job)
+    return True if age is None else age <= MAX_AGE_DAYS
+
+
 def matches(job):
     title, desc = job["title"], job["description"]
     blob = f"{title} {desc}"
@@ -490,7 +657,15 @@ def matches(job):
         return False
     if _has_any(title, ROLE_EXCLUDE):
         return False
+    if _has_any(f" {title} ", SPECIALISATION_EXCLUDE):
+        return False
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
+        return False
+    if not is_fresh(job):
+        return False
+    if desc and not experience_ok(desc):
+        return False
+    if desc and blocks_sponsorship(desc):
         return False
 
     # A named target location always wins — "Remote - USA or Canada" is a real
@@ -518,7 +693,11 @@ def matches(job):
     else:
         if _skill_score(title) < 1:
             return False
-    return True
+
+    # Final gate: does it actually look like a frontend/product-web role?
+    # Descriptionless boards can't reach FIT_MIN on body text, so judge those on
+    # the title alone rather than dropping them wholesale.
+    return fit_score(job) >= (FIT_MIN if desc else FIT_MIN_NO_DESC)
 
 
 def region_for(location):
@@ -569,8 +748,11 @@ def send_email(new_matches):
         # Name the resume even when we can't attach it — CI has no resumes/ dir.
         rel = RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])
         lines.append(f"=== {region.upper()} ({len(items)}) — use {Path(rel).name} ===")
-        for m in items:
-            lines.append(f"- {m['company']}: {m['title']} — {m['location']}")
+        # Best profile fit first, so the top of each section is worth your time.
+        for m in sorted(items, key=lambda x: -x["fit"]):
+            age = "new" if m["age"] is None else f"{m['age']}d ago"
+            lines.append(f"- [fit {m['fit']}] {m['company']}: {m['title']}")
+            lines.append(f"  {m['location']} · {age}")
             lines.append(f"  {m['url']}")
         lines.append("")
     body = "\n".join(lines)
@@ -630,6 +812,7 @@ def main():
                 "company": company, "title": j["title"],
                 "location": j["location"], "url": j["url"],
                 "region": region_for(j["location"]),
+                "fit": fit_score(j), "age": age_days(j),
             })
         time.sleep(POLITE_DELAY)
 
