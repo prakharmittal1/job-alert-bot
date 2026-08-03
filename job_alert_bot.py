@@ -59,11 +59,14 @@ SKILLS_SNAPSHOT = HERE / "resume_skills.txt"
 
 ROLE_KEYWORDS = [
     "frontend", "front end", "front-end", "full stack", "fullstack",
-    "software engineer", "senior software", "staff software",
+    "full-stack", "software engineer", "senior software", "staff software",
     "react", "web engineer", "ui engineer", "product engineer",
+    "javascript", "typescript", "graphql", "web developer", "software developer",
 ]
 ROLE_EXCLUDE = [
-    "intern", "manager", "director", "principal designer", "recruiter",
+    "intern", "manager", "director", "recruiter",
+    # principal/distinguished sit above the 3-7 year band you're targeting
+    "principal", "distinguished", "fellow", "head of", "vp ", "architect",
     "sales", "marketing", "support", "qa ", "sdet", "data entry",
     "android", "ios engineer", "embedded",
     # below your level (5+ yrs) — keeps new-grad/entry pipelines out of the digest
@@ -81,21 +84,26 @@ REQUIRE_SENIORITY = False
 # require a minimum score, so the digest ranks by how much a role looks like YOU.
 CORE_TERMS = {          # your actual stack — heavily weighted
     "frontend": 6, "front end": 6, "front-end": 6, "react": 6, "reactjs": 6,
-    "typescript": 5, "javascript": 4, "next.js": 5, "nextjs": 5,
+    "typescript": 5, "javascript": 5, "next.js": 5, "nextjs": 5,
     "ui engineer": 6, "web engineer": 6, "web": 3, "html": 3, "css": 3,
     "tailwind": 3, "redux": 3, "web performance": 4, "core web vitals": 4,
     "accessibility": 3, "a11y": 3, "design system": 4, "ssr": 3,
-    "full stack": 4, "fullstack": 4, "product engineer": 4,
+    # full-stack and graphql promoted to core — they are a real part of your
+    # Walmart work (Apollo Federation across 5+ services), not incidental.
+    "full stack": 5, "fullstack": 5, "full-stack": 5, "product engineer": 4,
+    "graphql": 4, "apollo federation": 4,
 }
 SUPPORTING_TERMS = {    # true but not differentiating — mild credit only
-    "graphql": 2, "apollo": 2, "node": 2, "node.js": 2, "jest": 1,
+    "apollo": 2, "node": 2, "node.js": 2, "jest": 1,
     "storybook": 1, "playwright": 1, "cypress": 1, "vite": 1, "webpack": 1,
     "i18n": 1, "seo": 1, "mcp": 2, "rag": 1, "llm": 1, "agentic": 1,
 }
 TITLE_WEIGHT = 3        # a term in the title counts far more than in the body
-# Tuned against a 7,172-posting snapshot (2026-08-03). fit>=10 keeps 22 roles;
-# 12 keeps 20, 15 keeps 17, 6 keeps 34. Lower for volume, raise for precision.
-FIT_MIN = 10
+# Tuned against a 7,172-posting snapshot (2026-08-03). Paired with the 3-day
+# window this is the knob that matters: at age<=3, fit>=10 keeps only 2 roles
+# and fit>=6 keeps 5 (1 India / 1 Canada / 3 EU). Raise toward 10-12 if the
+# digest ever gets noisy; over a 14-day window fit>=6 would give 19.
+FIT_MIN = 6
 # Boards with no description (Workday/SmartRecruiters) can only score off the
 # title, so they need a core term there — "react"/"frontend"/"ui engineer".
 FIT_MIN_NO_DESC = CORE_TERMS_MIN_TITLE = 18
@@ -116,9 +124,10 @@ SPECIALISATION_EXCLUDE = [
 # --- Freshness ------------------------------------------------------------- #
 # Only alert on recently-posted roles; anything older has usually moved on.
 # Every ATS here exposes a real posted date (verified 100% coverage), so this is
-# reliable. At 21d only 38 roles survived the other gates, 45d gives 56, 30d 42 —
-# 45 keeps genuinely-open roles without dredging up months-old listings.
-MAX_AGE_DAYS = 45
+# reliable. Set to 3 so each run only surfaces genuinely brand-new postings —
+# note this is much narrower than the 6h schedule needs, so most runs send
+# nothing. Raise to 7/14/45 if the digest feels too quiet.
+MAX_AGE_DAYS = 3
 
 # --- Experience band ------------------------------------------------------- #
 # Keep roles asking roughly 3-7 years. A post demanding 10+ is a staff/principal
@@ -206,6 +215,9 @@ SKILL_VOCAB = sorted(set(BASE_SKILLS + [
     "github actions", "splunk", "grafana", "observability",
     "graphql federation", "apollo client", "node.js",
 ]))
+
+# Digest section order — India first, then Canada, then EU, rest last.
+REGION_ORDER = ["india", "canada", "eu", "default"]
 
 RESUME_BY_REGION = {
     "india":   "resumes/prakhar_india.pdf",
@@ -744,7 +756,13 @@ def send_email(new_matches):
         by_region.setdefault(m["region"], []).append(m)
 
     lines = [f"{len(new_matches)} new matching role(s):\n"]
-    for region, items in sorted(by_region.items()):
+
+    def _rank(item):
+        region = item[0]
+        return (REGION_ORDER.index(region) if region in REGION_ORDER
+                else len(REGION_ORDER), region)
+
+    for region, items in sorted(by_region.items(), key=_rank):
         # Name the resume even when we can't attach it — CI has no resumes/ dir.
         rel = RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])
         lines.append(f"=== {region.upper()} ({len(items)}) — use {Path(rel).name} ===")

@@ -30,7 +30,9 @@ Single-file Python + a CSV of targets. Keep it that way.
 - `fit_score()` is the profile-focus knob: CORE_TERMS (react/typescript/frontend/
   css/next.js…) weigh heavily, SUPPORTING_TERMS mildly, and a title hit counts
   `TITLE_WEIGHT`× a body hit. Digest is sorted by it. Tuned on a 7,172-posting
-  snapshot: `FIT_MIN` 10→22 roles, 12→20, 15→17, 6→34.
+  snapshot. Current settings (`MAX_AGE_DAYS=3`, `FIT_MIN=6`) yield ~2 roles per
+  full sweep; widening the window gives 13 (7d) / 16 (14d) / 26 (30d).
+  Digest sections are ordered by `REGION_ORDER` (india, canada, eu).
 - Every fetcher must set `posted`; `_parse_date()` normalises the wildly
   different formats (lever epoch ms, workday "Posted 3 Days Ago", amazon
   "August  3, 2026" with a double space). Coverage is currently 100%.
