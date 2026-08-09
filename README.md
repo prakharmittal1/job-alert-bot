@@ -27,8 +27,9 @@ Gmail app password: enable 2FA, then Google Account → Security → App passwor
 
 ## How matching works
 A role qualifies if it clears the hard filters (1–6). Fit (7) only ranks:
-1. **Title** contains a `ROLE_KEYWORDS` term and none of `ROLE_EXCLUDE` (which
-   also filters out new-grad / junior / entry-level postings).
+1. **Title** contains a `ROLE_KEYWORDS` term and none of `ROLE_EXCLUDE` — which
+   drops new-grad / junior / entry-level, and also **staff, backend, associate,
+   principal, architect**.
 2. **Location** matches `LOCATION_KEYWORDS` → pass; else `LOCATION_EXCLUDE` →
    reject; else bare "Remote" passes if `ALLOW_REMOTE`. Targets India, Canada and
    EU/UK; US-only roles are dropped, but a post open to "USA **or Canada**" is
@@ -39,10 +40,9 @@ A role qualifies if it clears the hard filters (1–6). Fit (7) only ranks:
 4. **Freshness** — posted within `MAX_AGE_DAYS` (**3 days**). Deliberately
    narrow: most 6-hourly runs will send nothing. Raise to 7/14/30 for volume
    (25 / 41 / 63 roles respectively on the 2026-08-03 snapshot).
-5. **Experience** — 3–7 years is the *ideal*, not a requirement. Overlapping it
-   earns `EXP_BONUS` toward the ranking; not overlapping just ranks lower. Only
-   a clearly unreachable ask (`EXP_HARD_MAX`, 10+) is rejected, and posts that
-   state no range are always kept.
+5. **Experience** — anything asking **more than `EXP_MAX_YEARS` (7)** is rejected;
+   "7+ years" passes, "8+ years" does not. Overlapping the ideal 3–7 band earns
+   `EXP_BONUS` in the ranking. Posts stating no range are kept.
 6. **Sponsorship** — dropped if the text explicitly rules out sponsoring.
 7. **Profile fit** — ranking only, **never rejects**. Any title carrying a
    `ROLE_KEYWORDS` term (frontend, react, software engineer, product engineer,
@@ -51,6 +51,10 @@ A role qualifies if it clears the hard filters (1–6). Fit (7) only ranks:
    every `CORE_TERMS` hit is worth 6, a hit in the *title* counts 3× one in the
    body, plus resume-skill overlap and the experience bonus. Sections are ordered
    **India → Canada → EU** per `REGION_ORDER`, best fit first within each.
+
+**Referral network** — companies in `PRIORITY_COMPANIES` (Google, Workday, Apple,
+Microsoft, Broadcom, NVIDIA, Uber, Nutanix, Coinbase) get `REFERRAL_BONUS` added to
+their score, so they sort to the top of their region and are marked `★ REFERRAL`.
 
 `seen_jobs.json` tracks what you've already been alerted to, so you only ever get
 new postings. Delete it to reset.

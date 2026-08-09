@@ -51,6 +51,8 @@ Single-file Python + a CSV of targets. Keep it that way.
 - Skill matching is **token-based**, not substring (`_skill_pattern()`). Plain
   `in` matching made "ai" hit "email"/"available" and "go" hit "good", which let
   unrelated roles clear SKILL_MIN. Keep new SKILL_VOCAB entries lowercase.
+- `PRIORITY_COMPANIES` (referral network) get `REFERRAL_BONUS` added to their fit
+  score and a ★ in the digest. Matched case-insensitively on the CSV `company`.
 - Dedup via `seen_jobs.json` (keys `"Company:jobid"`). Email digest is grouped by
   region; resume chosen per `RESUME_BY_REGION`.
 
@@ -75,8 +77,11 @@ Single-file Python + a CSV of targets. Keep it that way.
   in the CSV, skipped cleanly). `fetch_amazon()` / `fetch_atlassian()` are the
   templates to copy. Mistral runs an Ashby board but has the public posting API
   disabled, so it needs a bespoke fetcher like the rest.
-- `fetch_smartrecruiters()` requests `limit=100` and does not paginate, so any
-  company with >100 postings (Wise, Canva) is silently truncated.
+- Paging is fixed but capped: `WORKDAY_MAX_POSTINGS` / `SMARTRECRUITERS_MAX_POSTINGS`
+  (600). Workday reports `total` on the FIRST page only — reading it per-page
+  truncated every Workday board to 40 rows. Both APIs return newest-first
+  (verified: NVIDIA offset 600 is already 13 days old), so the cap is safe while
+  `MAX_AGE_DAYS` stays small. Workday rejects limit>20.
 - LinkedIn: no clean public API — out of scope; rely on direct ATS coverage.
 - CSV rows with `confidence=verify` have a guessed ATS. The first run logs which
   resolved — correct the CSV from those results.

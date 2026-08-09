@@ -62,7 +62,7 @@ SKILLS_SNAPSHOT = HERE / "resume_skills.txt"
 # location, sponsorship). Profile fit only ranks from here on, it never rejects.
 ROLE_KEYWORDS = [
     "frontend", "front end", "front-end", "full stack", "fullstack",
-    "full-stack", "software engineer", "senior software", "staff software",
+    "full-stack", "software engineer", "senior software",
     "react", "web engineer", "ui engineer", "product engineer", "web",
     "javascript", "typescript", "graphql", "web developer", "software developer",
 ]
@@ -70,6 +70,10 @@ ROLE_EXCLUDE = [
     "intern", "manager", "director", "recruiter",
     # principal/distinguished sit above the 3-7 year band you're targeting
     "principal", "distinguished", "fellow", "head of", "vp ", "architect",
+    # explicitly unwanted: staff is above the band, backend/associate off-profile.
+    # NOTE: "staff" also removes "staff software engineer" from ROLE_KEYWORDS'
+    # reach, and drops "Member of Technical Staff" (Perplexity/OpenAI phrasing).
+    "staff", "backend", "back end", "back-end", "associate",
     "sales", "marketing", "support", "qa ", "sdet", "data entry",
     "android", "ios engineer", "embedded",
     # below your level (5+ yrs) — keeps new-grad/entry pipelines out of the digest
@@ -134,7 +138,8 @@ MAX_AGE_DAYS = 3
 EXP_MIN_YEARS = 3
 EXP_MAX_YEARS = 7
 EXP_BONUS = 6           # same as one core term — a real signal, not decisive
-EXP_HARD_MAX = 10       # "10+ years required" is out of band no matter what
+# Anything asking for MORE than EXP_MAX_YEARS is rejected outright: an "8+ years"
+# post is a no. Roles stating no range at all are still kept.
 
 # --- Visa sponsorship ------------------------------------------------------ #
 # Drop posts that explicitly rule out sponsoring. Phrased as regexes because
@@ -221,6 +226,15 @@ SKILL_VOCAB = sorted(set(BASE_SKILLS + [
 # Digest section order — India first, then Canada, then EU, rest last.
 REGION_ORDER = ["india", "canada", "eu", "default"]
 
+# Companies where you have a referral network. Matched against the CSV `company`
+# column (case-insensitive), scored with REFERRAL_BONUS so they float to the top
+# of their region section and are flagged with a star in the digest.
+PRIORITY_COMPANIES = {
+    "google", "workday", "apple", "microsoft", "broadcom",
+    "nvidia", "uber", "nutanix", "coinbase",
+}
+REFERRAL_BONUS = 20     # decisive for ordering without hiding better-fit roles
+
 RESUME_BY_REGION = {
     "india":   "resumes/prakhar_india.pdf",
     "canada":  "resumes/prakhar_us.pdf",
@@ -236,6 +250,12 @@ EMAIL_TO  = os.getenv("EMAIL_TO", SMTP_USER)
 
 REQUEST_TIMEOUT = 25
 POLITE_DELAY = 0.4
+
+# Paging caps. Workday is limited to 20 rows/request by the API, so a 2,000-role
+# board like NVIDIA costs 100 round-trips — bound it. Boards return newest first,
+# and MAX_AGE_DAYS is 3, so the tail is stale anyway.
+WORKDAY_MAX_POSTINGS = 600
+SMARTRECRUITERS_MAX_POSTINGS = 600
 
 # Workday needs per-company host + site. Add rows here, OR just put the company's
 # *.myworkdayjobs.com careers URL in career-pages.csv and the parser resolves it.
@@ -376,17 +396,25 @@ def fetch_ashby(token):
 
 
 def fetch_smartrecruiters(token):
-    data = _get(f"https://api.smartrecruiters.com/v1/companies/{token}/postings?limit=100").json()
-    out = []
-    for j in data.get("content", []):
-        loc = j.get("location", {}) or {}
-        out.append({
-            "id": str(j.get("id")), "title": j.get("name", ""),
-            "location": f"{loc.get('city','')} {loc.get('country','')}".strip(),
-            "url": f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}",
-            "description": "",
-            "posted": j.get("releasedDate"),
-        })
+    """Paginated — a single limit=100 call truncated Canva (244) and Wise."""
+    out, offset = [], 0
+    while offset < SMARTRECRUITERS_MAX_POSTINGS:
+        data = _get(f"https://api.smartrecruiters.com/v1/companies/{token}"
+                    f"/postings?limit=100&offset={offset}").json()
+        page = data.get("content", [])
+        for j in page:
+            loc = j.get("location", {}) or {}
+            out.append({
+                "id": str(j.get("id")), "title": j.get("name", ""),
+                "location": f"{loc.get('city','')} {loc.get('country','')}".strip(),
+                "url": f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}",
+                "description": "",
+                "posted": j.get("releasedDate"),
+            })
+        offset += 100
+        if len(page) < 100 or offset >= data.get("totalFound", 0):
+            break
+        time.sleep(0.2)
     return out
 
 
@@ -438,13 +466,22 @@ def parse_workday_url(url):
 
 
 def fetch_workday(host, site):
+    """Workday's cxs API reports `total` on the FIRST page only.
+
+    Every later page returns total=0, so reading it each time made the loop
+    break at offset 40 and silently truncate every Workday board (NVIDIA has
+    2,000 postings, we were seeing 40). Capture it once. limit is capped at 20
+    by the API — 50 and 100 both 400.
+    """
     tenant = host.split(".")[0]
     api = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
-    out, offset = [], 0
+    out, offset, total = [], 0, None
     while True:
         data = _post(api, {"limit": 20, "offset": offset,
                            "searchText": "", "appliedFacets": {}}).json()
         posts = data.get("jobPostings", [])
+        if total is None:
+            total = data.get("total") or 0
         for j in posts:
             ext = j.get("externalPath", "")
             out.append({
@@ -455,9 +492,8 @@ def fetch_workday(host, site):
                 "description": "",
                 "posted": j.get("postedOn") or j.get("startDate"),
             })
-        total = data.get("total", 0)
         offset += 20
-        if offset >= total or not posts:
+        if not posts or offset >= min(total, WORKDAY_MAX_POSTINGS):
             break
         time.sleep(0.2)
     return out
@@ -617,11 +653,16 @@ def experience_overlaps(text):
 
 
 def experience_out_of_reach(text):
-    """Only reject the clearly unreachable — every stated minimum is 10+."""
+    """Reject when the lowest minimum the post will accept exceeds the band.
+
+    "7+ years" passes, "8+ years" does not. Note years_required() only captures
+    numbers adjacent to the word "year", so a split ask like "3-5 or 8+ years"
+    yields {8} and is rejected — conservative, which is the safe direction here.
+    """
     mins = years_required(text)
     if not mins:
         return False                     # unstated — can't judge, keep it
-    return min(mins) >= EXP_HARD_MAX
+    return min(mins) > EXP_MAX_YEARS
 
 
 def blocks_sponsorship(text):
@@ -770,7 +811,8 @@ def send_email(new_matches):
         # Best profile fit first, so the top of each section is worth your time.
         for m in sorted(items, key=lambda x: -x["fit"]):
             age = "new" if m["age"] is None else f"{m['age']}d ago"
-            lines.append(f"- [fit {m['fit']}] {m['company']}: {m['title']}")
+            star = " ★ REFERRAL" if m.get("referral") else ""
+            lines.append(f"- [fit {m['fit']}]{star} {m['company']}: {m['title']}")
             lines.append(f"  {m['location']} · {age}")
             lines.append(f"  {m['url']}")
         lines.append("")
@@ -827,11 +869,13 @@ def main():
             if key in seen:
                 continue
             seen.add(key)
+            referral = company.strip().lower() in PRIORITY_COMPANIES
             new_matches.append({
                 "company": company, "title": j["title"],
                 "location": j["location"], "url": j["url"],
                 "region": region_for(j["location"]),
-                "fit": fit_score(j), "age": age_days(j),
+                "fit": fit_score(j) + (REFERRAL_BONUS if referral else 0),
+                "age": age_days(j), "referral": referral,
             })
         time.sleep(POLITE_DELAY)
 

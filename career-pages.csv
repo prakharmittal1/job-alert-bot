@@ -15,6 +15,7 @@ Microsoft,1-india-global,India/Canada/EU,https://jobs.careers.microsoft.com/glob
 Adobe,1-india-global,India,https://careers.adobe.com/us/en/search-results,workday,adobe,med,Workday tenant
 Atlassian,1-india-global,India/EU,https://www.atlassian.com/company/careers/all-jobs,custom,atlassian,ok,Public JSON listings endpoint; fetch_atlassian()
 NVIDIA,1-india-global,India/Global,https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite,workday,nvidia,high,Workday (verified)
+Broadcom,1-india-global,India/Global,https://broadcom.wd1.myworkdayjobs.com/en-US/External_Career,workday,broadcom,ok,Verified 2026-08-09 (355 postings); referral network
 Apple,1-india-global,India,https://jobs.apple.com/en-us/search,custom,apple,high,Custom board
 Salesforce,1-india-global,India,https://careers.salesforce.com/en/jobs/,custom,salesforce,med,Custom (Radancy)
 Airbnb,1-india-global,India/EU,https://careers.airbnb.com/positions/,greenhouse,airbnb,med,Greenhouse
@@ -78,7 +79,7 @@ Klarna,5-eu,Sweden,https://www.klarna.com/careers/jobs/,custom,klarna,verify,No 
 King,5-eu,Sweden,https://king.com/jobs,workday,king,verify,Workday (Microsoft)
 Mojang,5-eu,Sweden,https://careers.microsoft.com/,workday,microsoft,verify,Under Microsoft
 HubSpot,5-eu,Ireland,https://www.hubspot.com/careers/jobs,greenhouse,hubspot,med,Greenhouse
-Workday,5-eu,Ireland,https://www.workday.com/en-us/company/careers.html,workday,workday,verify,own Workday
+Workday,5-eu,Ireland/Global,https://workday.wd5.myworkdayjobs.com/en-US/Workday,workday,workday,ok,Verified 2026-08-09 (333 postings); referral network
 Mistral AI,5-eu,France,https://mistral.ai/careers,custom,mistral,verify,Ashby board jobs.ashbyhq.com/mistral but public posting API disabled (404) 2026-08-03
 Datadog,5-eu,France/Remote,https://careers.datadoghq.com/all-jobs/,greenhouse,datadog,med,Greenhouse
 Doctolib,5-eu,France,https://careers.doctolib.com/,smartrecruiters,doctolib,verify,SmartRecruiters
