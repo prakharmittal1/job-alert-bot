@@ -21,23 +21,27 @@ Single-file Python + a CSV of targets. Keep it that way.
 - `career-pages.csv` is the source of truth for targets. Columns:
   `company,tier,region,careers_url,ats,token,confidence,notes`. The `ats` column
   selects the fetcher; `detect` probes the common ATSs in order.
-- Matching gates in `matches()`, in order: ROLE_KEYWORDS/ROLE_EXCLUDE on the
-  title, SPECIALISATION_EXCLUDE, location, skill hits ≥ `SKILL_MIN`, freshness
-  (`MAX_AGE_DAYS`), experience band (`EXP_MIN_YEARS`..`EXP_MAX_YEARS`),
-  sponsorship, and finally `fit_score() >= FIT_MIN`. Skills auto-load from the
+- **A ROLE_KEYWORDS hit in the title is decisive** — such a role always reaches
+  the digest once it clears the HARD filters in `matches()`: ROLE_EXCLUDE (level:
+  intern/junior/principal/architect), SPECIALISATION_EXCLUDE (ml/data/security/
+  infra/gpu...), freshness (`MAX_AGE_DAYS`), out-of-reach experience
+  (`EXP_HARD_MAX`), sponsorship refusal, and location. Nothing after that
+  rejects: `fit_score()` and skill hits only ORDER the digest. Skills auto-load from the
   resume via `load_skills()` against `SKILL_VOCAB` — **don't hardcode skills**;
   edit the resume or extend SKILL_VOCAB.
 - `fit_score()` is the profile-focus knob: CORE_TERMS (react/typescript/frontend/
   css/next.js…) weigh heavily, SUPPORTING_TERMS mildly, and a title hit counts
   `TITLE_WEIGHT`× a body hit. Digest is sorted by it. Tuned on a 7,172-posting
-  snapshot. Current settings (`MAX_AGE_DAYS=3`, `FIT_MIN=6`) yield ~2 roles per
-  full sweep; widening the window gives 13 (7d) / 16 (14d) / 26 (30d).
+  snapshot. All CORE_TERMS weigh `CORE_WEIGHT` (6).
+  At `MAX_AGE_DAYS=3` a full sweep yields ~13 roles; widening gives 25 (7d) /
+  41 (14d) / 63 (30d).
   Digest sections are ordered by `REGION_ORDER` (india, canada, eu).
 - Every fetcher must set `posted`; `_parse_date()` normalises the wildly
   different formats (lever epoch ms, workday "Posted 3 Days Ago", amazon
   "August  3, 2026" with a double space). Coverage is currently 100%.
-- Experience parsing keeps a role if ANY stated minimum lands in the band, and
-  keeps roles that state nothing. Sponsorship exclusion is regex-based so
+- Experience is a SOFT preference: overlapping `EXP_MIN_YEARS..EXP_MAX_YEARS`
+  adds `EXP_BONUS` to the fit score; only `EXP_HARD_MAX`+ (10 years) rejects.
+  Roles stating no range are kept. Sponsorship exclusion is regex-based so
   "we DO offer sponsorship" doesn't trip the same words.
 - Location gate order matters: a LOCATION_KEYWORDS hit wins first, then
   LOCATION_EXCLUDE rejects, then bare/empty remote passes. Owner is **not US

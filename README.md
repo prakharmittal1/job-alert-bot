@@ -26,28 +26,31 @@ python job_alert_bot.py
 Gmail app password: enable 2FA, then Google Account → Security → App passwords.
 
 ## How matching works
-A role qualifies only if it clears all three gates:
+A role qualifies if it clears the hard filters (1–6). Fit (7) only ranks:
 1. **Title** contains a `ROLE_KEYWORDS` term and none of `ROLE_EXCLUDE` (which
    also filters out new-grad / junior / entry-level postings).
 2. **Location** matches `LOCATION_KEYWORDS` → pass; else `LOCATION_EXCLUDE` →
    reject; else bare "Remote" passes if `ALLOW_REMOTE`. Targets India, Canada and
    EU/UK; US-only roles are dropped, but a post open to "USA **or Canada**" is
    kept because the allowed keyword is checked first.
-3. **Skills** — the bot reads `RESUME_FOR_SKILLS`, extracts skills against
-   `SKILL_VOCAB`, and requires `SKILL_MIN` hits. Update your resume → matching
-   updates itself. (Boards with no description, like Workday, match on title.)
+3. **Specialisation** — `SPECIALISATION_EXCLUDE` rejects ML / data / security /
+   infrastructure / network / kernel / GPU / blockchain titles outright. (Resume
+   skills are no longer a gate — they feed the ranking in 7.)
 4. **Freshness** — posted within `MAX_AGE_DAYS` (**3 days**). Deliberately
    narrow: most 6-hourly runs will send nothing. Raise to 7/14/30 for volume
-   (13 / 16 / 26 roles respectively on the 2026-08-03 snapshot).
-5. **Experience** — the post's stated year range overlaps `EXP_MIN_YEARS`..
-   `EXP_MAX_YEARS` (3–7). Posts that state no range are kept.
+   (25 / 41 / 63 roles respectively on the 2026-08-03 snapshot).
+5. **Experience** — 3–7 years is the *ideal*, not a requirement. Overlapping it
+   earns `EXP_BONUS` toward the ranking; not overlapping just ranks lower. Only
+   a clearly unreachable ask (`EXP_HARD_MAX`, 10+) is rejected, and posts that
+   state no range are always kept.
 6. **Sponsorship** — dropped if the text explicitly rules out sponsoring.
-7. **Profile fit** — `fit_score()` ≥ `FIT_MIN` (6). Frontend terms (react, typescript,
-   next.js, css, html, web) weigh heavily; a hit in the *title* counts 3× a hit
-   in the body. This is what keeps GPU/Kafka/security roles out even when their
-   description name-drops React. The digest is sorted by this score, so the top
-   of each region section is the best fit. Sections are ordered
-   **India → Canada → EU** per `REGION_ORDER`.
+7. **Profile fit** — ranking only, **never rejects**. Any title carrying a
+   `ROLE_KEYWORDS` term (frontend, react, software engineer, product engineer,
+   javascript, typescript, web, graphql, full-stack…) always reaches the digest
+   once it clears the hard filters above. `fit_score()` then decides the order:
+   every `CORE_TERMS` hit is worth 6, a hit in the *title* counts 3× one in the
+   body, plus resume-skill overlap and the experience bonus. Sections are ordered
+   **India → Canada → EU** per `REGION_ORDER`, best fit first within each.
 
 `seen_jobs.json` tracks what you've already been alerted to, so you only ever get
 new postings. Delete it to reset.

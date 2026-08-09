@@ -57,10 +57,13 @@ RESUME_FOR_SKILLS = HERE / "resumes" / "prakhar_india.pdf"
 # personal detail. Regenerate after editing the resume:  python job_alert_bot.py --dump-skills
 SKILLS_SNAPSHOT = HERE / "resume_skills.txt"
 
+# A hit here is decisive: any title carrying one of these ALWAYS reaches the
+# digest, provided it clears the hard filters (level, specialisation, freshness,
+# location, sponsorship). Profile fit only ranks from here on, it never rejects.
 ROLE_KEYWORDS = [
     "frontend", "front end", "front-end", "full stack", "fullstack",
     "full-stack", "software engineer", "senior software", "staff software",
-    "react", "web engineer", "ui engineer", "product engineer",
+    "react", "web engineer", "ui engineer", "product engineer", "web",
     "javascript", "typescript", "graphql", "web developer", "software developer",
 ]
 ROLE_EXCLUDE = [
@@ -82,31 +85,25 @@ REQUIRE_SENIORITY = False
 # A bare "software engineer" title matches half the internet, which is how
 # GPU/Kafka/security roles kept surfacing. Weight the frontend stack heavily and
 # require a minimum score, so the digest ranks by how much a role looks like YOU.
-CORE_TERMS = {          # your actual stack — heavily weighted
-    "frontend": 6, "front end": 6, "front-end": 6, "react": 6, "reactjs": 6,
-    "typescript": 5, "javascript": 5, "next.js": 5, "nextjs": 5,
-    "ui engineer": 6, "web engineer": 6, "web": 3, "html": 3, "css": 3,
-    "tailwind": 3, "redux": 3, "web performance": 4, "core web vitals": 4,
-    "accessibility": 3, "a11y": 3, "design system": 4, "ssr": 3,
-    # full-stack and graphql promoted to core — they are a real part of your
-    # Walmart work (Apollo Federation across 5+ services), not incidental.
-    "full stack": 5, "fullstack": 5, "full-stack": 5, "product engineer": 4,
-    "graphql": 4, "apollo federation": 4,
-}
+CORE_WEIGHT = 6         # every core term is worth the same — all-or-nothing
+CORE_TERMS = {t: CORE_WEIGHT for t in [
+    "frontend", "front end", "front-end", "react", "reactjs",
+    "typescript", "javascript", "next.js", "nextjs",
+    "ui engineer", "web engineer", "web", "html", "css",
+    "tailwind", "redux", "web performance", "core web vitals",
+    "accessibility", "a11y", "design system", "ssr",
+    "full stack", "fullstack", "full-stack", "product engineer",
+    "graphql", "apollo federation",
+]}
 SUPPORTING_TERMS = {    # true but not differentiating — mild credit only
     "apollo": 2, "node": 2, "node.js": 2, "jest": 1,
     "storybook": 1, "playwright": 1, "cypress": 1, "vite": 1, "webpack": 1,
     "i18n": 1, "seo": 1, "mcp": 2, "rag": 1, "llm": 1, "agentic": 1,
 }
 TITLE_WEIGHT = 3        # a term in the title counts far more than in the body
-# Tuned against a 7,172-posting snapshot (2026-08-03). Paired with the 3-day
-# window this is the knob that matters: at age<=3, fit>=10 keeps only 2 roles
-# and fit>=6 keeps 5 (1 India / 1 Canada / 3 EU). Raise toward 10-12 if the
-# digest ever gets noisy; over a 14-day window fit>=6 would give 19.
-FIT_MIN = 6
-# Boards with no description (Workday/SmartRecruiters) can only score off the
-# title, so they need a core term there — "react"/"frontend"/"ui engineer".
-FIT_MIN_NO_DESC = CORE_TERMS_MIN_TITLE = 18
+# NOTE: fit_score no longer gates anything — a ROLE_KEYWORDS title always wins
+# through. It exists purely to ORDER the digest, best match first. If volume
+# ever gets uncomfortable, reinstating a floor here is the cleanest lever.
 
 # Specialisations you would not realistically win — these outrank a generic
 # "Software Engineer" title match, so they are rejected outright.
@@ -130,10 +127,14 @@ SPECIALISATION_EXCLUDE = [
 MAX_AGE_DAYS = 3
 
 # --- Experience band ------------------------------------------------------- #
-# Keep roles asking roughly 3-7 years. A post demanding 10+ is a staff/principal
-# stretch; one asking 1-2 is below you. Roles that state nothing are kept.
+# 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
+# earns EXP_BONUS toward its fit score and ranks higher, but one that doesn't is
+# still shown. Only a clearly out-of-reach ask (EXP_HARD_MAX+) is rejected, and
+# roles that state no range at all are always kept.
 EXP_MIN_YEARS = 3
 EXP_MAX_YEARS = 7
+EXP_BONUS = 6           # same as one core term — a real signal, not decisive
+EXP_HARD_MAX = 10       # "10+ years required" is out of band no matter what
 
 # --- Visa sponsorship ------------------------------------------------------ #
 # Drop posts that explicitly rule out sponsoring. Phrased as regexes because
@@ -193,7 +194,8 @@ BASE_SKILLS = [
     "graphql", "apollo", "frontend", "design system", "java", "docker",
     "kubernetes", "llm", "ai", "rag",
 ]
-SKILL_MIN = 2  # min skill hits to qualify (falls back to title-only if no desc)
+SKILL_MIN = 2  # no longer a gate — resume-skill hits are ranking credit in
+               # fit_score(). Kept as the knob if you reinstate a hard floor.
 
 # Vocabulary the resume parser looks for (single source of truth for "a skill").
 SKILL_VOCAB = sorted(set(BASE_SKILLS + [
@@ -589,6 +591,11 @@ def fit_score(job):
             score += weight * TITLE_WEIGHT
         elif pat.search(desc):
             score += weight
+    # Resume-skill overlap is mild ranking credit; it stopped being a gate when
+    # a role-keyword title became decisive.
+    score += _skill_score(f"{title} {desc}")
+    if desc and experience_overlaps(desc):
+        score += EXP_BONUS
     return score
 
 
@@ -604,13 +611,17 @@ def years_required(text):
     return mins
 
 
-def experience_ok(text):
-    """Keep unless the post only asks for a band outside EXP_MIN..EXP_MAX."""
+def experience_overlaps(text):
+    """True when any stated minimum lands in the ideal EXP_MIN..EXP_MAX band."""
+    return any(EXP_MIN_YEARS <= y <= EXP_MAX_YEARS for y in years_required(text))
+
+
+def experience_out_of_reach(text):
+    """Only reject the clearly unreachable — every stated minimum is 10+."""
     mins = years_required(text)
     if not mins:
-        return True                      # unstated — can't judge, keep it
-    # Any stated minimum landing in your band is enough to qualify.
-    return any(EXP_MIN_YEARS <= y <= EXP_MAX_YEARS for y in mins)
+        return False                     # unstated — can't judge, keep it
+    return min(mins) >= EXP_HARD_MAX
 
 
 def blocks_sponsorship(text):
@@ -675,7 +686,7 @@ def matches(job):
         return False
     if not is_fresh(job):
         return False
-    if desc and not experience_ok(desc):
+    if desc and experience_out_of_reach(desc):
         return False
     if desc and blocks_sponsorship(desc):
         return False
@@ -697,19 +708,9 @@ def matches(job):
     else:
         return False
 
-    # If no description (Workday/SmartRecruiters lists), score on title only and
-    # require just 1 hit so we don't lose good roles to missing text.
-    if desc:
-        if _skill_score(blob) < SKILL_MIN:
-            return False
-    else:
-        if _skill_score(title) < 1:
-            return False
-
-    # Final gate: does it actually look like a frontend/product-web role?
-    # Descriptionless boards can't reach FIT_MIN on body text, so judge those on
-    # the title alone rather than dropping them wholesale.
-    return fit_score(job) >= (FIT_MIN if desc else FIT_MIN_NO_DESC)
+    # A role-keyword title is decisive — nothing below this point rejects.
+    # fit_score() only decides ORDER in the digest from here on.
+    return True
 
 
 def region_for(location):
