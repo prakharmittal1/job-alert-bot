@@ -541,12 +541,40 @@ def fetch_atlassian(_token=None):
     return out
 
 
+def fetch_jobs_xml(feed_url):
+    """Indeed-style <source><job> XML feed — used by Nutanix's careers site.
+
+    Not RSS despite the ?rss=true query param: the root is <source> and each
+    posting is a <job>, so ET.iter("item") finds nothing.
+    """
+    root = ET.fromstring(_get(feed_url).content)
+    out = []
+    for j in root.findall("job"):
+        def g(tag):
+            return (j.findtext(tag) or "").strip()
+        loc = ", ".join(x for x in (g("city"), g("state"), g("country")) if x)
+        out.append({
+            "id": g("referencenumber") or g("requisitionid") or g("apijobid"),
+            "title": g("title"),
+            "location": loc,
+            "url": g("url"),
+            "description": _strip_html(g("description")),
+            "posted": g("date") or g("lastactivitydate"),
+        })
+    return out
+
+
+def fetch_nutanix(_token=None):
+    return fetch_jobs_xml("https://careers.nutanix.com/en/jobs/xml/?rss=true")
+
+
 ATS_FETCHERS = {
     "greenhouse": fetch_greenhouse, "lever": fetch_lever, "ashby": fetch_ashby,
     "smartrecruiters": fetch_smartrecruiters, "workable": fetch_workable,
     "personio": fetch_personio,
 }
-CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian}
+CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
+                   "nutanix": fetch_nutanix}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 

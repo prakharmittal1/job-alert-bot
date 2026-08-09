@@ -72,10 +72,16 @@ Single-file Python + a CSV of targets. Keep it that way.
   resume but can't attach it; local runs still attach.
 
 ## Known gaps / next up
-- Custom boards not yet fetched: Google, Meta, Apple, Netflix, TikTok, plus
-  Hasura, Rippling, Clio, Klarna, Mistral AI, Framer, HashiCorp (marked `custom`
-  in the CSV, skipped cleanly). `fetch_amazon()` / `fetch_atlassian()` are the
-  templates to copy. Mistral runs an Ashby board but has the public posting API
+- Custom boards not yet fetched: Google, Meta, Apple, Microsoft, Uber, Netflix,
+  TikTok, plus Hasura, Rippling, Clio, Klarna, Mistral AI, Framer, HashiCorp
+  (marked `custom` in the CSV, skipped cleanly). `fetch_amazon()` /
+  `fetch_atlassian()` / `fetch_nutanix()` are the templates to copy.
+  **Google/Apple/Microsoft/Uber were probed 2026-08-09 and have no usable public
+  API**: Microsoft's gcsservices endpoint fails TLS, Apple's /api/v1/search
+  returns 401, Uber's RPC needs a CSRF token, Google 404s. They are JS SPAs, so
+  covering them means auth or HTML scraping — neither fits this codebase.
+- `fetch_jobs_xml()` handles Indeed-style `<source><job>` feeds (Nutanix). Note
+  these advertise `?rss=true` but are NOT RSS — there are no `<item>` elements. Mistral runs an Ashby board but has the public posting API
   disabled, so it needs a bespoke fetcher like the rest.
 - Paging is fixed but capped: `WORKDAY_MAX_POSTINGS` / `SMARTRECRUITERS_MAX_POSTINGS`
   (600). Workday reports `total` on the FIRST page only — reading it per-page
