@@ -76,8 +76,10 @@ Single-file Python + a CSV of targets. Keep it that way.
   TikTok, plus Hasura, Rippling, Clio, Klarna, Mistral AI, Framer, HashiCorp
   (marked `custom` in the CSV, skipped cleanly). `fetch_amazon()` /
   `fetch_atlassian()` / `fetch_nutanix()` are the templates to copy.
-  **Google/Apple/Microsoft/Uber were probed 2026-08-09 and have no usable public
-  API**: Microsoft's gcsservices endpoint fails TLS, Apple's /api/v1/search
+  `fetch_eightfold()` covers Eightfold-hosted boards (Netflix). That API caps
+  page size at 10 regardless of `num`, and only SOME tenants leave it open —
+  Microsoft returns HTML, DoorDash 403s, Amex reports count=0.
+  **Google/Apple/Microsoft/Uber/Meta were probed and have no usable public API**: Microsoft's gcsservices endpoint fails TLS, Apple's /api/v1/search
   returns 401, Uber's RPC needs a CSRF token, Google 404s. They are JS SPAs, so
   covering them means auth or HTML scraping — neither fits this codebase.
 - `fetch_jobs_xml()` handles Indeed-style `<source><job>` feeds (Nutanix). Note

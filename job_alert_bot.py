@@ -564,6 +564,43 @@ def fetch_jobs_xml(feed_url):
     return out
 
 
+def fetch_eightfold(host, domain, cap=600):
+    """Eightfold-hosted boards: /api/apply/v2/jobs?domain=...&start=&num=.
+
+    Only some tenants leave this open — Netflix does; Microsoft, DoorDash and
+    Amex all refuse it (HTML / 403 / count=0), so don't assume it generalises.
+    """
+    # The API silently caps page size at 10 no matter what `num` asks for, so
+    # paginate in tens — 496 Netflix roles is ~50 round-trips.
+    page = 10
+    out, start = [], 0
+    while start < cap:
+        d = _get(f"https://{host}/api/apply/v2/jobs"
+                 f"?domain={domain}&start={start}&num={page}").json()
+        pos = d.get("positions") or []
+        for j in pos:
+            locs = j.get("locations") or []
+            loc = ", ".join(locs) if isinstance(locs, list) else str(j.get("location", ""))
+            out.append({
+                "id": str(j.get("display_job_id") or j.get("id")),
+                "title": j.get("name", ""),
+                "location": loc or j.get("location", ""),
+                "url": j.get("canonicalPositionUrl")
+                       or f"https://{host}/careers/job/{j.get('id')}",
+                "description": _strip_html(j.get("job_description", "")),
+                "posted": j.get("t_update") or j.get("t_create"),
+            })
+        start += page
+        if len(pos) < page or start >= d.get("count", 0):
+            break
+        time.sleep(0.15)
+    return out
+
+
+def fetch_netflix(_token=None):
+    return fetch_eightfold("explore.jobs.netflix.net", "netflix.com")
+
+
 def fetch_nutanix(_token=None):
     return fetch_jobs_xml("https://careers.nutanix.com/en/jobs/xml/?rss=true")
 
@@ -574,7 +611,7 @@ ATS_FETCHERS = {
     "personio": fetch_personio,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
-                   "nutanix": fetch_nutanix}
+                   "nutanix": fetch_nutanix, "netflix": fetch_netflix}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
@@ -702,9 +739,12 @@ def _parse_date(value):
     """Best-effort date parsing across the very different ATS formats."""
     if not value:
         return None
-    if isinstance(value, (int, float)):   # lever: epoch millis
+    if isinstance(value, (int, float)):
+        # lever is epoch MILLIS, eightfold is epoch SECONDS — tell them apart by
+        # magnitude rather than trusting the source (1e11 ~= year 5138 in s).
         try:
-            return datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+            secs = value / 1000 if value >= 1e11 else value
+            return datetime.fromtimestamp(secs, tz=timezone.utc)
         except (ValueError, OSError, OverflowError):
             return None
     s = re.sub(r"\s+", " ", str(value)).strip()   # amazon: "August  3, 2026"
