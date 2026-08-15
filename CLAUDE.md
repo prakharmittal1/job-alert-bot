@@ -89,8 +89,16 @@ Single-file Python + a CSV of targets. Keep it that way.
   (verified: NVIDIA offset 600 is already 13 days old), so the cap is safe while
   `MAX_AGE_DAYS` stays small. Workday rejects limit>20.
 - LinkedIn: no clean public API — out of scope; rely on direct ATS coverage.
-- CSV rows with `confidence=verify` have a guessed ATS. The first run logs which
-  resolved — correct the CSV from those results.
+- CSV `confidence` column: `ok` = fetch verified with a date + posting count in
+  notes; `broken` = audited and returns 0 postings, reason in notes (do not
+  re-probe blindly, read the note); `verify`/`med`/`high` = never audited.
+- Audit every row with the reachability check before trusting coverage: a row can
+  resolve without erroring and still return 0. That was true of 28 rows on
+  2026-08-15, mostly Workday rows whose `careers_url` was a marketing page, so
+  `parse_workday_url()` returned None and they skipped in silence.
+- Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. A wrong
+  SITE returns 422 while a wrong HOST/tenant fails outright — so 422 confirms the
+  tenant and you only have to brute-force the slug.
 - Idea: a `--dry-run` scoring mode that ranks matches by resume-fit strength.
 
 ## Testing
