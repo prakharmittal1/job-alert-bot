@@ -1,7 +1,8 @@
 # CLAUDE.md — Job Alert Bot
 
-Personal bot: watches ~110 target companies' ATS boards, emails NEW roles that
-match title + location + resume-skills, and attaches the right resume per region.
+Personal bot: watches ~400 target companies' job boards plus a LinkedIn keyword
+search per region, emails NEW roles that match title + location + profile, and
+names/attaches the right resume per region.
 Single-file Python + a CSV of targets. Keep it that way.
 
 ## Commands
@@ -13,48 +14,53 @@ Single-file Python + a CSV of targets. Keep it that way.
   `python job_alert_bot.py --dump-skills`
 - Syntax check: `python -c "import ast; ast.parse(open('job_alert_bot.py').read())"`
 
-## Architecture — do NOT scrape HTML
-- Jobs come from public, no-auth **ATS JSON APIs**, not page scraping. Fetchers in
-  `job_alert_bot.py`: greenhouse, lever, ashby, smartrecruiters, workable,
-  personio, workday, + amazon (custom board). Each returns a list of dicts with
-  keys: `id, title, location, url, description`.
-- `career-pages.csv` is the source of truth for targets. Columns:
-  `company,tier,region,careers_url,ats,token,confidence,notes`. The `ats` column
-  selects the fetcher; `detect` probes the common ATSs in order.
-- **A ROLE_KEYWORDS hit in the title is decisive** — such a role always reaches
-  the digest once it clears the HARD filters in `matches()`: ROLE_EXCLUDE (level:
-  intern/junior/principal/architect), SPECIALISATION_EXCLUDE (ml/data/security/
-  infra/gpu...), freshness (`MAX_AGE_DAYS`), out-of-reach experience
-  (`EXP_HARD_MAX`), sponsorship refusal, and location. Nothing after that
-  rejects: `fit_score()` and skill hits only ORDER the digest. Skills auto-load from the
-  resume via `load_skills()` against `SKILL_VOCAB` — **don't hardcode skills**;
-  edit the resume or extend SKILL_VOCAB.
-- `fit_score()` is the profile-focus knob: CORE_TERMS (react/typescript/frontend/
-  css/next.js…) weigh heavily, SUPPORTING_TERMS mildly, and a title hit counts
-  `TITLE_WEIGHT`× a body hit. Digest is sorted by it. Tuned on a 7,172-posting
-  snapshot. All CORE_TERMS weigh `CORE_WEIGHT` (6).
-  At `MAX_AGE_DAYS=3` a full sweep yields ~13 roles; widening gives 25 (7d) /
-  41 (14d) / 63 (30d).
-  Digest sections are ordered by `REGION_ORDER` (india, canada, eu).
-- Every fetcher must set `posted`; `_parse_date()` normalises the wildly
-  different formats (lever epoch ms, workday "Posted 3 Days Ago", amazon
-  "August  3, 2026" with a double space). Coverage is currently 100%.
-- Experience is a SOFT preference: overlapping `EXP_MIN_YEARS..EXP_MAX_YEARS`
-  adds `EXP_BONUS` to the fit score; only `EXP_HARD_MAX`+ (10 years) rejects.
-  Roles stating no range are kept. Sponsorship exclusion is regex-based so
-  "we DO offer sponsorship" doesn't trip the same words.
-- Location gate order matters: a LOCATION_KEYWORDS hit wins first, then
-  LOCATION_EXCLUDE rejects, then bare/empty remote passes. Owner is **not US
-  work-authorised** — LOCATION_EXCLUDE drops US-only roles while still keeping
-  multi-region posts like "Remote - USA or Canada". Target regions are India,
-  Canada, and EU/UK only.
-- Skill matching is **token-based**, not substring (`_skill_pattern()`). Plain
-  `in` matching made "ai" hit "email"/"available" and "go" hit "good", which let
-  unrelated roles clear SKILL_MIN. Keep new SKILL_VOCAB entries lowercase.
-- `PRIORITY_COMPANIES` (referral network) get `REFERRAL_BONUS` added to their fit
-  score and a ★ in the digest. Matched case-insensitively on the CSV `company`.
-- Dedup via `seen_jobs.json` (keys `"Company:jobid"`). Email digest is grouped by
-  region; resume chosen per `RESUME_BY_REGION`.
+## Architecture — prefer public JSON, scrape only where there is none
+- Order of preference: an ATS's public JSON API → the JSON a company's OWN
+  careers page calls (Microsoft PCSX, Apple search, Oracle HCM, Goldman GraphQL,
+  TikTok, Jibe, Kula) → schema.org JSON-LD on job pages (Intuit/Radancy, Deel) →
+  LinkedIn guest search. Never anything behind a login. The owner approved going
+  past "APIs only" on 2026-10-06 to reach dream companies.
+- Every fetcher returns dicts with `id, title, location, url, description,
+  posted`. `url` must be the **job description page**, never an apply form
+  (Atlassian's `applyUrl` was an iCIMS `?mode=apply` page — fixed). Multi-site
+  posts must list every location (`_join_locations`): Workday's list says "2
+  Locations", Lever has `allLocations`, Ashby `secondaryLocations` — reading only
+  the primary dropped ~120 matching roles a month.
+- Boards that need a per-posting call (Workday, Microsoft, Oracle, Radancy,
+  Rippling, SmartRecruiters, LinkedIn) make it only for candidates:
+  `_worth_details()` (title passes, fresh) + `_location_may_match()`.
+- `career-pages.csv` is the source of truth. Columns:
+  `company,tier,region,careers_url,ats,token,confidence,notes`. `ats` picks the
+  fetcher (`ATS_FETCHERS` by token, or `custom` + `CUSTOM_FETCHERS`); `detect`
+  probes the common ATSs. `linkedin` rows take a LinkedIn company id;
+  `linkedin_search` rows take a `LINKEDIN_REGIONS` key and label each job with
+  the company on its card. Search hits from a company whose own board answered
+  are skipped (`covered` in `main()`).
+- Matching (`matches()`), all title checks are whole-TOKEN (`_has_token`) except
+  `ROLE_KEYWORDS`: title keyword → `_role_excluded()` (owner: never intern, co-op,
+  associate, manager, junior/level-1, staff, principal) → specialisation (skipped
+  for explicit frontend titles) → **smart gate**: a generic title ("Software
+  Engineer II") needs `profile_evidence()` in its description; titles with an
+  `EXPLICIT_TITLE_TERMS` term are decisive → freshness → experience (only
+  requirement-shaped year counts, ≤15) → sponsorship (ignored for India) →
+  location. `fit_score()` only orders. **Don't hardcode skills** — they load
+  from the resume via `load_skills()` against `SKILL_VOCAB`.
+- Regions: `REGION_KEYWORDS` (india, canada, eu, apac, uae) is the single list
+  for both the gate and `region_for()`; longest matching place wins ("New South
+  Wales" ≠ Wales). `REMOTE_ANYWHERE` words pass only when nothing in
+  `LOCATION_EXCLUDE` hits ("Anywhere in the United States" is US). Owner is
+  **not US work-authorised**.
+- `_parse_date()` handles epoch s/ms, ISO with nanoseconds or "+0000", RFC 822,
+  "… UTC", Workday "Posted 3 Days Ago". TikTok/Kula/BambooHR/Pinpoint expose no
+  date: those roles surface once and `seen_jobs.json` dedupes them.
+- Email: `render_html()` + `render_text()`; `_group_matches()` merges identical
+  postings across cities; `explain_match()` gives the "why" line. With SMTP
+  unset the bot prints the text and writes `digest_preview.html` (gitignored).
+- `PRIORITY_COMPANIES` (referral network) get `REFERRAL_BONUS` and a ★.
+  Dedup via `seen_jobs.json` (keys `"Company:jobid"`).
+- Boards are fetched with `FETCH_WORKERS` threads; LinkedIn rows run serially
+  after, since they share one host. `_request()` retries 429/503 and connection
+  errors with backoff — Microsoft rate-limits fast paging.
 
 ## Conventions
 - Single-file, dependency-light (`requests`, `pypdf` only). No web framework.
@@ -72,38 +78,42 @@ Single-file Python + a CSV of targets. Keep it that way.
   resume but can't attach it; local runs still attach.
 
 ## Known gaps / next up
-- Custom boards not yet fetched: Google, Meta, Apple, Microsoft, Uber, Netflix,
-  TikTok, plus Hasura, Rippling, Clio, Klarna, Mistral AI, Framer, HashiCorp
-  (marked `custom` in the CSV, skipped cleanly). `fetch_amazon()` /
-  `fetch_atlassian()` / `fetch_nutanix()` are the templates to copy.
-  `fetch_eightfold()` covers Eightfold-hosted boards (Netflix). That API caps
-  page size at 10 regardless of `num`, and only SOME tenants leave it open —
-  Microsoft returns HTML, DoorDash 403s, Amex reports count=0.
-  **Google/Apple/Microsoft/Uber/Meta were probed and have no usable public API**: Microsoft's gcsservices endpoint fails TLS, Apple's /api/v1/search
-  returns 401, Uber's RPC needs a CSRF token, Google 404s. They are JS SPAs, so
-  covering them means auth or HTML scraping — neither fits this codebase.
-- `fetch_jobs_xml()` handles Indeed-style `<source><job>` feeds (Nutanix). Note
-  these advertise `?rss=true` but are NOT RSS — there are no `<item>` elements. Mistral runs an Ashby board but has the public posting API
-  disabled, so it needs a bespoke fetcher like the rest.
-- Paging is fixed but capped: `WORKDAY_MAX_POSTINGS` / `SMARTRECRUITERS_MAX_POSTINGS`
-  (600). Workday reports `total` on the FIRST page only — reading it per-page
-  truncated every Workday board to 40 rows. Both APIs return newest-first
-  (verified: NVIDIA offset 600 is already 13 days old), so the cap is safe while
-  `MAX_AGE_DAYS` stays small. Workday rejects limit>20.
-- LinkedIn: no clean public API — out of scope; rely on direct ATS coverage.
+- No source yet: AlphaGrep, Navi Technologies (LinkedIn has neither). Uber's
+  careers site 406s scripted requests, so Uber comes via LinkedIn only.
+- LinkedIn guest search is against LinkedIn's terms; keep volume low
+  (`LINKEDIN_MAX_PAGES`, `LINKEDIN_DETAIL_CAP`) and expect occasional 429s.
+  `LINKEDIN_ENABLED = False` turns it off without touching the CSV.
+- `fetch_jobs_xml()` handles Indeed-style `<source><job>` feeds (Nutanix) —
+  NOT RSS despite the `?rss=true`. Ashby boards whose posting API "is disabled"
+  may just use a different org name: Mistral's is `mistral.ai`.
+- Paging caps: `WORKDAY_MAX_POSTINGS` / `SMARTRECRUITERS_MAX_POSTINGS` /
+  `EIGHTFOLD_MAX_POSTINGS` (600). Workday reports `total` on the FIRST page only
+  and rejects limit>20. Newest-first boards stop at `_cutoff()`.
 - CSV `confidence` column: `ok` = fetch verified with a date + posting count in
   notes; `broken` = audited and returns 0 postings, reason in notes (do not
   re-probe blindly, read the note); `verify`/`med`/`high` = never audited.
+- Tier `6-ai-startup` (192 rows, added 2026-10-05/06) came from
+  `startup_careers_list.xlsx`; only companies with a live public board were
+  added. To find a board, guess tokens from the name AND fetch the careers page
+  and grep its HTML for ATS links (`jobs.ashbyhq.com/<t>`, `*.myworkdayjobs.com`,
+  ...) — the page often uses a token you would never guess (`cleo-2`, `gigaml`).
+  JS-rendered pages show no links; those stay unresolved. Short tokens collide across ATSs: `greenhouse/lovable` is an Italian
+  lingerie brand, `ashby/twenty` a cyber firm, `greenhouse/parallel` a rail
+  company. Check a posting's description names the company before trusting a
+  guessed token.
 - Audit every row with the reachability check before trusting coverage: a row can
   resolve without erroring and still return 0. That was true of 28 rows on
   2026-08-15, mostly Workday rows whose `careers_url` was a marketing page, so
   `parse_workday_url()` returned None and they skipped in silence.
-- Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. A wrong
-  SITE returns 422 while a wrong HOST/tenant fails outright — so 422 confirms the
-  tenant and you only have to brute-force the slug.
+- Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. Right
+  host+tenant with a wrong SITE returns **404 (errorCode S21)**; a wrong host or
+  tenant returns **422** (re-verified 2026-10-06 — this note previously had it
+  backwards, which is why Autodesk/Fidelity looked unfindable). Find the wdN
+  that gives 404, then brute-force the slug (`External`, `Careers`, `Ext`,
+  `{Tenant}Careers`, `Professional` ...) until one returns 200.
 - Idea: a `--dry-run` scoring mode that ranks matches by resume-fit strength.
 
 ## Testing
-Pure functions (`matches`, `region_for`, `parse_workday_url`) are unit-testable
-offline. Network fetchers need a live board — sanity-check against a known-good one
+Pure functions (`matches`, `region_for`, `_role_excluded`, `profile_evidence`,
+`_parse_date`, `parse_workday_url`) are unit-testable offline. Network fetchers need a live board — sanity-check against a known-good one
 (e.g. Greenhouse token `stripe`) before shipping fetcher changes.

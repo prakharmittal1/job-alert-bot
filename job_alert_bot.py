@@ -22,16 +22,22 @@ Fill the CONFIG block + SMTP env vars first. Runs without SMTP too (prints diges
 """
 
 import csv
+import html
+import io
 import json
 import os
 import re
 import smtplib
 import ssl
 import sys
+import threading
 import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import parsedate_to_datetime
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -65,22 +71,85 @@ ROLE_KEYWORDS = [
     "full-stack", "software engineer", "senior software",
     "react", "web engineer", "ui engineer", "product engineer", "web",
     "javascript", "typescript", "graphql", "web developer", "software developer",
+    # Amazon/Adobe/Workday never say "software engineer": "Software Dev
+    # Engineer II", "SDE-II", "Software Development Engineer 3". Without these
+    # every Amazon and Adobe engineering role was invisible.
+    "software development engineer", "software dev engineer", "sde",
+    # mid-level IC title at Adobe/Nutanix/Salesforce/Broadcom ("MTS 2")
+    "member of technical staff", "ui developer", "next.js", "nextjs",
+    "design system",
+    # EU boards often post in the local language
+    "softwareentwickler", "software-entwickler", "softwareingenieur",
+    "développeur", "developpeur", "ingénieur logiciel", "desarrollador",
+    "ingeniero de software", "ontwikkelaar", "utvecklare", "sviluppatore",
 ]
+# Matched as whole TOKENS, not substrings: "intern" must not eat "Internal
+# Tools" / "International Payments" (Cohere lost a Toronto full-stack role
+# that way), and "vp" must not hit "MVP".
 ROLE_EXCLUDE = [
-    "intern", "manager", "director", "recruiter",
+    # never wanted: internships, co-ops, students, associates (owner's call)
+    "intern", "internship", "co-op", "coop", "werkstudent", "working student",
+    "praktikum", "stagiaire", "alternance", "apprentice", "apprenticeship",
+    "associate",
+    "director", "recruiter", "head of", "vp",
     # principal/distinguished sit above the 3-7 year band you're targeting
-    "principal", "distinguished", "fellow", "head of", "vp ", "architect",
-    # explicitly unwanted: staff is above the band, backend/associate off-profile.
-    # NOTE: "staff" also removes "staff software engineer" from ROLE_KEYWORDS'
-    # reach, and drops "Member of Technical Staff" (Perplexity/OpenAI phrasing).
-    "staff", "backend", "back end", "back-end", "associate",
-    "sales", "marketing", "support", "qa ", "sdet", "data entry",
-    "android", "ios engineer", "embedded",
+    "principal", "distinguished", "fellow", "fellowship", "architect",
+    # staff is above the band. "Member of Technical Staff" is exempted in
+    # _role_excluded() — at Adobe/Nutanix it is a mid-level title, not Staff.
+    "staff",
+    "qa", "sdet", "data entry", "android", "ios engineer", "ios developer",
+    "embedded", "support engineer", "sales engineer", "solutions engineer",
+    "advocate", "evangelist", "devrel",
+    # chip-making "front end" is wafer processing / RTL, not web UI — Micron's
+    # "Global Front End Planning" and Samsung's "GPU Front-End" slipped through
+    "rtl", "asic", "vlsi", "fpga", "silicon", "physical design", "dft", "analog",
+    "mixed signal", "wafer", "lithography", "etch", "fab", "front end planning",
+    "front-end integration", "front-end design engineer",
     # below your level (5+ yrs) — keeps new-grad/entry pipelines out of the digest
-    "new grad", "new graduate", "university grad", "campus", "apprentice",
+    "new grad", "new graduate", "graduate", "university grad", "campus",
     "trainee", "junior", "entry level", "entry-level", "graduate program",
-    "data annotation",
+    "graduate programme", "data annotation",
 ]
+# Backend is off-profile, but "Software Engineer - Frontend & Backend" is a
+# full-stack role: only reject backend when no frontend term rides along.
+BACKEND_TERMS = ["backend", "back end", "back-end"]
+FRONTEND_TITLE_TERMS = [
+    "frontend", "front end", "front-end", "full stack", "fullstack",
+    "full-stack", "react", "ui", "web", "javascript", "typescript",
+    "design system", "design systems",
+]
+# A title carrying one of these is EXPLICITLY in profile and decisive on its
+# own. A generic title ("Software Engineer II", "SDE", "MTS") is not: it only
+# passes when the description shows frontend/full-stack work — see
+# profile_evidence(). That is what stopped "[fit 0] Software Engineering MTS"
+# style noise while keeping Mozilla/Okta/Grafana roles titled plain "Senior
+# Software Engineer" whose descriptions are all React + TypeScript.
+EXPLICIT_TITLE_TERMS = FRONTEND_TITLE_TERMS + [
+    "product engineer", "next.js", "nextjs", "graphql", "développeur",
+    "developpeur", "desarrollador", "ontwikkelaar", "utvecklare", "sviluppatore",
+]
+# Strong evidence in a description: any ONE of these, or any two CORE_TERMS.
+# Deliberately narrow: "full-stack" is in every Google SWE post ("new problems
+# across the full-stack"), "javascript" in every Java shop's tech list, and
+# "web" in "web services" — those only count in pairs.
+STRONG_EVIDENCE_TERMS = [
+    "frontend", "front end", "front-end", "react", "reactjs", "typescript",
+    "next.js", "nextjs",
+]
+# Agency/spam title tells: "Up to £350k", "🚨 Urgent Hiring", "Immediate Joiner".
+SPAM_TITLE_RE = re.compile(r"up to [£$€]|[£$€]\s?\d|\d\s?k\s?(?:tc|\+)|urgent|immediate joiner"
+                           r"|🚨|hiring now|walk-?in", re.I)
+# Level-1 titles are entry level: "Software Engineer I", "SDE-1", "SDE I".
+LEVEL_ONE_RE = re.compile(r"\b(?:engineer|developer|sde|mts)[\s-]*(?:i|1)\b(?![-.]?\d)")
+
+# Function words: "Product Manager" / "Engineering Manager" / "Sales Lead" are
+# out, but "Sr Software Engineer II - Ads Manager (Front End)" (Instacart,
+# Canada) is an IC engineering role about a product called Ads Manager. So
+# these only reject when the title has no "engineer"/"developer" token —
+# "engineering" deliberately doesn't count, so Engineering Manager stays out.
+FUNCTION_EXCLUDE = ["manager", "management", "sales", "marketing", "support",
+                    "recruiting", "designer", "researcher", "scientist",
+                    "analyst", "consultant", "writer", "specialist"]
 SENIORITY_HINTS = ["senior", "sr.", "staff", "lead", "5+ years", "6+ years",
                    "7+ years", "8+ years"]
 REQUIRE_SENIORITY = False
@@ -110,7 +179,9 @@ TITLE_WEIGHT = 3        # a term in the title counts far more than in the body
 # ever gets uncomfortable, reinstating a floor here is the cleanest lever.
 
 # Specialisations you would not realistically win — these outrank a generic
-# "Software Engineer" title match, so they are rejected outright.
+# "Software Engineer" title match, so they are rejected outright. Skipped when
+# the title is explicitly frontend: "Frontend Infrastructure", "Design Systems
+# Engineer" and "Full-Stack, Storage Platform" are squarely in profile.
 SPECIALISATION_EXCLUDE = [
     "machine learning", " ml ", "ml engineer", "deep learning", "nlp",
     "data engineer", "data scientist", "data platform", "analytics engineer",
@@ -158,33 +229,93 @@ NO_SPONSORSHIP_RE = [
     ]
 ]
 
-LOCATION_KEYWORDS = [
-    "india", "delhi", "noida", "gurgaon", "gurugram", "bengaluru", "bangalore",
-    "hyderabad", "mumbai", "pune", "netherlands", "amsterdam", "canada",
-    "toronto", "waterloo", "ottawa", "vancouver", "montreal", "germany",
-    "berlin", "munich", "ireland", "dublin", "sweden", "stockholm", "france",
-    "paris", "united kingdom", "london",
-    # Canadian provinces — boards often write "CA Remote Ontario"
-    "ontario", "british columbia", "quebec", "alberta", "nova scotia",
-    # rest of the EU/EEA + the umbrella term boards use for it
-    "emea", "europe", "poland", "spain", "portugal", "estonia", "italy",
-    "denmark", "copenhagen", "norway", "oslo", "finland", "helsinki",
-    "belgium", "brussels", "austria", "vienna", "switzerland", "zurich",
-    "czech", "prague", "romania", "bucharest", "lisbon", "madrid",
-    "barcelona", "warsaw", "milan", "hamburg", "manchester", "edinburgh",
-]
+# Single source of truth for "where is this job": the location gate accepts
+# any of these and region_for() files the role under the matching section.
+# Matched as whole TOKENS — substring matching let "india" hit "Indiana".
+# Avoided on purpose because they collide with US places: cambridge, athens,
+# birmingham, reading, oxford, victoria. ISO-3 codes cover Amazon ("IND",
+# "IRL", "GBR"); the full country is preferred everywhere else.
+REGION_KEYWORDS = {
+    "india": [
+        "india", "ind", "delhi", "new delhi", "ncr", "noida", "gurgaon",
+        "gurugram", "bengaluru", "bangalore", "hyderabad", "mumbai", "pune",
+        "chennai", "kolkata", "ahmedabad", "jaipur", "kochi", "cochin",
+        "coimbatore", "chandigarh", "mohali", "indore", "thiruvananthapuram",
+        "trivandrum", "nagpur", "vadodara", "visakhapatnam", "bhubaneswar",
+        "karnataka", "telangana", "maharashtra", "tamil nadu", "haryana",
+        "uttar pradesh", "kerala", "gujarat", "west bengal",
+    ],
+    "canada": [
+        "canada", "toronto", "waterloo", "kitchener", "ottawa", "vancouver",
+        "burnaby", "montreal", "montréal", "calgary", "edmonton", "winnipeg",
+        "halifax", "mississauga", "markham", "quebec", "québec", "ontario",
+        "british columbia", "alberta", "nova scotia", "manitoba",
+        "saskatchewan", "new brunswick",
+    ],
+    "eu": [
+        # UK & Ireland
+        "united kingdom", "uk", "england", "scotland", "wales",
+        "northern ireland", "great britain", "gbr", "london", "manchester",
+        "edinburgh", "glasgow", "bristol", "leeds", "belfast", "cardiff",
+        "sheffield", "newcastle", "nottingham", "brighton", "ireland", "irl",
+        "dublin", "cork", "galway", "limerick",
+        # umbrella terms boards use
+        "europe", "emea", "eu", "eea", "dach", "benelux", "nordics",
+        # EU / EEA / CH
+        "netherlands", "nld", "amsterdam", "rotterdam", "utrecht", "eindhoven",
+        "the hague", "delft", "germany", "deu", "deutschland", "berlin",
+        "munich", "münchen", "hamburg", "frankfurt", "cologne", "köln",
+        "düsseldorf", "dusseldorf", "stuttgart", "leipzig", "dresden",
+        "nuremberg", "nürnberg", "hannover", "karlsruhe", "bonn", "france",
+        "fra", "paris", "lyon", "toulouse", "marseille", "lille", "nantes",
+        "bordeaux", "grenoble", "sophia antipolis", "spain", "esp", "madrid",
+        "barcelona", "valencia", "malaga", "málaga", "seville", "sevilla",
+        "bilbao", "portugal", "prt", "lisbon", "lisboa", "porto", "braga",
+        "italy", "ita", "milan", "milano", "rome", "roma", "turin", "torino",
+        "bologna", "sweden", "swe", "stockholm", "gothenburg", "göteborg",
+        "malmö", "malmo", "lund", "denmark", "dnk", "copenhagen", "aarhus",
+        "norway", "oslo", "trondheim", "finland", "helsinki", "espoo",
+        "tampere", "oulu", "belgium", "brussels", "antwerp", "ghent",
+        "austria", "vienna", "wien", "graz", "linz", "switzerland", "zurich",
+        "zürich", "geneva", "genève", "lausanne", "basel", "bern", "poland",
+        "pol", "warsaw", "warszawa", "krakow", "kraków", "wroclaw", "wrocław",
+        "gdansk", "gdańsk", "poznan", "poznań", "lodz", "łódź", "katowice",
+        "czech", "czechia", "cze", "prague", "praha", "brno", "romania", "rou",
+        "bucharest", "cluj", "iasi", "iași", "timisoara", "estonia", "tallinn",
+        "tartu", "latvia", "riga", "lithuania", "vilnius", "kaunas", "hungary",
+        "budapest", "greece", "grc", "thessaloniki", "bulgaria", "sofia",
+        "plovdiv", "slovakia", "bratislava", "slovenia", "ljubljana", "croatia",
+        "zagreb", "luxembourg", "malta", "cyprus", "limassol", "nicosia",
+        "iceland", "reykjavik",
+    ],
+    # added 2026-10-06 at the owner's request
+    "apac": [
+        "australia", "aus", "sydney", "melbourne", "brisbane", "perth",
+        "adelaide", "canberra", "new south wales", "queensland", "singapore",
+        "sgp", "hong kong", "hkg", "kowloon", "apac", "asia pacific",
+    ],
+    "uae": ["uae", "united arab emirates", "dubai", "abu dhabi"],
+}
+LOCATION_KEYWORDS = [k for ks in REGION_KEYWORDS.values() for k in ks]
+# Fully-remote-anywhere roles are welcome, but these words are weak: "Anywhere
+# in the United States" is still US-only. So they pass only when no
+# LOCATION_EXCLUDE term is present — unlike LOCATION_KEYWORDS, which win.
+REMOTE_ANYWHERE = ["worldwide", "anywhere", "global", "globally",
+                   "work from anywhere", "any location", "fully remote"]
 ALLOW_REMOTE = True
 
 # Not authorised to work in the US, so a role tied to any of these is dead on
 # arrival even when it says "Remote" — "Remote - USA" is still US-only.
-# (Singapore/Dubai dropped from LOCATION_KEYWORDS for the same targeting reason;
-# re-add them there if you ever want APAC/Middle East back.)
+# (Australia/Singapore/Hong Kong/UAE moved OUT of here into REGION_KEYWORDS
+# on 2026-10-06 — they are target regions now.)
 LOCATION_EXCLUDE = [
-    "united states", "usa", "u.s.", "us-remote", "remote-us", "remote - us",
+    # bare "us" is safe now matching is token-based, and catches the
+    # "US, CA, Remote" / "Remote (US)" strings that used to pass as remote
+    "us", "united states", "usa", "u.s.", "us-remote", "remote-us", "remote - us",
     "remote, us", "us remote", "america", "americas", "latam", "brazil",
-    "mexico", "argentina", "colombia", "chile", "japan", "australia",
+    "mexico", "argentina", "colombia", "chile", "japan",
     "new zealand", "china", "korea", "philippines", "vietnam", "indonesia",
-    "israel", "singapore", "dubai", "uae", "hong kong", "apac",
+    "israel", "taiwan", "malaysia", "thailand", "saudi", "qatar",
     # US states/cities that show up as bare location strings
     "california", "new york", "washington", "texas", "massachusetts",
     "illinois", "colorado", "georgia", "arizona", "oregon", "seattle",
@@ -224,7 +355,12 @@ SKILL_VOCAB = sorted(set(BASE_SKILLS + [
 ]))
 
 # Digest section order — India first, then Canada, then EU, rest last.
-REGION_ORDER = ["india", "canada", "eu", "default"]
+REGION_ORDER = ["india", "canada", "eu", "apac", "uae", "remote", "default"]
+REGION_LABELS = {
+    "india": "India", "canada": "Canada", "eu": "Europe & UK",
+    "apac": "Australia · Singapore · Hong Kong", "uae": "UAE / Dubai",
+    "remote": "Remote — worldwide", "default": "Other",
+}
 
 # Companies where you have a referral network. Matched against the CSV `company`
 # column (case-insensitive), scored with REFERRAL_BONUS so they float to the top
@@ -239,6 +375,9 @@ RESUME_BY_REGION = {
     "india":   "resumes/prakhar_india.pdf",
     "canada":  "resumes/prakhar_us.pdf",
     "eu":      "resumes/prakhar_us.pdf",
+    "apac":    "resumes/prakhar_us.pdf",
+    "uae":     "resumes/prakhar_us.pdf",
+    "remote":  "resumes/prakhar_us.pdf",
     "default": "resumes/prakhar_us.pdf",
 }
 
@@ -250,12 +389,20 @@ EMAIL_TO  = os.getenv("EMAIL_TO", SMTP_USER)
 
 REQUEST_TIMEOUT = 25
 POLITE_DELAY = 0.4
+FETCH_WORKERS = 8      # boards fetched concurrently (distinct hosts)
 
 # Paging caps. Workday is limited to 20 rows/request by the API, so a 2,000-role
 # board like NVIDIA costs 100 round-trips — bound it. Boards return newest first,
 # and MAX_AGE_DAYS is 3, so the tail is stale anyway.
 WORKDAY_MAX_POSTINGS = 600
 SMARTRECRUITERS_MAX_POSTINGS = 600
+# Self-hosted boards. The newest-first ones (Microsoft, Apple, Oracle, Goldman)
+# also stop at the freshness cutoff, so these only bound a pathological run.
+EIGHTFOLD_MAX_POSTINGS = 600
+APPLE_MAX_PAGES = 40
+ORACLE_MAX_POSTINGS = 600
+TIKTOK_MAX_POSTINGS = 6000
+DEEL_MAX_POSTINGS = 200
 
 # Workday needs per-company host + site. Add rows here, OR just put the company's
 # *.myworkdayjobs.com careers URL in career-pages.csv and the parser resolves it.
@@ -300,6 +447,33 @@ def _skill_pattern(skill):
     return re.compile(r"(?<![a-z0-9])" + re.escape(skill.lower()) + r"(?![a-z0-9])")
 
 
+_token_re = lru_cache(maxsize=None)(_skill_pattern)
+
+
+def _has_token(text, terms):
+    """Whole-token version of _has_any — same guard as skills use."""
+    t = (text or "").lower()
+    return any(_token_re(term).search(t) for term in terms)
+
+
+def _role_excluded(title):
+    """Level/function filter shared by matches() and the detail fetchers."""
+    t = title.lower().replace("member of technical staff", "mts")
+    if _has_token(t, ROLE_EXCLUDE):
+        return True
+    if _has_token(t, BACKEND_TERMS) and not _has_token(t, FRONTEND_TITLE_TERMS):
+        return True
+    if (_has_token(t, FUNCTION_EXCLUDE)
+            and not _has_token(t, ["engineer", "developer"])):
+        return True
+    # "Senior Software Engineer I" is level 1 of the SENIOR band, not entry level
+    if LEVEL_ONE_RE.search(t) and not _has_token(t, ["senior", "sr", "lead"]):
+        return True
+    if SPAM_TITLE_RE.search(title):
+        return True
+    return False
+
+
 def load_skills():
     text = read_resume_text(RESUME_FOR_SKILLS).lower()
     if text:
@@ -340,28 +514,82 @@ SKILLS = load_skills()
 # Fetch helpers
 # --------------------------------------------------------------------------- #
 
-def _get(url, **kw):
-    r = requests.get(url, headers=UA, timeout=REQUEST_TIMEOUT, **kw)
+def _request(method, url, retries=4, **kw):
+    """requests + polite retry on 429/503. Microsoft rate-limits its career API
+    after a few dozen quick pages; honour Retry-After, else back off 2/4/8 s."""
+    for attempt in range(retries):
+        try:
+            r = requests.request(method, url, timeout=REQUEST_TIMEOUT, **kw)
+        except (requests.ConnectionError, requests.Timeout):
+            # Visa/Intel's Workday hosts time out on connect now and then
+            if attempt == retries - 1:
+                raise
+            time.sleep(2 ** (attempt + 1))
+            continue
+        if r.status_code not in (429, 503) or attempt == retries - 1:
+            break
+        wait = r.headers.get("Retry-After", "")
+        time.sleep(min(int(wait), 30) if wait.isdigit() else 2 ** (attempt + 1))
     r.raise_for_status()
     return r
+
+
+def _get(url, **kw):
+    return _request("GET", url, headers=UA, **kw)
 
 
 def _post(url, payload):
-    r = requests.post(url, headers={**UA, "Content-Type": "application/json"},
-                      json=payload, timeout=REQUEST_TIMEOUT)
-    r.raise_for_status()
-    return r
+    return _request("POST", url, json=payload,
+                    headers={**UA, "Content-Type": "application/json"})
+
+
+def _worth_details(title, posted=None):
+    """Spend a per-posting detail request only on roles that could reach the
+    digest: role-keyword title, not level/function-excluded, and fresh (or of
+    unknown age). Keeps detail-fetching boards to a handful of calls a run."""
+    if not _has_any(title or "", ROLE_KEYWORDS) or _role_excluded(title):
+        return False
+    return posted is None or is_fresh({"posted": posted})
+
+
+def _cutoff():
+    """Newest-first boards stop paging once postings are older than this."""
+    return datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS + 2)
+
+
+def _older_than_cutoff(posted):
+    dt = _parse_date(posted)
+    return dt is not None and dt < _cutoff()
 
 
 def _strip_html(s):
-    return re.sub(r"<[^>]+>", " ", s or "").replace("&amp;", "&").strip()
+    # Greenhouse and Google double-escape their HTML ("&lt;p&gt;"), so unescape
+    # BEFORE stripping or the tag regex never sees a tag; then again for &nbsp;.
+    s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
+    return re.sub(r"\s+", " ", html.unescape(s)).strip()
+
+
+def _join_locations(*parts):
+    """'; '-join location fragments, dropping blanks and repeats (order kept)."""
+    out = []
+    for p in parts:
+        for x in (p if isinstance(p, (list, tuple)) else [p]):
+            x = re.sub(r"\s+", " ", str(x or ""))
+            x = re.sub(r"(,\s*)+,", ",", x).strip(" ,;-")    # "Hyderabad, , India"
+            if x and x.lower() not in (o.lower() for o in out):
+                out.append(x)
+    return "; ".join(out)
 
 
 def fetch_greenhouse(token):
     data = _get(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true").json()
     return [{
         "id": str(j.get("id")), "title": j.get("title", ""),
-        "location": (j.get("location") or {}).get("name", ""),
+        # name can be present-but-null (Built), which crashed matches(); the
+        # offices list names cities the free-text location sometimes omits
+        "location": _join_locations(
+            (j.get("location") or {}).get("name"),
+            [o.get("name") for o in j.get("offices") or []]),
         "url": j.get("absolute_url", ""),
         "description": _strip_html(j.get("content", "")),
         "posted": j.get("first_published") or j.get("updated_at"),
@@ -372,7 +600,11 @@ def fetch_lever(token):
     data = _get(f"https://api.lever.co/v0/postings/{token}?mode=json").json()
     return [{
         "id": str(j.get("id")), "title": j.get("text", ""),
-        "location": (j.get("categories") or {}).get("location", ""),
+        # allLocations: half of Spotify's posts are "London" + "Stockholm" etc.;
+        # the primary alone dropped any role whose first city was American
+        "location": _join_locations(
+            (j.get("categories") or {}).get("location"),
+            (j.get("categories") or {}).get("allLocations") or []),
         "url": j.get("hostedUrl", ""),
         "description": _strip_html(j.get("descriptionPlain") or j.get("description", "")),
         "posted": j.get("createdAt"),
@@ -385,9 +617,15 @@ def fetch_ashby(token):
     for j in data.get("jobs", []):
         if j.get("isListed") is False:
             continue
+        country = lambda a: ((a or {}).get("postalAddress") or {}).get("addressCountry")
         out.append({
             "id": str(j.get("id")), "title": j.get("title", ""),
-            "location": j.get("location", "") or j.get("locationName", ""),
+            # secondaryLocations: "San Francisco" primary + "London" secondary
+            # is a London lead; the country catches bare "Remote" primaries
+            "location": _join_locations(
+                j.get("location") or j.get("locationName"), country(j.get("address")),
+                [s.get("location") for s in j.get("secondaryLocations") or []],
+                [country(s.get("address")) for s in j.get("secondaryLocations") or []]),
             "url": j.get("jobUrl", "") or j.get("applyUrl", ""),
             "description": _strip_html(j.get("descriptionHtml", "")),
             "posted": j.get("publishedAt") or j.get("updatedAt"),
@@ -406,7 +644,9 @@ def fetch_smartrecruiters(token):
             loc = j.get("location", {}) or {}
             out.append({
                 "id": str(j.get("id")), "title": j.get("name", ""),
-                "location": f"{loc.get('city','')} {loc.get('country','')}".strip(),
+                # fullLocation is "Noida, UP, India"; city+country was "Noida in"
+                "location": loc.get("fullLocation")
+                            or f"{loc.get('city','')} {loc.get('country','')}".strip(),
                 "url": f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}",
                 "description": "",
                 "posted": j.get("releasedDate"),
@@ -415,6 +655,17 @@ def fetch_smartrecruiters(token):
         if len(page) < 100 or offset >= data.get("totalFound", 0):
             break
         time.sleep(0.2)
+    # The list has no description, so the smart gate and experience filter
+    # never saw SmartRecruiters roles (ServiceNow/Swiggy). One call per candidate.
+    for job in out:
+        if _worth_details(job["title"], job["posted"]) and _location_may_match(job["location"]):
+            try:
+                ad = (_get(f"https://api.smartrecruiters.com/v1/companies/{token}"
+                           f"/postings/{job['id']}").json().get("jobAd") or {}).get("sections") or {}
+                job["description"] = _strip_html(" ".join(
+                    (s or {}).get("text", "") for s in ad.values()))
+            except Exception:
+                pass
     return out
 
 
@@ -491,11 +742,32 @@ def fetch_workday(host, site):
                 "url": f"https://{host}/en-US/{site}{ext}",
                 "description": "",
                 "posted": j.get("postedOn") or j.get("startDate"),
+                "_ext": ext,
             })
         offset += 20
         if not posts or offset >= min(total, WORKDAY_MAX_POSTINGS):
             break
         time.sleep(0.2)
+    # The list says "2 Locations" for any multi-site post — no city, no
+    # country — so the location gate rejected ~120 matching roles a month
+    # (Adobe, NVIDIA, Salesforce, Cisco...). It also has no description, so
+    # experience/sponsorship/fit never saw Workday roles. One detail call per
+    # candidate fixes both.
+    for job in out:
+        if not _worth_details(job["title"], job["posted"]):
+            continue
+        try:
+            info = _get(f"https://{host}/wday/cxs/{tenant}/{site}{job.pop('_ext')}"
+                        ).json().get("jobPostingInfo") or {}
+        except Exception:
+            continue
+        job["location"] = _join_locations(
+            info.get("location"), info.get("additionalLocations") or [],
+            (info.get("country") or {}).get("descriptor")) or job["location"]
+        job["description"] = _strip_html(info.get("jobDescription", ""))
+        time.sleep(0.1)
+    for job in out:
+        job.pop("_ext", None)
     return out
 
 
@@ -530,11 +802,17 @@ def fetch_atlassian(_token=None):
         portal = j.get("portalJobPost") or {}
         desc = " ".join(filter(None, (j.get("overview"), j.get("responsibilities"),
                                       j.get("qualifications"))))
+        jid = str(j.get("id") or portal.get("id"))
         out.append({
-            "id": str(j.get("id") or portal.get("id")),
+            "id": jid,
             "title": j.get("title", ""),
-            "location": ", ".join(j.get("locations") or []),
-            "url": j.get("applyUrl") or portal.get("portalUrl", ""),
+            # "Bengaluru - India -   Bengaluru,  560071 India" -> "Bengaluru, India"
+            "location": _join_locations([", ".join(dict.fromkeys(
+                p.strip() for p in loc.split(" - ")[:2] if p.strip()))
+                for loc in j.get("locations") or []]),
+            # applyUrl is the iCIMS apply form (?mode=apply) — no description
+            # visible. Atlassian's own details page shows the full posting.
+            "url": f"https://www.atlassian.com/company/careers/details/{jid}",
             "description": _strip_html(desc),
             "posted": portal.get("updatedDate"),
         })
@@ -605,13 +883,668 @@ def fetch_nutanix(_token=None):
     return fetch_jobs_xml("https://careers.nutanix.com/en/jobs/xml/?rss=true")
 
 
+# --------------------------------------------------------------------------- #
+# Self-hosted career sites. Each one replays the public JSON its OWN careers
+# page calls — no login, no private data. Verified 2026-10-06; if one breaks,
+# open the careers page with devtools > Network and re-read the request.
+# --------------------------------------------------------------------------- #
+
+BROWSER_UA = {
+    "User-Agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/128.0 Safari/537.36"),
+    "Accept": "application/json", "Accept-Language": "en-US,en;q=0.9",
+}
+_HTML = {"Accept": "text/html,application/xhtml+xml"}
+
+
+def _bget(url, headers=None, **kw):
+    """GET with a browser UA — several sites 403/406 the bot UA outright."""
+    return _request("GET", url, headers={**BROWSER_UA, **(headers or {})}, **kw)
+
+
+def _bpost(url, payload, headers=None):
+    return _request("POST", url, json=payload, headers={
+        **BROWSER_UA, "Content-Type": "application/json", **(headers or {})})
+
+
+def _location_may_match(loc):
+    """Cheap pre-check before a detail request: skip only definite misses
+    (a US/APAC-only string with no target region in it)."""
+    return (not loc or bool(re.match(r"\d+ locations", loc.lower()))
+            or _has_token(loc, LOCATION_KEYWORDS)
+            or not _has_token(loc, LOCATION_EXCLUDE))
+
+
+def _jsonld_job(url):
+    """schema.org JobPosting from a job page — the SEO block most career sites
+    embed for Google Jobs. {} when the page has none."""
+    page = _bget(url, headers=_HTML).text
+    for block in re.findall(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>",
+                            page, re.S):
+        try:
+            data = json.loads(block.strip())
+        except ValueError:
+            continue
+        for d in data if isinstance(data, list) else [data]:
+            if isinstance(d, dict) and d.get("@type") == "JobPosting":
+                return d
+    return {}
+
+
+def _jsonld_location(d):
+    places = d.get("jobLocation") or []
+    out = []
+    for p in places if isinstance(places, list) else [places]:
+        a = (p or {}).get("address") or {}
+        if isinstance(a, str):
+            out.append(a)
+            continue
+        country = a.get("addressCountry")
+        if isinstance(country, dict):
+            country = country.get("name")
+        out.append(", ".join(x for x in (a.get("addressLocality"),
+                                         a.get("addressRegion"), country) if x))
+    return _join_locations(out)
+
+
+_GOOGLE_FEED, _GOOGLE_LOCK = {}, threading.Lock()
+
+
+def _google_feed():
+    """Google publishes EVERY open role (~3,200, DeepMind included) as one XML
+    feed for job aggregators. ~19 MB; cached so Google and DeepMind share it."""
+    with _GOOGLE_LOCK:
+        if "jobs" not in _GOOGLE_FEED:
+            raw = _bget("https://www.google.com/about/careers/applications/jobs/feed.xml",
+                        headers={"Accept": "application/xml"}).content
+            jobs = []
+            for _, el in ET.iterparse(io.BytesIO(raw)):
+                if el.tag != "job":
+                    continue
+                locs = [", ".join(x for x in (loc.findtext("city"), loc.findtext("state"),
+                                              loc.findtext("country")) if x)
+                        for loc in el.iter("location")]
+                if (el.findtext("isRemote") or "").lower() == "yes":
+                    locs.append("Remote")
+                jobs.append({
+                    "id": el.findtext("jobid") or "",
+                    "title": (el.findtext("title") or "").strip(),
+                    "location": _join_locations(locs),
+                    "url": el.findtext("url") or "",
+                    "description": _strip_html(el.findtext("description") or ""),
+                    "posted": el.findtext("published"),
+                    "employer": el.findtext("employer") or "",
+                })
+                el.clear()
+            _GOOGLE_FEED["jobs"] = jobs
+    return _GOOGLE_FEED["jobs"]
+
+
+def fetch_google(_token=None):
+    return [j for j in _google_feed() if "deepmind" not in j["employer"].lower()]
+
+
+def fetch_deepmind(_token=None):
+    # DeepMind's Greenhouse board 404s now; its roles ship in Google's feed
+    return [j for j in _google_feed() if "deepmind" in j["employer"].lower()]
+
+
+def fetch_eightfold_pcsx(token):
+    """Eightfold's newer "PCSX" career-site API — Microsoft moved here in 2025
+    (the old gcsservices endpoint is dead). token = "host/domain". Fixed 10 per
+    page, newest first, so page only until postings leave the fresh window."""
+    host, domain = token.split("/", 1)
+    out, start = [], 0
+    while start < EIGHTFOLD_MAX_POSTINGS:
+        d = _bget(f"https://{host}/api/pcsx/search?domain={domain}&query=&location="
+                  f"&start={start}&sort_by=timestamp").json().get("data") or {}
+        pos = d.get("positions") or []
+        for p in pos:
+            out.append({
+                "id": str(p.get("displayJobId") or p.get("id")),
+                "title": p.get("name", ""),
+                "location": _join_locations(p.get("locations") or []),
+                "url": f"https://{host}{p.get('positionUrl') or '/careers/job/%s' % p.get('id')}",
+                "description": "",
+                "posted": p.get("postedTs") or p.get("creationTs"),
+                "_pid": p.get("id"),
+            })
+        start += len(pos)
+        if (not pos or start >= (d.get("count") or 0)
+                or _older_than_cutoff(pos[-1].get("postedTs"))):
+            break
+        time.sleep(0.6)     # 0.15 s tripped Microsoft's 429 within ~20 pages
+    for job in out:
+        pid = job.pop("_pid", None)
+        if pid and _worth_details(job["title"], job["posted"]) \
+                and _location_may_match(job["location"]):
+            try:
+                det = _bget(f"https://{host}/api/pcsx/position_details?position_id={pid}"
+                            f"&domain={domain}&hl=en").json().get("data") or {}
+                job["description"] = _strip_html(det.get("jobDescription", ""))
+            except Exception:
+                pass
+    return out
+
+
+def fetch_microsoft(_token=None):
+    return fetch_eightfold_pcsx("apply.careers.microsoft.com/microsoft.com")
+
+
+def fetch_apple(_token=None):
+    """jobs.apple.com's own search API. It needs the session cookie + CSRF
+    token that its search page hands every visitor — fetched fresh per run.
+    Scoped to the Software & Services team; the other ~4,500 roles are retail."""
+    s = requests.Session()
+    s.headers.update({**BROWSER_UA, "Origin": "https://jobs.apple.com",
+                      "Referer": "https://jobs.apple.com/en-us/search"})
+    s.get("https://jobs.apple.com/en-us/search", timeout=REQUEST_TIMEOUT)
+    tok = s.get("https://jobs.apple.com/api/v1/CSRFToken",
+                timeout=REQUEST_TIMEOUT).headers.get("x-apple-csrf-token", "")
+    out, page = [], 1
+    while page <= APPLE_MAX_PAGES:
+        r = s.post("https://jobs.apple.com/api/v1/search", timeout=REQUEST_TIMEOUT,
+                   headers={"x-apple-csrf-token": tok}, json={
+                       "query": "", "page": page, "locale": "en-us", "sort": "newest",
+                       "filters": {"teams": [{"team": "teamsAndSubTeams-SFTWR"}]},
+                       "format": {"longDate": "MMMM D, YYYY", "mediumDate": "MMM D, YYYY"}})
+        r.raise_for_status()
+        res = r.json().get("res") or {}
+        items = res.get("searchResults") or []
+        for j in items:
+            locs = [", ".join(x for x in (loc.get("city"), loc.get("stateProvince"),
+                                          loc.get("countryName")) if x) or loc.get("name")
+                    for loc in j.get("locations") or []]
+            pid = j.get("positionId") or j.get("id")
+            out.append({
+                "id": str(pid), "title": j.get("postingTitle", ""),
+                "location": _join_locations(locs),
+                "url": f"https://jobs.apple.com/en-us/details/{pid}/"
+                       f"{j.get('transformedPostingTitle', '')}",
+                "description": j.get("jobSummary", ""),
+                "posted": j.get("postDateInGMT"),
+            })
+        if (len(items) < 20 or page * 20 >= (res.get("totalRecords") or 0)
+                or _older_than_cutoff(items[-1].get("postDateInGMT"))):
+            break
+        page += 1
+        time.sleep(0.2)
+    return out
+
+
+def fetch_oracle_hcm(token):
+    """Oracle Recruiting Cloud "CandidateExperience" sites (American Express).
+    token = "host/siteNumber" — both are in the careers page's own HTML."""
+    host, site = token.split("/", 1)
+    base = f"https://{host}/hcmRestApi/resources/latest"
+    out, offset = [], 0
+    while offset < ORACLE_MAX_POSTINGS:
+        d = _bget(f"{base}/recruitingCEJobRequisitions?onlyData=true"
+                  f"&expand=requisitionList.secondaryLocations&finder=findReqs;"
+                  f"siteNumber={site},limit=25,offset={offset},sortBy=POSTING_DATES_DESC"
+                  ).json()
+        item = (d.get("items") or [{}])[0]
+        reqs = item.get("requisitionList") or []
+        for j in reqs:
+            out.append({
+                "id": str(j.get("Id")), "title": j.get("Title", ""),
+                "location": _join_locations(
+                    j.get("PrimaryLocation"),
+                    [s.get("Name") or s.get("LocationName") for s in j.get("secondaryLocations") or []]),
+                "url": f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{j.get('Id')}",
+                "description": _strip_html(j.get("ShortDescriptionStr") or ""),
+                "posted": j.get("PostedDate"),
+            })
+        offset += 25
+        if (len(reqs) < 25 or offset >= (item.get("TotalJobsCount") or 0)
+                or _older_than_cutoff(reqs[-1].get("PostedDate"))):
+            break
+        time.sleep(0.2)
+    for job in out:
+        if _worth_details(job["title"], job["posted"]) and _location_may_match(job["location"]):
+            try:
+                det = (_bget(f'{base}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true'
+                             f'&finder=ById;Id="{job["id"]}",siteNumber={site}').json()
+                       .get("items") or [{}])[0]
+                job["description"] = _strip_html(" ".join(filter(None, (
+                    det.get("ExternalDescriptionStr"), det.get("ExternalQualificationsStr"),
+                    det.get("ExternalResponsibilitiesStr")))))
+            except Exception:
+                pass
+    return out
+
+
+def fetch_radancy(host):
+    """Radancy / TalentBrew career sites (Intuit). The search page's own AJAX
+    call returns results as an HTML fragment — title, city and link only — so
+    the posted date and description come from each job page's JSON-LD, fetched
+    just for candidates in a target region."""
+    out, page, total = [], 1, None
+    while page <= 30:
+        frag = _bget(
+            f"https://{host}/search-jobs/results?ActiveFacetID=0&CurrentPage={page}"
+            "&RecordsPerPage=100&Distance=50&RadiusUnitType=0&Keywords=&Location="
+            "&ShowRadius=False&IsPagination=False&CustomFacetName=&FacetTerm=&FacetType=0"
+            "&SearchResultsModuleName=Search+Results&SearchFiltersModuleName=Search+Filters"
+            "&SortCriteria=0&SortDirection=0&SearchType=5&PostalCode=&fc=&fl=&fcf=&afc=&afl=&afcf=",
+            headers={"X-Requested-With": "XMLHttpRequest"}).json().get("results") or ""
+        if total is None:
+            m = re.search(r'data-total-results="(\d+)"', frag)
+            total = int(m.group(1)) if m else 0
+        blocks = re.findall(r"<li[^>]*>(.*?)</li>", frag, re.S)
+        for b in blocks:
+            href = re.search(r'href="(/job/[^"]+)"', b)
+            if not href:
+                continue
+            title = re.search(r"<h2[^>]*>(.*?)</h2>", b, re.S)
+            loc = re.search(r'class="job-location"[^>]*>(.*?)</span>', b, re.S)
+            out.append({
+                "id": href.group(1).rstrip("/").split("/")[-1],
+                "title": _strip_html(title.group(1)) if title else "",
+                "location": _strip_html(loc.group(1)) if loc else "",
+                "url": f"https://{host}{href.group(1)}",
+                "description": "", "posted": None,
+            })
+        if len(blocks) < 100 or page * 100 >= total:
+            break
+        page += 1
+    for job in out:
+        if _worth_details(job["title"]) and _location_may_match(job["location"]):
+            try:
+                d = _jsonld_job(job["url"])
+            except Exception:
+                continue
+            job["posted"] = d.get("datePosted")
+            job["description"] = _strip_html(d.get("description", ""))
+            job["location"] = _join_locations(job["location"], _jsonld_location(d))
+            time.sleep(0.1)
+    return out
+
+
+def fetch_jibe(host):
+    """iCIMS "Jibe" career sites (Docusign) — /api/jobs is what the site renders."""
+    out, page = [], 1
+    while page <= 20:
+        d = _bget(f"https://{host}/api/jobs?page={page}&limit=100"
+                  "&sortBy=posted_date&descending=true").json()
+        jobs = d.get("jobs") or []
+        for w in jobs:
+            j = w.get("data") or {}
+            out.append({
+                "id": str(j.get("req_id") or j.get("slug")),
+                "title": j.get("title", ""),
+                "location": j.get("full_location") or j.get("location_name") or "",
+                "url": f"https://{host}/careers-home/jobs/{j.get('slug')}",
+                "description": _strip_html(" ".join(filter(None, (
+                    j.get("description"), j.get("qualifications"), j.get("responsibilities"))))),
+                "posted": j.get("posted_date") or j.get("create_date"),
+            })
+        if len(jobs) < 100 or page * 100 >= (d.get("totalCount") or 0):
+            break
+        page += 1
+    return out
+
+
+def fetch_kula(page_url):
+    """Kula ATS (CleverTap). The careers page embeds a read-only board token in
+    its own inline JS; read it fresh each run so a rotation can't break us.
+    Kula exposes no posted date — seen_jobs.json dedupes instead."""
+    page = _bget(page_url, headers=_HTML).text
+    tok = re.search(r"API_TOKEN\s*=\s*['\"]([^'\"]+)", page).group(1)
+    out, p = [], 1
+    while p <= 10:
+        d = _bget(f"https://api.kula.ai/v1/job-boards/job-posts?page={p}&limit=50",
+                  headers={"Authorization": f"Bearer {tok}"}).json()
+        for j in d.get("data") or []:
+            out.append({
+                "id": str(j.get("id")), "title": (j.get("title") or j.get("name") or "").strip(),
+                "location": _join_locations([o.get("location") or o.get("name")
+                                             for o in j.get("offices") or []]),
+                "url": j.get("job_board_url", ""), "description": "",
+                "posted": j.get("published_at") or j.get("created_at"),
+            })
+        if p >= ((d.get("meta") or {}).get("total_pages") or 1):
+            break
+        p += 1
+    return out
+
+
+def fetch_deel(slug):
+    """Deel's own ATS — jobs.deel.com/job-boards/<slug> (Klarna hires here).
+    The board lists posting URLs as JSON-LD; each posting page has a JobPosting
+    block. No titles on the board itself, so every posting costs one request."""
+    page = _bget(f"https://jobs.deel.com/job-boards/{slug}", headers=_HTML).text
+    urls = list(dict.fromkeys(re.findall(
+        r'"url":"(https://jobs\.deel\.com/%s/job-details/[0-9a-f-]+/overview)"'
+        % re.escape(slug), page)))[:DEEL_MAX_POSTINGS]
+
+    def one(u):
+        try:
+            d = _jsonld_job(u)
+        except Exception:
+            return None
+        return d and {
+            "id": u.split("/job-details/")[1].split("/")[0],
+            "title": d.get("title", ""), "location": _jsonld_location(d), "url": u,
+            "description": _strip_html(d.get("description", "")),
+            "posted": d.get("datePosted"),
+        }
+
+    with ThreadPoolExecutor(4) as ex:
+        return [j for j in ex.map(one, urls) if j]
+
+
+def fetch_gem(token):
+    """Gem job boards (PromptQL, ex-Hasura) — Greenhouse-shaped public API."""
+    return [{
+        "id": str(j.get("id")), "title": j.get("title", ""),
+        "location": _join_locations((j.get("location") or {}).get("name"),
+                                    [(o.get("location") or {}).get("name")
+                                     for o in j.get("offices") or []]),
+        "url": j.get("absolute_url", ""),
+        "description": j.get("content_plain") or _strip_html(j.get("content", "")),
+        "posted": j.get("first_published_at") or j.get("created_at"),
+    } for j in _get(f"https://api.gem.com/job_board/v0/{token}/job_posts/").json()]
+
+
+def fetch_rippling(slug):
+    """Rippling's own ATS (ats.rippling.com/<slug>) — Rippling itself and a
+    lot of the AI startups. The list has no date; the detail call does."""
+    out, page = [], 0
+    while page < 40:
+        d = _get(f"https://ats.rippling.com/api/v2/board/{slug}/jobs"
+                 f"?page={page}&pageSize=50").json()
+        for j in d.get("items") or []:
+            locs = j.get("locations") or []
+            out.append({
+                "id": str(j.get("id")), "title": j.get("name", ""),
+                "location": _join_locations([loc.get("name") for loc in locs],
+                                            [loc.get("country") for loc in locs]),
+                "url": j.get("url", ""), "description": "", "posted": None,
+            })
+        page += 1
+        if page >= (d.get("totalPages") or 0):
+            break
+    for job in out:
+        if _worth_details(job["title"]) and _location_may_match(job["location"]):
+            try:
+                det = _get(f"https://ats.rippling.com/api/v2/board/{slug}/jobs/{job['id']}").json()
+            except Exception:
+                continue
+            desc = det.get("description") or ""
+            if isinstance(desc, dict):
+                desc = " ".join(str(v) for v in desc.values())
+            job["description"] = _strip_html(desc)
+            job["posted"] = det.get("createdOn")
+            job["location"] = _join_locations(job["location"], det.get("workLocations") or [])
+    return out
+
+
+def fetch_tiktok(_token=None):
+    """lifeattiktok.com's public search API. No posted date is exposed, so a
+    role surfaces the first time it's seen and seen_jobs.json dedupes after."""
+    hdr = {"website-path": "tiktok", "Origin": "https://lifeattiktok.com",
+           "Referer": "https://lifeattiktok.com/"}
+    out, offset = [], 0
+    while offset < TIKTOK_MAX_POSTINGS:
+        data = _bpost("https://api.lifeattiktok.com/api/v1/public/supplier/search/job/posts",
+                      {"recruitment_id_list": [], "job_category_id_list": [],
+                       "subject_id_list": [], "location_code_list": [], "keyword": "",
+                       "limit": 200, "offset": offset}, headers=hdr).json().get("data") or {}
+        posts = data.get("job_post_list") or []
+        for j in posts:
+            chain, ci = [], j.get("city_info")
+            while ci:
+                chain.append(ci.get("en_name"))
+                ci = ci.get("parent")
+            title = j.get("title", "")
+            # the list flags interns in recruit_type even when the title doesn't
+            if ((j.get("recruit_type") or {}).get("en_name") == "Intern"
+                    and "intern" not in title.lower()):
+                title += " (Intern)"
+            out.append({
+                "id": str(j.get("id")), "title": title,
+                "location": ", ".join(x for x in chain if x),
+                "url": f"https://lifeattiktok.com/search/{j.get('id')}",
+                "description": _strip_html(f"{j.get('description', '')} {j.get('requirement', '')}"),
+                "posted": None,
+            })
+        offset += len(posts)
+        if not posts or offset >= (data.get("count") or 0):
+            break
+        time.sleep(0.2)
+    return out
+
+
+def fetch_goldman(_token=None):
+    """higher.gs.com runs on a public GraphQL gateway; sorted newest first."""
+    query = ("query GetRoles($s: RoleSearchQueryInput!) { roleSearch(searchQueryInput: $s) {"
+             " totalCount items { roleId jobTitle corporateTitle createdDate descriptionHtml"
+             " locations { primary city state country } externalSource { sourceId } } } }")
+    out, page = [], 0
+    while page < 40:
+        d = _bpost("https://api-higher.gs.com/gateway/api/v1/graphql", {
+            "query": query, "variables": {"s": {
+                "page": {"pageSize": 50, "pageNumber": page},
+                "sort": {"sortStrategy": "POSTED_DATE", "sortOrder": "DESC"},
+                "filters": [], "experiences": ["PROFESSIONAL"], "searchTerm": ""}}},
+            headers={"Origin": "https://higher.gs.com"}).json()["data"]["roleSearch"]
+        items = d.get("items") or []
+        for j in items:
+            title, corp = j.get("jobTitle", ""), j.get("corporateTitle") or ""
+            if corp and corp.lower() not in title.lower():
+                title = f"{title}, {corp}"     # "Associate" lives here at GS
+            sid = (j.get("externalSource") or {}).get("sourceId") or j.get("roleId")
+            out.append({
+                "id": str(j.get("roleId")), "title": title,
+                "location": _join_locations([", ".join(x for x in (
+                    loc.get("city"), loc.get("state"), loc.get("country")) if x)
+                    for loc in j.get("locations") or []]),
+                "url": f"https://higher.gs.com/roles/{sid}",
+                "description": _strip_html(j.get("descriptionHtml", "")),
+                "posted": j.get("createdDate"),
+            })
+        page += 1
+        if (len(items) < 50 or page * 50 >= (d.get("totalCount") or 0)
+                or _older_than_cutoff(items[-1].get("createdDate"))):
+            break
+    return out
+
+
+# --- LinkedIn (public guest job search) ------------------------------------ #
+# The endpoint linkedin.com itself serves to logged-out visitors. Two uses:
+#  * ats=linkedin, token=<company id>: companies with no usable careers API
+#    (Meta, Uber, Shopify, Booking, Revolut...) — id from linkedin.com/company/<slug>
+#  * ats=linkedin_search, token=<region>: the owner's own keyword search across
+#    ALL companies, Mid-Senior level only, last 24h — "search like LinkedIn".
+# LinkedIn's terms forbid automated access; volume is kept to ~100 small
+# requests a run with pauses. Set LINKEDIN_ENABLED = False to switch it off.
+LINKEDIN_ENABLED = True
+LINKEDIN_SEARCH_KEYWORDS = (
+    'frontend OR "front end" OR react OR "full stack" OR fullstack OR "ui engineer" '
+    'OR "web developer" OR "web engineer" OR javascript OR typescript OR "next.js" '
+    'OR "product engineer"')
+LINKEDIN_COMPANY_KEYWORDS = LINKEDIN_SEARCH_KEYWORDS + (
+    ' OR "software engineer" OR "software developer" OR "software development engineer"')
+LINKEDIN_REGIONS = {        # token -> (location, extra params)
+    "india": ("India", {}), "canada": ("Canada", {}),
+    "eu": ("European Union", {}), "uk": ("United Kingdom", {}),
+    "switzerland": ("Switzerland", {}), "australia": ("Australia", {}),
+    "singapore": ("Singapore", {}), "hongkong": ("Hong Kong SAR", {}),
+    "uae": ("United Arab Emirates", {}),
+    "remote": ("Worldwide", {"f_WT": "2"}),                 # remote only
+}
+LINKEDIN_MAX_PAGES = 10     # 10 cards a page
+LINKEDIN_DETAIL_CAP = 15    # description fetches per call, generic titles only
+# Agencies, freelance marketplaces and job aggregators re-post the same roles
+# with no employer named — the 2026-10-06 sweep was full of them.
+STAFFING_RE = re.compile(
+    r"staffing|recruit|talent|manpower|placement|consult|hiring|headhunt|\bhr\b"
+    r"|\bjobs?\b|careers?\b|\bsearch\b|resourc|partners\b|\bsourcing|solutions inc"
+    r"|hunter bond|saragossa|client server|jobgether|proxify|kicklox|crossover"
+    r"|toptal|turing|andela|braintrust|mitchell martin|artech|aptino|cybercoders"
+    r"|robert half|randstad|adecco|hays\b|michael page|harnham|experis|teksystems"
+    r"|insight global|kforce|motion recruitment|lorien|harvey nash|nigel frank"
+    r"|jefferson frank|understanding recruitment|software guidance|dice\b", re.I)
+
+
+def _linkedin_cards(params):
+    page = _bget("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search",
+                 params=params, headers=_HTML).text
+    out = []
+    for c in re.findall(r"<li>(.*?)</li>", page, re.S):
+        link = re.search(r'href="(https://[a-z.]*linkedin\.com/jobs/view/[^"?]+)', c)
+        if not link:
+            continue
+        grab = lambda pat: html.unescape(m.group(1).strip()) if (m := re.search(pat, c, re.S)) else ""
+        jid = re.search(r"(\d{7,})$", link.group(1))
+        out.append({
+            "id": jid.group(1) if jid else link.group(1),
+            "title": grab(r'base-search-card__title[^>]*>\s*(.*?)\s*<'),
+            "company": grab(r'base-search-card__subtitle[^>]*>\s*(?:<a[^>]*>)?\s*(.*?)\s*<'),
+            "location": grab(r'job-search-card__location[^>]*>\s*(.*?)\s*<'),
+            "url": link.group(1), "description": "",
+            "posted": grab(r'datetime="([^"]+)"') or None,
+        })
+    return out
+
+
+def _linkedin_paged(params):
+    out = []
+    for page in range(LINKEDIN_MAX_PAGES):
+        cards = _linkedin_cards({**params, "start": page * 10})
+        out += cards
+        if len(cards) < 10:
+            break
+        time.sleep(1.0)
+    return out
+
+
+def _linkedin_describe(jobs):
+    """Description only where the smart gate needs it: generic titles."""
+    n = 0
+    for job in jobs:
+        if n >= LINKEDIN_DETAIL_CAP:
+            break
+        if (_worth_details(job["title"], job["posted"]) and _location_may_match(job["location"])
+                and not _has_token(job["title"], EXPLICIT_TITLE_TERMS)):
+            try:
+                page = _bget(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job['id']}",
+                             headers=_HTML).text
+                m = re.search(r'show-more-less-html__markup[^>]*>(.*?)</div>', page, re.S)
+                job["description"] = _strip_html(m.group(1)) if m else ""
+            except Exception:
+                pass
+            n += 1
+            time.sleep(0.8)
+    return jobs
+
+
+def fetch_linkedin(company_id):
+    if not LINKEDIN_ENABLED:
+        return []
+    jobs = _linkedin_paged({"f_C": company_id, "keywords": LINKEDIN_COMPANY_KEYWORDS,
+                            "location": "Worldwide",
+                            "f_TPR": f"r{(MAX_AGE_DAYS + 1) * 86400}"})
+    for j in jobs:
+        j.pop("company", None)          # the CSV row names the company
+    return _linkedin_describe(jobs)
+
+
+def fetch_linkedin_search(region):
+    if not LINKEDIN_ENABLED:
+        return []
+    location, extra = LINKEDIN_REGIONS[region]
+    jobs = _linkedin_paged({"keywords": LINKEDIN_SEARCH_KEYWORDS, "location": location,
+                            "f_TPR": "r86400", "f_E": "4", **extra})   # 4 = Mid-Senior
+    jobs = [j for j in jobs if j["company"] and not STAFFING_RE.search(j["company"])]
+    return _linkedin_describe(jobs)
+
+
+def fetch_pinpoint(slug):
+    """Pinpoint ATS — {slug}.pinpointhq.com/postings.json."""
+    out = []
+    for j in _get(f"https://{slug}.pinpointhq.com/postings.json").json().get("data") or []:
+        loc = (j.get("job") or {}).get("location") or j.get("location") or {}
+        out.append({
+            "id": str(j.get("id")), "title": j.get("title", ""),
+            "location": _join_locations(loc.get("name"), loc.get("city"), j.get("workplace_type_text")),
+            "url": j.get("url", ""),
+            "description": _strip_html(" ".join(filter(None, (
+                j.get("description"), j.get("key_responsibilities"),
+                j.get("skills_knowledge_expertise"))))),
+            "posted": j.get("published_at") or j.get("created_at"),
+        })
+    return out
+
+
+def fetch_recruitee(slug):
+    """Recruitee — {slug}.recruitee.com/api/offers/."""
+    return [{
+        "id": str(j.get("id")), "title": j.get("title", ""),
+        "location": _join_locations(j.get("location"),
+                                    [loc.get("name") for loc in j.get("locations") or []],
+                                    j.get("country"), "Remote" if j.get("remote") else ""),
+        "url": j.get("careers_url", ""),
+        "description": _strip_html(f"{j.get('description', '')} {j.get('requirements', '')}"),
+        "posted": j.get("published_at") or j.get("created_at"),
+    } for j in _get(f"https://{slug}.recruitee.com/api/offers/").json().get("offers") or []]
+
+
+def fetch_bamboohr(slug):
+    """BambooHR careers list — {slug}.bamboohr.com/careers/list. No posted
+    date in the list; seen_jobs.json dedupes."""
+    out = []
+    for j in _get(f"https://{slug}.bamboohr.com/careers/list").json().get("result") or []:
+        a = j.get("atsLocation") or j.get("location") or {}
+        out.append({
+            "id": str(j.get("id")), "title": j.get("jobOpeningName", ""),
+            "location": _join_locations(", ".join(x for x in (a.get("city"), a.get("state"),
+                                                               a.get("country")) if x),
+                                        "Remote" if j.get("isRemote") else ""),
+            "url": f"https://{slug}.bamboohr.com/careers/{j.get('id')}",
+            "description": "", "posted": None,
+        })
+    return out
+
+
+def fetch_teamtailor(slug):
+    """Teamtailor career sites publish an RSS feed at /jobs.rss."""
+    root = ET.fromstring(_bget(f"https://{slug}.teamtailor.com/jobs.rss",
+                               headers={"Accept": "application/rss+xml"}).content)
+    out = []
+    for it in root.iter("item"):
+        locs = [" ".join(filter(None, (el.findtext("{https://teamtailor.com/locations}city"),
+                                       el.findtext("{https://teamtailor.com/locations}country"))))
+                for el in it.iter("{https://teamtailor.com/locations}location")]
+        out.append({
+            "id": it.findtext("guid") or it.findtext("link") or "",
+            "title": it.findtext("title") or "",
+            "location": _join_locations(locs, it.findtext("{https://teamtailor.com/locations}remoteStatus")),
+            "url": it.findtext("link") or "",
+            "description": _strip_html(it.findtext("description") or ""),
+            "posted": it.findtext("pubDate"),
+        })
+    return out
+
+
 ATS_FETCHERS = {
     "greenhouse": fetch_greenhouse, "lever": fetch_lever, "ashby": fetch_ashby,
     "smartrecruiters": fetch_smartrecruiters, "workable": fetch_workable,
     "personio": fetch_personio,
+    # self-hosted platforms; the CSV token is the board/host they need
+    "gem": fetch_gem, "rippling": fetch_rippling, "jibe": fetch_jibe,
+    "radancy": fetch_radancy, "deel": fetch_deel, "oracle": fetch_oracle_hcm,
+    "kula": fetch_kula, "eightfold_pcsx": fetch_eightfold_pcsx,
+    "pinpoint": fetch_pinpoint, "recruitee": fetch_recruitee,
+    "bamboohr": fetch_bamboohr, "teamtailor": fetch_teamtailor,
+    "linkedin": fetch_linkedin, "linkedin_search": fetch_linkedin_search,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
-                   "nutanix": fetch_nutanix, "netflix": fetch_netflix}
+                   "nutanix": fetch_nutanix, "netflix": fetch_netflix,
+                   "google": fetch_google, "deepmind": fetch_deepmind,
+                   "microsoft": fetch_microsoft, "apple": fetch_apple,
+                   "tiktok": fetch_tiktok, "goldman": fetch_goldman}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
@@ -700,14 +1633,39 @@ def fit_score(job):
     return score
 
 
+# A year count only counts as a REQUIREMENT when experience-ish words follow:
+# "5+ years of professional software experience", "3-5 years' experience",
+# "8+ years in frontend development". The old bare "N year" pattern read
+# company history as a demand — Mozilla ("shaped the internet over the last 25
+# years") lost an EU role in 8 countries, Sierra lost roles to a founder bio
+# ("18 years at Google"), Tower to "a 25+ year track record".
+_YEARS_RE = re.compile(
+    r"(?<![\d.$])(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?"
+    r"(?:or\s+more\s+)?years?['’]?\s+"
+    r"(?:(?:of|in)\s+(?:[\w/+#.-]+\s+){0,4}?)?"
+    r"(?:experience|exp\b|programming|coding|development|engineering|software"
+    r"|industry|frontend|front-end|web)")
+# Nobody asks for 16+ years; numbers that big are company age / founder bios.
+YEARS_SANE_MAX = 15
+
+
+def profile_evidence(desc):
+    """Does a description read like frontend/full-stack work? One strong term
+    (React, TypeScript, frontend...) or two distinct core terms. Calibrated on
+    a 27k-posting sweep: generic titles with zero evidence were Observability,
+    Ads, Customer Service and Route 53 backends; with evidence, they were the
+    Mozilla/Okta/Grafana/Apollo frontend roles titled "Senior Software Engineer"."""
+    d = desc.lower()
+    hits = {term for term in CORE_TERMS if _TERM_PATTERNS[term].search(d)}
+    return bool(hits & set(STRONG_EVIDENCE_TERMS)) or len(hits) >= 2
+
+
 def years_required(text):
     """Every minimum year-count the post states, e.g. {3, 8} for '3-5 or 8+'."""
     mins = set()
-    for m in re.finditer(
-            r"(\d{1,2})\s*(?:\+|plus)?\s*(?:-|–|to)?\s*(\d{1,2})?\s*\+?\s*"
-            r"(?:or\s+more\s+)?year", text.lower()):
+    for m in _YEARS_RE.finditer(text.lower()):
         lo = int(m.group(1))
-        if 0 < lo <= 25:
+        if 0 < lo <= YEARS_SANE_MAX:
             mins.add(lo)
     return mins
 
@@ -732,7 +1690,15 @@ def experience_out_of_reach(text):
 
 def blocks_sponsorship(text):
     t = re.sub(r"\s+", " ", (text or "").lower())
-    return any(p.search(t) for p in NO_SPONSORSHIP_RE)
+    # US export-control boilerplate, not a visa stance — every Cloudflare post
+    # says "...without sponsorship for an export license".
+    t = re.sub(r"sponsorship for an? export licen[cs]e", "", t)
+    for p in NO_SPONSORSHIP_RE:
+        for m in p.finditer(t):
+            # "we sponsor H1B... but can't guarantee sponsorship for every role"
+            if "guarantee" not in m.group(0):
+                return True
+    return False
 
 
 def _parse_date(value):
@@ -750,7 +1716,15 @@ def _parse_date(value):
     s = re.sub(r"\s+", " ", str(value)).strip()   # amazon: "August  3, 2026"
     if s.isdigit() and len(s) >= 10:
         return _parse_date(int(s))
+    if re.match(r"[A-Z][a-z]{2}, \d", s):          # RSS / RFC 822 (Teamtailor)
+        try:
+            return parsedate_to_datetime(s)
+        except (TypeError, ValueError):
+            pass
+    s = re.sub(r"\s*UTC$", "+00:00", s)               # Recruitee "... 14:26:26 UTC"
     s = s.replace("Z", "+00:00")
+    s = re.sub(r"(\.\d{6})\d+", r"\1", s)            # Goldman/Google nanoseconds
+    s = re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", s)      # Jibe "+0000" (py<3.11)
     for fmt in (None, "%Y-%m-%d %I:%M %p", "%Y-%m-%d", "%B %d, %Y", "%d %b %Y"):
         try:
             dt = datetime.fromisoformat(s) if fmt is None else datetime.strptime(s, fmt)
@@ -781,15 +1755,22 @@ def is_fresh(job):
 
 
 def matches(job):
-    title, desc = job["title"], job["description"]
+    job["title"] = title = (job["title"] or "").strip()
+    desc = job["description"] or ""
     blob = f"{title} {desc}"
+    job["location"] = job["location"] or ""      # one None used to crash the run
     loc = job["location"].lower()
 
     if not _has_any(title, ROLE_KEYWORDS):
         return False
-    if _has_any(title, ROLE_EXCLUDE):
+    if _role_excluded(title):
         return False
-    if _has_any(f" {title} ", SPECIALISATION_EXCLUDE):
+    if (_has_any(f" {title} ", SPECIALISATION_EXCLUDE)
+            and not _has_token(title, FRONTEND_TITLE_TERMS)):
+        return False
+    # Smart gate for generic titles: judge the role by what the posting says,
+    # not just its title. No description (SmartRecruiters, some Workday) = keep.
+    if desc and not _has_token(title, EXPLICIT_TITLE_TERMS) and not profile_evidence(desc):
         return False
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
         return False
@@ -797,22 +1778,25 @@ def matches(job):
         return False
     if desc and experience_out_of_reach(desc):
         return False
-    if desc and blocks_sponsorship(desc):
+    # Sponsorship only matters outside India — an India role with US-template
+    # "we do not sponsor visas" boilerplate is still a live lead for the owner.
+    if desc and region_for(job["location"]) != "india" and blocks_sponsorship(desc):
         return False
 
     # A named target location always wins — "Remote - USA or Canada" is a real
     # Canada lead, so an allowed keyword beats the US exclusion on the same string.
-    if _has_any(loc, LOCATION_KEYWORDS):
+    if _has_token(loc, LOCATION_KEYWORDS):
         pass
-    elif _has_any(loc, LOCATION_EXCLUDE):
+    elif _has_token(loc, LOCATION_EXCLUDE):
         return False
-    elif ALLOW_REMOTE and ("remote" in loc or job["location"] == ""):
+    elif ALLOW_REMOTE and ("remote" in loc or job["location"] == ""
+                           or _has_token(loc, REMOTE_ANYWHERE)):
         # Unqualified remote. Some boards (Hugging Face) leave `location` empty
         # and put the region in the title — "... Xet Storage - US Remote" — so
         # re-check there before accepting, allowed keywords still winning.
         loc_blob = f"{loc} {title.lower()}"
-        if (_has_any(loc_blob, LOCATION_EXCLUDE)
-                and not _has_any(loc_blob, LOCATION_KEYWORDS)):
+        if (_has_token(loc_blob, LOCATION_EXCLUDE)
+                and not _has_token(loc_blob, LOCATION_KEYWORDS)):
             return False
     else:
         return False
@@ -823,24 +1807,18 @@ def matches(job):
 
 
 def region_for(location):
-    loc = location.lower()
-    if _has_any(loc, ["india", "delhi", "noida", "gurgaon", "gurugram",
-                      "bengaluru", "bangalore", "hyderabad", "mumbai", "pune"]):
-        return "india"
-    if _has_any(loc, ["canada", "toronto", "waterloo", "ottawa", "vancouver",
-                      "montreal", "ontario", "british columbia", "quebec",
-                      "alberta", "nova scotia"]):
-        return "canada"
-    if _has_any(loc, ["netherlands", "amsterdam", "germany", "berlin", "munich",
-                      "ireland", "dublin", "sweden", "stockholm", "france",
-                      "paris", "united kingdom", "london", "emea", "europe",
-                      "poland", "warsaw", "spain", "madrid", "barcelona",
-                      "portugal", "lisbon", "estonia", "italy", "milan",
-                      "denmark", "copenhagen", "norway", "oslo", "finland",
-                      "helsinki", "belgium", "brussels", "austria", "vienna",
-                      "switzerland", "zurich", "czech", "prague", "romania",
-                      "bucharest", "hamburg", "manchester", "edinburgh"]):
-        return "eu"
+    # Longest matching place name wins: "New South Wales" (Australia) beats
+    # "wales", "London, Ontario" beats "london", "Perth, Scotland" beats "perth".
+    loc = (location or "").lower()
+    best, best_len = None, 0
+    for region in ("india", "canada", "eu", "apac", "uae"):
+        for kw in REGION_KEYWORDS[region]:
+            if len(kw) > best_len and _token_re(kw).search(loc):
+                best, best_len = region, len(kw)
+    if best:
+        return best
+    if not loc or "remote" in loc or _has_token(loc, REMOTE_ANYWHERE):
+        return "remote"
     return "default"
 
 
@@ -856,45 +1834,222 @@ def save_seen(seen):
     SEEN_PATH.write_text(json.dumps(sorted(seen)))
 
 
-def send_email(new_matches):
+PRETTY_SKILLS = {
+    "react": "React", "reactjs": "React", "typescript": "TypeScript",
+    "javascript": "JavaScript", "next.js": "Next.js", "nextjs": "Next.js",
+    "node": "Node", "node.js": "Node.js", "graphql": "GraphQL", "css": "CSS",
+    "html": "HTML", "aws": "AWS", "gcp": "GCP", "sql": "SQL", "llm": "LLM",
+    "rag": "RAG", "mcp": "MCP", "ssr": "SSR", "a11y": "a11y", "ai": "AI",
+    "ci/cd": "CI/CD", "seo": "SEO", "i18n": "i18n", "redux": "Redux",
+    "frontend": "Frontend", "tailwind": "Tailwind", "vite": "Vite",
+    "apollo": "Apollo", "postgresql": "PostgreSQL", "postgres": "Postgres",
+}
+REGION_FLAGS = {"india": "🇮🇳", "canada": "🇨🇦", "eu": "🇪🇺", "apac": "🌏",
+                "uae": "🇦🇪", "remote": "🌍", "default": "📍"}
+
+
+def explain_match(job):
+    """The LinkedIn-style "why you're seeing this": profile skills the posting
+    asks for (core stack first), skill overlap, experience ask, level."""
+    title = job["title"]
+    text = f"{title} {job.get('description') or ''}".lower()
+    vocab = [s for s in SKILL_VOCAB if _token_re(s).search(text)]
+    have = [s for s in vocab if s in SKILLS]
+    have.sort(key=lambda s: (s not in CORE_TERMS, vocab.index(s)))
+    pretty = list(dict.fromkeys(PRETTY_SKILLS.get(s, s.title()) for s in have))
+    years = years_required(job.get("description") or "")
+    in_band = sorted(y for y in years if EXP_MIN_YEARS <= y <= EXP_MAX_YEARS)
+    t = title.lower()
+    level = ("Lead" if _has_token(t, ["lead"]) else
+             "Senior" if _has_token(t, ["senior", "sr", "sr.", "iii", "3"]) else
+             "Mid" if _has_token(t, ["ii", "2", "mts"]) else "")
+    return {"skills": pretty[:6], "skill_hits": len(have), "skill_total": len(vocab),
+            "years": (in_band or sorted(years) or [None])[0],
+            "years_ok": bool(years) and experience_overlaps(job.get("description") or ""),
+            "level": level}
+
+
+def _short_locations(locs, limit=3):
+    flat = []
+    for loc in locs:
+        for part in str(loc).split(";"):
+            part = re.sub(r"\s+", " ", part).strip(" ,")
+            if part and part.lower() not in (f.lower() for f in flat):
+                flat.append(part)
+    # "India" adds nothing next to "Bangalore, India"
+    flat = [f for f in flat if not any(f != o and f.lower() in o.lower() for o in flat)]
+    shown = " · ".join(flat[:limit])
+    return shown + (f" +{len(flat) - limit} more" if len(flat) > limit else "")
+
+
+def _group_matches(new_matches):
+    """One entry per (company, title, region): Mozilla posts the same role in
+    eight countries and Microsoft posts identical "Software Engineer II" reqs —
+    show each once, with every location and the freshest age."""
+    groups = {}
+    for m in new_matches:
+        key = (m["company"].lower(), re.sub(r"\W+", " ", m["title"].lower()).strip(), m["region"])
+        g = groups.get(key)
+        if g is None:
+            groups[key] = {**m, "locations": [m["location"]], "count": 1}
+            continue
+        g["locations"].append(m["location"])
+        g["count"] += 1
+        g["fit"] = max(g["fit"], m["fit"])
+        if m["age"] is not None and (g["age"] is None or m["age"] < g["age"]):
+            g["age"], g["url"] = m["age"], m["url"]
+    return list(groups.values())
+
+
+def _age_label(age):
+    return "new" if age is None else "today" if age <= 0 else "1 day ago" if age == 1 else f"{age} days ago"
+
+
+def _digest_sections(new_matches):
+    by_region = {}
+    for m in _group_matches(new_matches):
+        by_region.setdefault(m["region"], []).append(m)
+    order = lambda r: REGION_ORDER.index(r) if r in REGION_ORDER else len(REGION_ORDER)
+    return [(r, sorted(items, key=lambda x: (-x["fit"], x["age"] if x["age"] is not None else 99)))
+            for r, items in sorted(by_region.items(), key=lambda kv: order(kv[0]))]
+
+
+def render_text(sections, total):
+    lines = [f"{total} new matching role(s)\n"]
+    for region, items in sections:
+        rel = RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])
+        lines.append(f"=== {REGION_LABELS.get(region, region).upper()} ({len(items)}) "
+                     f"— use {Path(rel).name} ===")
+        for m in items:
+            why = m["why"]
+            star = (" ★ REFERRAL" if m.get("referral") else "") + (f" (via {m['via']})" if m.get("via") else "")
+            lines.append(f"- {m['title']} — {m['company']}{star}")
+            meta = [_short_locations(m["locations"]), _age_label(m["age"])]
+            if why["level"]:
+                meta.append(why["level"])
+            if why["years"] is not None:
+                meta.append(f"{why['years']}+ yrs" + (" ✓" if why["years_ok"] else ""))
+            lines.append("  " + " · ".join(x for x in meta if x))
+            if why["skills"]:
+                lines.append(f"  Matches: {', '.join(why['skills'])}"
+                             + (f"  ({why['skill_hits']}/{why['skill_total']} skills)"
+                                if why["skill_total"] else ""))
+            lines.append(f"  {m['url']}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+EMAIL_CARDS_PER_REGION = 10    # full cards; the rest of a region become one-liners
+EMAIL_MAX_BYTES = 90_000       # Gmail clips bodies over ~102 KB — overflow goes
+                               # to the attached full digest instead
+
+_CSS = """
+body{margin:0;background:#f3f2ef;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2226}
+.w{max-width:640px;margin:0 auto;padding:20px 12px}.h1{font-size:22px;font-weight:700}
+.sub{font-size:14px;color:#5e6670;margin:4px 0 8px}.rg{font-size:16px;font-weight:700;margin:18px 0 8px}
+.rg span{font-size:13px;font-weight:400;color:#5e6670}
+.c{background:#fff;border:1px solid #e0dfdc;border-radius:10px;padding:13px 15px;margin:0 0 9px}
+.t{font-size:16px;font-weight:600;color:#0a66c2;text-decoration:none}.co{font-size:14px;font-weight:700;margin-top:2px}
+.m{font-size:13px;color:#5e6670;margin-top:2px}.y{font-size:13px;margin-top:6px}.y i{color:#5e6670;font-style:normal}
+.p{display:inline-block;padding:2px 8px;margin:6px 4px 0 0;border-radius:10px;font-size:12px;background:#f1f1f1;color:#5e6670}
+.g{background:#e6f4ea;color:#137333}.b{background:#eef3f8;color:#0a66c2}.s{background:#fff4d6;color:#7a5a00}
+.l{font-size:14px;padding:6px 2px;border-bottom:1px solid #e0dfdc}.l a{color:#0a66c2;text-decoration:none}
+.f{font-size:12px;color:#8a9199;margin-top:16px}
+"""
+
+
+def _card_html(m):
+    esc, why = html.escape, m["why"]
+    pills = []
+    if m.get("referral"):
+        pills.append('<span class="p s">★ Referral network</span>')
+    if why["level"]:
+        pills.append(f'<span class="p b">{esc(why["level"])}</span>')
+    if why["years"] is not None:
+        ok = why["years_ok"]
+        pills.append(f'<span class="p{" g" if ok else ""}">{why["years"]}+ yrs'
+                     f'{" · in your range" if ok else ""}</span>')
+    if why["skill_total"]:
+        pills.append(f'<span class="p{" g" if why["skill_hits"] >= 3 else ""}">'
+                     f'{why["skill_hits"]} of {why["skill_total"]} skills match</span>')
+    if m.get("count", 1) > 1:
+        pills.append(f'<span class="p">{m["count"]} postings</span>')
+    if m.get("via"):
+        pills.append(f'<span class="p">via {esc(m["via"])}</span>')
+    skills = (f'<div class="y"><i>Matches your profile:</i> {esc(" · ".join(why["skills"]))}</div>'
+              if why["skills"] else "")
+    meta = " · ".join(x for x in (esc(_short_locations(m["locations"])), _age_label(m["age"])) if x)
+    return (f'<div class="c"><a class="t" href="{esc(m["url"], quote=True)}">{esc(m["title"])}</a>'
+            f'<div class="co">{esc(m["company"])}</div><div class="m">{meta}</div>{skills}'
+            f'<div>{"".join(pills)}</div></div>')
+
+
+def _line_html(m):
+    esc = html.escape
+    extra = " · ★" if m.get("referral") else ""
+    return (f'<div class="l"><a href="{esc(m["url"], quote=True)}">{esc(m["title"])}</a> — '
+            f'<b>{esc(m["company"])}</b> · {esc(_short_locations(m["locations"], 1))}{extra}</div>')
+
+
+def render_html(sections, total, boards, cards_per_region=EMAIL_CARDS_PER_REGION,
+                max_bytes=None):
+    """LinkedIn-style digest. Returns (html, n_left_out). Top roles per region
+    get full cards, the rest one-liners; past max_bytes the remainder is left
+    for the attached full digest so Gmail never clips the email."""
+    esc = html.escape
+    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
+    head = (f'<!doctype html><html><head><meta charset="utf-8"><style>{_CSS}</style></head>'
+            f'<body><div class="w"><div class="h1">{total} new role{"s" if total != 1 else ""} for you</div>'
+            f'<div class="sub">{esc(counts)} · {datetime.now().strftime("%a %d %b, %H:%M")}</div>')
+    parts, size, left_out = [head], len(head), 0
+    for region, items in sections:
+        rel = Path(RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])).name
+        block = [f'<div class="rg">{REGION_FLAGS.get(region, "")} {esc(REGION_LABELS.get(region, region))} '
+                 f'<span>{len(items)} role{"s" if len(items) != 1 else ""} · attach <b>{esc(rel)}</b></span></div>']
+        for i, m in enumerate(items):
+            piece = _card_html(m) if i < cards_per_region else _line_html(m)
+            if max_bytes and size + len(piece) > max_bytes:
+                left_out += len(items) - i
+                break
+            block.append(piece)
+            size += len(piece)
+        parts += block
+    note = (f" {left_out} more are in the attached full digest." if left_out else "")
+    parts.append(f'<div class="f">Checked {boards} career boards · best profile fit first in each '
+                 f'region · links open the job description, not the apply form.{note}</div></div></body></html>')
+    return "".join(parts), left_out
+
+
+def send_email(new_matches, boards=0):
     if not new_matches:
         print("No new matches — no email sent.")
         return
 
-    by_region = {}
-    for m in new_matches:
-        by_region.setdefault(m["region"], []).append(m)
-
-    lines = [f"{len(new_matches)} new matching role(s):\n"]
-
-    def _rank(item):
-        region = item[0]
-        return (REGION_ORDER.index(region) if region in REGION_ORDER
-                else len(REGION_ORDER), region)
-
-    for region, items in sorted(by_region.items(), key=_rank):
-        # Name the resume even when we can't attach it — CI has no resumes/ dir.
-        rel = RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])
-        lines.append(f"=== {region.upper()} ({len(items)}) — use {Path(rel).name} ===")
-        # Best profile fit first, so the top of each section is worth your time.
-        for m in sorted(items, key=lambda x: -x["fit"]):
-            age = "new" if m["age"] is None else f"{m['age']}d ago"
-            star = " ★ REFERRAL" if m.get("referral") else ""
-            lines.append(f"- [fit {m['fit']}]{star} {m['company']}: {m['title']}")
-            lines.append(f"  {m['location']} · {age}")
-            lines.append(f"  {m['url']}")
-        lines.append("")
-    body = "\n".join(lines)
+    sections = _digest_sections(new_matches)
+    total = sum(len(items) for _, items in sections)
+    body = render_text(sections, total)
+    page, left_out = render_html(sections, total, boards, max_bytes=EMAIL_MAX_BYTES)
+    full_page, _ = render_html(sections, total, boards, cards_per_region=10**6)
 
     if not (SMTP_USER and SMTP_PASS):
         print("SMTP not configured — digest below:\n")
         print(body)
+        (HERE / "digest_preview.html").write_text(page, encoding="utf-8")
+        (HERE / "digest_full_preview.html").write_text(full_page, encoding="utf-8")
+        print(f"HTML preview: {HERE / 'digest_preview.html'} ({len(page) // 1024} KB, "
+              f"{left_out} roles only in the full digest)")
         return
 
+    region_counts = " · ".join(f"{len(items)} {REGION_LABELS.get(r, r)}" for r, items in sections)
     msg = EmailMessage()
-    msg["Subject"] = f"[Job alerts] {len(new_matches)} new match(es)"
+    msg["Subject"] = f"[Job alerts] {total} new role{'s' if total != 1 else ''} — {region_counts}"
     msg["From"], msg["To"] = SMTP_USER, EMAIL_TO
     msg.set_content(body)
+    msg.add_alternative(page, subtype="html")
+    if left_out:
+        # attachments don't count toward Gmail's clipping limit
+        msg.add_attachment(full_page.encode("utf-8"), maintype="text", subtype="html",
+                           filename=f"job-digest-{datetime.now():%Y-%m-%d}.html")
 
     for region in {m["region"] for m in new_matches}:
         rel = RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])
@@ -907,12 +2062,31 @@ def send_email(new_matches):
                           context=ssl.create_default_context()) as s:
         s.login(SMTP_USER, SMTP_PASS)
         s.send_message(msg)
-    print(f"Emailed {len(new_matches)} match(es) to {EMAIL_TO}.")
+    print(f"Emailed {total} match(es) to {EMAIL_TO}.")
 
 
 # --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
+
+def _company_key(name):
+    """'Uber Technologies, Inc.' and 'Uber' are the same employer."""
+    n = re.sub(r"\b(inc|ltd|llc|limited|pvt|private|technologies|technology|corp"
+               r"|corporation|group|plc|gmbh|co|company|labs)\b", "", name.lower())
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+def _fetch_row(row):
+    t0 = time.time()
+    try:
+        jobs = fetch_for_row(row)
+    except Exception as e:
+        print(f"  ✗ {row['company']}: {e}", flush=True)
+        return row, [], e
+    print(f"  ✓ {row['company']}: {len(jobs)} postings ({time.time() - t0:.0f}s)", flush=True)
+    time.sleep(POLITE_DELAY)     # per worker, between boards
+    return row, jobs, None
+
 
 def main():
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
@@ -921,16 +2095,29 @@ def main():
     seen = load_seen()
     new_matches = []
 
-    for row in companies:
-        company = row["company"]
-        print(f"Checking {company} [{row.get('ats')}:{row.get('token')}] ...")
-        try:
-            jobs = fetch_for_row(row)
-        except Exception as e:
-            print(f"  error: {e}")
-            jobs = []
+    # Boards are independent hosts, so fetch them concurrently — sequential
+    # took ~10 min once the self-hosted boards (Microsoft pages 10 at a time)
+    # joined. Results are still processed in CSV order.
+    # LinkedIn rows share one host, so they run one at a time (8 parallel guest
+    # searches is how you get rate-limited) — but as ONE chain alongside the
+    # other boards, not after them.
+    li = [r for r in companies if (r.get("ats") or "").startswith("linkedin")]
+    rest = [r for r in companies if r not in li]
+    with ThreadPoolExecutor(FETCH_WORKERS) as pool:
+        li_chain = pool.submit(lambda: [_fetch_row(r) for r in li])
+        results = list(pool.map(_fetch_row, rest))
+        results += li_chain.result()
 
+    # A company whose own board answered is covered there — its LinkedIn
+    # search hits would only duplicate it with worse links and no description.
+    covered = {_company_key(row["company"]) for row, jobs, _ in results
+               if jobs and row.get("ats") != "linkedin_search"}
+
+    for row, jobs, err in results:
         for j in jobs:
+            company = j.get("company") or row["company"]   # search rows: per card
+            if row.get("ats") == "linkedin_search" and _company_key(company) in covered:
+                continue
             if not matches(j):
                 continue
             key = f"{company}:{j['id']}"
@@ -944,10 +2131,11 @@ def main():
                 "region": region_for(j["location"]),
                 "fit": fit_score(j) + (REFERRAL_BONUS if referral else 0),
                 "age": age_days(j), "referral": referral,
+                "why": explain_match(j),
+                "via": "LinkedIn" if (row.get("ats") or "").startswith("linkedin") else "",
             })
-        time.sleep(POLITE_DELAY)
 
-    send_email(new_matches)
+    send_email(new_matches, boards=len(companies))
     save_seen(seen)
     print(f"\nDone. {len(new_matches)} new, {len(seen)} tracked total.")
 

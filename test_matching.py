@@ -1,0 +1,89 @@
+"""Offline regression cases for matches(). Run: python test_matching.py
+
+Each case is a real title/location shape seen on a board, with the outcome the
+owner wants. Add a case whenever a filter change fixes or breaks something.
+"""
+import sys
+from datetime import datetime, timezone
+
+import job_alert_bot as bot
+
+NOW = datetime.now(timezone.utc).isoformat()
+FE = "We build with React, TypeScript and Next.js. 5+ years of experience."
+BE = "You will build distributed Java services on Kubernetes. 5+ years of experience."
+
+CASES = [
+ # (title, location, desc, expected)
+ ("Senior Frontend Engineer", "Bengaluru, India", FE, True),
+ ("Software Dev Engineer II, Amazon Pay", "Bengaluru, Karnataka, IND", FE, True),
+ ("SDE-II, Alexa", "Hyderabad, Telangana, IND", FE, True),
+ ("SDE-1, Expansions", "Hyderabad, IND", FE, False),                # level 1
+ ("Software Engineer I", "Toronto, Canada", FE, False),             # level 1
+ ("Software Engineer II", "Toronto, Canada", FE, True),
+ ("Member Of Technical Staff 2", "Noida", FE, True),                # MTS exempt from staff
+ ("Staff Software Engineer, Frontend", "London, UK", FE, False),    # staff
+ ("Senior Full-Stack Engineer, Internal Applications", "Toronto", FE, True),  # intern != internal
+ ("Software Engineer Intern", "London", FE, False),
+ ("Frontend Developer (Co-op)", "Waterloo, Ontario", FE, False),
+ ("Full Stack Software Engineer, Associate", "London", FE, False),  # owner: no associate
+ ("Engineering Manager, Web", "Berlin", FE, False),
+ ("Sr Software Engineer II - Ads Manager (Front End)", "Canada - Remote (ON, AB, BC, or NS Only)", FE, True),
+ ("Software Engineer - Frontend & Backend", "Dublin", FE, True),
+ ("Senior Backend Engineer", "Dublin", FE, False),
+ ("Software Development Engineer - Frontend Infrastructure", "Sweden, Stockholm", FE, True),
+ ("Design Systems Engineer", "Amsterdam", FE, True),
+ ("Senior Software Engineer", "Remote Belgium", "Mozilla shaped the internet over the last 25 years. React + TypeScript.", True),
+ ("Senior Software Engineer", "Remote - UK", BE, False),           # generic title, backend description
+ ("Senior Software Engineer", "Remote - UK", "", True),            # no description -> keep
+ ("Senior Frontend Engineer", "Indianapolis, Indiana", FE, False), # Indiana != India
+ ("Senior Frontend Engineer", "US, CA, Remote", FE, False),
+ ("Senior Frontend Engineer", "Remote (US)", FE, False),
+ ("Senior Frontend Engineer", "Remote - Worldwide", FE, True),
+ ("Senior Frontend Engineer", "Anywhere in the United States", FE, False),
+ ("Senior Frontend Engineer", "Sydney, Australia", FE, True),
+ ("Senior Frontend Engineer", "Singapore", FE, True),
+ ("Senior Frontend Engineer", "Dubai, UAE", FE, True),
+ ("Senior Frontend Engineer", "Hong Kong", FE, True),
+ ("Senior Frontend Engineer", "Tokyo, Japan", FE, False),
+ ("Senior Frontend Engineer", "Chennai, Tamil Nadu, IND", FE, True),
+ ("Senior Frontend Engineer", "Cambridge, UK", FE, True),
+ ("Senior Frontend Engineer", "Bratislava, Slovakia", FE, True),
+ ("Senior Frontend Engineer", "Remote - USA or Canada", FE, True),
+ ("Senior Frontend Engineer", "London", "Applicants must be authorized to work in the U.S. without sponsorship.", False),
+ ("Senior Frontend Engineer", "Bengaluru", "We do not sponsor visas. React.", True),  # India ignores sponsorship
+ ("Senior Frontend Engineer", "London", "Export ... without sponsorship for an export license. React.", True),
+ ("Senior Frontend Engineer", "London", "We sponsor visas but can't guarantee sponsorship for every role.", True),
+ ("Senior Frontend Engineer", "London", "8+ years of professional frontend experience.", False),
+ ("Senior Frontend Engineer", "London", "Clay spent 18 years at Google engineering things. 5 years experience.", True),
+ ("Frontend-Entwickler (m/w/d)", "Berlin", FE, True),
+ ("Développeur Front-End Senior", "Paris, France", FE, True),
+ ("Senior Next.js Engineer", "Lisbon", FE, True),
+ ("Product Engineer", "Remote - Europe", FE, True),
+ ("Graduate Software Engineer", "London", FE, False),
+ ("Senior Web Developer, Marketing Site", "London", FE, True),
+ ("Product Marketing Manager", "London", FE, False),
+ ("Web Support Engineer", "London", FE, False),
+ ("Senior Software Engineer I", "Toronto, Canada", FE, True),       # senior band level 1
+ ("Senior Eng/Engineer, Global Front End Planning SG Satellite", "Singapore", FE, False),
+ ("Senior Engineer, GPU Front-End Integration", "Singapore", FE, False),
+ ("Frontend Engineer 🚨 Urgent Hiring Immediate Joiner", "Bengaluru", FE, False),
+ ("Software Developer (React) - Up to £200,000 + Bonus", "London", FE, False),
+ ("Product Designer - Design Systems", "Toronto", FE, False),
+ ("Senior Frontend Engineer", "Sydney, New South Wales, Australia", FE, True),
+]
+
+
+def main():
+    failed = 0
+    for title, loc, desc, want in CASES:
+        got = bot.matches({"title": title, "location": loc, "description": desc,
+                           "posted": NOW, "id": "x", "url": ""})
+        if got != want:
+            failed += 1
+            print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
+    print(f"{len(CASES) - failed}/{len(CASES)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,6 @@
 # Job Alert Bot
 
-Watches ~110 target companies' job boards and emails you **new** roles that match
+Watches ~400 target companies' job boards (plus a LinkedIn keyword search per region) and emails you **new** roles that match
 your title, location, and resume skills — with the right resume attached per region.
 
 ## Files
@@ -26,31 +26,40 @@ python job_alert_bot.py
 Gmail app password: enable 2FA, then Google Account → Security → App passwords.
 
 ## How matching works
-A role qualifies if it clears the hard filters (1–6). Fit (7) only ranks:
-1. **Title** contains a `ROLE_KEYWORDS` term and none of `ROLE_EXCLUDE` — which
-   drops new-grad / junior / entry-level, and also **staff, backend, associate,
-   principal, architect**.
-2. **Location** matches `LOCATION_KEYWORDS` → pass; else `LOCATION_EXCLUDE` →
-   reject; else bare "Remote" passes if `ALLOW_REMOTE`. Targets India, Canada and
-   EU/UK; US-only roles are dropped, but a post open to "USA **or Canada**" is
-   kept because the allowed keyword is checked first.
-3. **Specialisation** — `SPECIALISATION_EXCLUDE` rejects ML / data / security /
-   infrastructure / network / kernel / GPU / blockchain titles outright. (Resume
-   skills are no longer a gate — they feed the ranking in 7.)
-4. **Freshness** — posted within `MAX_AGE_DAYS` (**3 days**). Deliberately
-   narrow: most 6-hourly runs will send nothing. Raise to 7/14/30 for volume
-   (25 / 41 / 63 roles respectively on the 2026-08-03 snapshot).
-5. **Experience** — anything asking **more than `EXP_MAX_YEARS` (7)** is rejected;
-   "7+ years" passes, "8+ years" does not. Overlapping the ideal 3–7 band earns
-   `EXP_BONUS` in the ranking. Posts stating no range are kept.
-6. **Sponsorship** — dropped if the text explicitly rules out sponsoring.
-7. **Profile fit** — ranking only, **never rejects**. Any title carrying a
-   `ROLE_KEYWORDS` term (frontend, react, software engineer, product engineer,
-   javascript, typescript, web, graphql, full-stack…) always reaches the digest
-   once it clears the hard filters above. `fit_score()` then decides the order:
-   every `CORE_TERMS` hit is worth 6, a hit in the *title* counts 3× one in the
-   body, plus resume-skill overlap and the experience bonus. Sections are ordered
-   **India → Canada → EU** per `REGION_ORDER`, best fit first within each.
+A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
+1. **Title** contains a `ROLE_KEYWORDS` term — frontend, react, next.js, full
+   stack, UI/web engineer, product engineer, javascript/typescript, plus the
+   titles big companies actually use ("Software Dev Engineer II", "SDE-II",
+   "Member of Technical Staff") and EU-language ones (Entwickler, Développeur…).
+2. **Level / function** (`_role_excluded`, whole-word matching so "Internal
+   Tools" is not "intern"): never intern, co-op, associate, new-grad/junior,
+   level-1 ("Software Engineer I", "SDE-1"), staff, principal, architect.
+   Manager / designer / sales / support titles are out unless the title is an
+   engineering IC role ("Software Engineer – Ads Manager" stays). Backend is out
+   unless the title is also frontend/full-stack.
+3. **Specialisation** — `SPECIALISATION_EXCLUDE` (ML / data / security / infra /
+   GPU…) rejects, except when the title is explicitly frontend ("Frontend
+   Infrastructure", "Design Systems Engineer").
+4. **Smart gate for generic titles** — a plain "Software Engineer II" only passes
+   when its description reads like frontend work (React / TypeScript / Next.js /
+   frontend, or two other core terms). Explicit frontend titles skip this.
+5. **Freshness** — posted within `MAX_AGE_DAYS` (3 days); boards with no date
+   (TikTok, Kula, BambooHR) surface once and are deduped after.
+6. **Experience** — rejects asks above `EXP_MAX_YEARS` (7). Only counts real
+   requirements ("5+ years of experience"), not company history ("the last 25
+   years").
+7. **Sponsorship + location** — explicit no-sponsorship posts are dropped
+   (except India roles — no visa needed there). Locations: India, Canada,
+   EU/UK, Australia, Singapore, Hong Kong, UAE/Dubai, and remote-worldwide.
+   US-only is dropped; "Remote – USA or Canada" is kept. Multi-location posts
+   (Workday "2 Locations", Lever/Ashby secondary cities) are expanded first.
+8. **Profile fit** — ranking only. `fit_score()` weighs core frontend terms,
+   title hits ×3, resume-skill overlap and the experience band.
+
+The email is an HTML digest (plain-text fallback) grouped by region. Each role
+links to its **job description page** and says why it matched: the profile
+skills it asks for, "N of M skills match", the experience ask, the level, and
+★ for referral companies. Identical postings in several cities are merged.
 
 **Referral network** — companies in `PRIORITY_COMPANIES` (Google, Workday, Apple,
 Microsoft, Broadcom, NVIDIA, Uber, Nutanix, Coinbase) get `REFERRAL_BONUS` added to
@@ -60,10 +69,22 @@ their score, so they sort to the top of their region and are marked `★ REFERRA
 new postings. Delete it to reset.
 
 ## Sources supported
-Greenhouse · Lever · Ashby · SmartRecruiters · Workable · Personio · Workday ·
-Amazon. Each company's `ats` column in the CSV picks the fetcher; `detect` probes
-the common ATSs automatically. Rows marked `verify` in the CSV are best-guess ATS
-assignments — the first run tells you which resolved.
+**ATS APIs:** Greenhouse · Lever · Ashby · SmartRecruiters · Workable · Personio ·
+Workday · Gem · Rippling · Recruitee · Pinpoint · BambooHR · Teamtailor.
+
+**Self-hosted career sites** (each replays the public JSON its own careers page
+calls — no login): Google (all-jobs XML feed, incl. DeepMind) · Microsoft
+(Eightfold PCSX) · Apple (search API + page-issued CSRF token) · American
+Express (Oracle Recruiting Cloud) · Intuit (Radancy + JSON-LD) · Docusign (iCIMS
+Jibe) · Goldman Sachs (GraphQL) · TikTok · Klarna (Deel ATS) · CleverTap (Kula) ·
+Amazon · Atlassian · Netflix · Nutanix.
+
+**LinkedIn guest search** — `ats=linkedin` (token = LinkedIn company id) covers
+companies with no usable careers API: Meta, Uber, Shopify, LinkedIn, Booking,
+Revolut, Snap, Bloomberg, PhonePe, Flipkart, Zomato, the quant firms, etc.
+`ats=linkedin_search` rows run your keyword search per region (Mid-Senior, last
+24h) across all companies. LinkedIn's terms forbid automated access; volume is
+kept small and `LINKEDIN_ENABLED = False` switches it off.
 
 ### Adding a Workday company
 Either paste its `*.myworkdayjobs.com` careers URL into the CSV `careers_url`
@@ -75,11 +96,10 @@ script:
 Find the host/site by opening the company's Workday careers page and copying the
 URL — format is `https://{tenant}.{dc}.myworkdayjobs.com/{lang}/{SITE}`.
 
-### Still custom (need bespoke fetchers)
-Google, Meta, Apple, Netflix, TikTok, Hasura, Rippling, Clio, Klarna, Mistral AI,
-Framer, and HashiCorp run non-standard boards. They're marked `custom` and skipped
-cleanly. Add a function to `CUSTOM_FETCHERS` when you want them (Amazon and
-Atlassian are already done as templates).
+### Finding a Workday host/site
+POST `https://{tenant}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs`:
+right host with a wrong site returns **404**, a wrong host **422**. Find the wdN
+that 404s, then try site slugs (`External`, `Careers`, `Ext`, `{Tenant}Careers`…).
 
 ## Deploy (free, hands-off)
 The workflow already lives at `.github/workflows/job-alerts.yml`. Push to a
@@ -110,8 +130,6 @@ It runs every 6 hours and force-adds `seen_jobs.json` back so state survives
 between runs.
 
 ## Known gaps
-- **LinkedIn** has no clean public API. Use a unified aggregator API if you want it,
-  or rely on the direct ATS coverage here (which is where most of these roles
-  originate anyway).
-- **NL / Canada expat portals** (e.g. IND-sponsor filtered boards) can be added as
-  extra `custom` fetchers.
+- No public source found for AlphaGrep or Navi Technologies.
+- Boards without posted dates (TikTok, Kula, BambooHR, Pinpoint) show each role
+  once, the first time it is seen.

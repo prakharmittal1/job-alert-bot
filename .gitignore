@@ -11,3 +11,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# local HTML preview of the email digest
+digest_preview.html
+digest_full_preview.html
