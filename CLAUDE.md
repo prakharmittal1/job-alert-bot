@@ -54,7 +54,12 @@ Single-file Python + a CSV of targets. Keep it that way.
   backend-focused/leaning, are test-automation jobs, or are Java-dominant (3+
   JVM-stack mentions, ≥2× the frontend ones; frontend-only titles exempt),
   Angular/Vue stacks with no React-family term, and (non-frontend titles)
-  2+ .NET/C# mentions →
+  2+ .NET/C# mentions → `needs_other_language()` (owner speaks English and
+  Hindi only): "(German speaking)"-style titles, local-language titles
+  (Entwickler, Développeur, H/F — bilingual "X / Software Developer" titles
+  are left to the description), a language named within ~60 chars of a cue
+  (fluent, native, C1, spoken/written…) with no "a plus" nearby and no
+  "X or English", or a description written mostly in another language →
   freshness → experience (only
   requirement-shaped year counts, ≤15) → sponsorship (ignored for India) →
   location. `fit_score()` only orders. **Don't hardcode skills** — they load

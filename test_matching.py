@@ -55,8 +55,8 @@ CASES = [
  ("Senior Frontend Engineer", "London", "We sponsor visas but can't guarantee sponsorship for every role.", True),
  ("Senior Frontend Engineer", "London", "8+ years of professional frontend experience.", False),
  ("Senior Frontend Engineer", "London", "Clay spent 18 years at Google engineering things. 5 years experience.", True),
- ("Frontend-Entwickler (m/w/d)", "Berlin", FE, True),
- ("Développeur Front-End Senior", "Paris, France", FE, True),
+ ("Frontend-Entwickler (m/w/d)", "Berlin", FE, False),            # German title => German job
+ ("Développeur Front-End Senior", "Paris, France", FE, False),   # French title => French job
  ("Senior Next.js Engineer", "Lisbon", FE, True),
  ("Product Engineer", "Remote - Europe", FE, True),
  ("Graduate Software Engineer", "London", FE, False),
@@ -118,6 +118,20 @@ CASES = [
  ("Software Developer", "Toronto", "Build features in React and TypeScript.", True),
  ("Software Developer", "Toronto", "Java, Spring Boot, Hibernate, Kafka, microservices.", False),
  ("Applications Developer", "Pune, India", "React, TypeScript and Node.js.", True),
+ # English / Hindi only: other languages required => out
+ ("Software Engineer, Agent (German speaking)", "Berlin", FE, False),
+ ("Account Executive, SMB, German-speaking", "Dublin", FE, False),
+ ("Senior Frontend Engineer (m/w/d)", "Berlin", FE, True),           # legal marker only
+ ("Senior Frontend Engineer", "Paris, France", "React and TypeScript. Fluent in both English and French (required), written and spoken.", False),
+ ("Senior Frontend Engineer", "Paris, France", "React and TypeScript. French is a plus.", True),
+ ("Senior Frontend Engineer", "Tokyo office, Singapore", "React. Business-level Japanese (N2) and English.", False),
+ ("Senior Frontend Engineer", "Bengaluru, India", "React. Must speak Kannada with local merchants.", False),
+ ("Senior Frontend Engineer", "Bengaluru, India", "React. Hindi and English speakers welcome.", True),
+ ("Senior Frontend Engineer", "Berlin", "Wir suchen eine erfahrene Person für unser Team. Du arbeitest mit React und TypeScript an der Oberfläche unserer Plattform und bist für die Qualität des Codes verantwortlich. Wir bieten dir ein tolles Team, flexible Arbeitszeiten und die Möglichkeit, mit uns zu wachsen. Bei uns kannst du Verantwortung übernehmen und deine Ideen einbringen, die von der ganzen Firma gehört werden.", False),
+ ("Senior Software Engineer", "London", "React UI. Export controls apply to nationals of sanctioned regions (Cuba, Iran, Ukrainian regions); see requirements.", True),
+ ("Senior Software Engineer", "Berlin", "React frontend for the integration with German governmental health services.", True),
+ ("Développeur(-euse) de logiciels III / Software Developer III", "Montreal, Quebec, Canada", FE, True),
+ ("Full Stack Engineer (all genders)", "Munich, Germany", "React and TypeScript. Fluency in German or English.", True),
  # a frontend title stays even when the post describes the Java backend
  ("Senior Frontend Engineer", "Dublin", "React UI over Java, Spring Boot, Kafka and microservices.", True),
 ]

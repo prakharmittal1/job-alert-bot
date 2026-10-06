@@ -52,6 +52,10 @@ A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
    automation job, is Java-dominant, uses Angular/Vue with no React-family
    framework, or (for full-stack titles) is a .NET/C# job is dropped.
    AI-assisted development (Claude, Codex, Cursor, Copilot) counts as a skill.
+   Roles needing a language other than English or Hindi are dropped: "(German
+   speaking)" titles, local-language titles (Entwickler, Développeur…), "fluent
+   French required"-style lines ("French is a plus" / "German or English" are
+   fine), and job ads written in another language.
 5. **Freshness** — posted within `MAX_AGE_DAYS` (3 days); boards with no date
    (TikTok, Kula, BambooHR) surface once and are deduped after.
 6. **Experience** — rejects asks above `EXP_MAX_YEARS` (7). Only counts real

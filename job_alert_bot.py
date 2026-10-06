@@ -21,6 +21,7 @@ attaching the right resume (India-style vs US-style) per job region.
 Fill the CONFIG block + SMTP env vars first. Runs without SMTP too (prints digest).
 """
 
+import collections
 import csv
 import html
 import io
@@ -90,10 +91,9 @@ ROLE_KEYWORDS = [
     "web platform", "ux engineer",
     # generic like "software developer" — the smart gate judges the description
     "application developer", "applications developer",
-    # EU boards often post in the local language
-    "softwareentwickler", "software-entwickler", "softwareingenieur",
-    "développeur", "developpeur", "ingénieur logiciel", "desarrollador",
-    "ingeniero de software", "ontwikkelaar", "utvecklare", "sviluppatore",
+    # (Local-language titles — Entwickler, Développeur... — were search terms
+    # until 2026-10-06; the owner works in English/Hindi only, so they now
+    # EXCLUDE a role instead: see LOCAL_LANGUAGE_TITLE_TERMS.)
 ]
 # Short keywords that must match as whole words: "sde" is inside "Dresden".
 ROLE_TOKEN_KEYWORDS = ["sde"]
@@ -149,11 +149,10 @@ FRONTEND_TITLE_TERMS = [
 # style noise while keeping Mozilla/Okta/Grafana roles titled plain "Senior
 # Software Engineer" whose descriptions are all React + TypeScript.
 EXPLICIT_TITLE_TERMS = FRONTEND_TITLE_TERMS + [
-    "product engineer", "next.js", "nextjs", "graphql", "développeur",
+    "product engineer", "next.js", "nextjs", "graphql",
     # Meta's full-stack product role; its page summary is too short to judge
     "software engineer, product", "software engineer - product",
     "software engineer (product)", "product software engineer",
-    "developpeur", "desarrollador", "ontwikkelaar", "utvecklare", "sviluppatore",
 ]
 # Strong evidence in a description: any ONE of these, or any two CORE_TERMS.
 # Deliberately narrow: "full-stack" is in every Google SWE post ("new problems
@@ -167,6 +166,88 @@ STRONG_EVIDENCE_TERMS = [
 # Agency/spam title tells: "Up to £350k", "🚨 Urgent Hiring", "Immediate Joiner".
 SPAM_TITLE_RE = re.compile(r"up to [£$€]|[£$€]\s?\d|\d\s?k\s?(?:tc|\+)|urgent|immediate joiner"
                            r"|🚨|hiring now|walk-?in", re.I)
+# The owner speaks English and Hindi only (2026-10-06). A role that needs any
+# other language is out — said in the title ("Software Engineer, Agent (German
+# speaking)"), implied by a local-language title ("Frontend-Entwickler",
+# "Développeur Front-End (H/F)"), required in the description ("Fluent in both
+# English and French (required)"), or written in it entirely.
+OTHER_LANGUAGES = [
+    "German", "French", "Spanish", "Portuguese", "Italian", "Dutch", "Flemish", "Swedish",
+    "Norwegian", "Danish", "Finnish", "Icelandic", "Polish", "Czech", "Slovak", "Slovenian",
+    "Croatian", "Serbian", "Hungarian", "Romanian", "Bulgarian", "Greek", "Turkish", "Russian",
+    "Ukrainian", "Lithuanian", "Latvian", "Estonian", "Arabic", "Hebrew", "Farsi", "Persian",
+    "Japanese", "Korean", "Mandarin", "Cantonese", "Chinese", "Vietnamese", "Thai",
+    "Indonesian", "Bahasa", "Malay", "Tagalog", "Filipino", "Tamil", "Telugu", "Kannada",
+    "Malayalam", "Marathi", "Bengali", "Gujarati", "Punjabi", "Odia", "Urdu", "Catalan",
+    "Basque", "Swahili",
+]
+_LANGS = "|".join(OTHER_LANGUAGES)
+_LANG_TITLE_RE = re.compile(
+    rf"\b(?:{_LANGS})[\s-]*(?:speak(?:ing|ers?)|fluent|native|language)\b"
+    rf"|\b(?:fluent|native|speaking)\s+(?:{_LANGS})\b|\(\s*(?:{_LANGS})\s*\)", re.I)
+LOCAL_LANGUAGE_TITLE_TERMS = [
+    "entwickler", "softwareentwickler", "software-entwickler", "softwareingenieur",
+    "informatiker", "développeur", "developpeur", "ingénieur", "programmeur", "desarrollador",
+    "ingeniero", "programador", "ontwikkelaar", "utvecklare", "utvikler", "udvikler",
+    "sviluppatore", "programmatore", "h/f", "f/h", "m/f/x",
+]
+# A language named (case-sensitive: "polish the UI" isn't Polish) in the same
+# sentence as a LANGUAGE cue, with no "a plus / nice to have". Generic words
+# like "required" don't count alone — Elastic's sanctions boilerplate names
+# "Ukrainian" next to "requirements", Doctolib integrates "German" services.
+_LANG_NAME_RE = re.compile(rf"\b({_LANGS})\b")
+_LANG_NEED_RE = re.compile(r"\b(?:fluent|fluency|native|proficien\w*|business[- ](?:level|fluent)"
+                           r"|mother tongue|spoken|written|speak(?:s|ing|er|ers)?|language skills?"
+                           r"|[BC][12])\b", re.I)
+_LANG_OPTIONAL_RE = re.compile(r"\b(?:plus|nice[- ]to[- ]have|bonus|advantage|advantageous|preferred"
+                               r"|beneficial|desirable|asset|ideally|optional|welcome|appreciated)\b", re.I)
+_STOPWORDS = {lang: words.split() for lang, words in {
+    "en": "the and with you we our for are will your this that have of to is",
+    "de": "und der die das mit für wir sie ist nicht auf zu von eine ein bei oder auch werden du dein deine unsere unser",
+    "fr": "et le les des une pour avec vous nous est dans sur du au aux qui votre notre sont être",
+    "es": "y el los las con para una que por del tu tus nuestro nuestra somos eres como más",
+    "nl": "het een van voor je wij zijn met ook niet jouw onze bij naar wordt worden",
+    "it": "il di che per con gli sono della del nel una alla siamo tuo nostro",
+    "pt": "os com uma para você nosso nossa são como mais não pelo pela",
+    "sv": "och att det som med för på är vi du har till av ett kommer",
+    "pl": "w z na do się jest oraz dla że nie jak",
+}.items()}
+
+
+def needs_other_language(title, desc):
+    """Does the role need a language other than English/Hindi?"""
+    title = title or ""
+    if _LANG_TITLE_RE.search(title):
+        return True
+    # A local-language title implies the language — unless it is bilingual
+    # ("Développeur(-euse) de logiciels III / Software Developer III": Quebec
+    # law wants French titles even for English-speaking teams). Then the
+    # description decides.
+    if (_has_token(title, LOCAL_LANGUAGE_TITLE_TERMS)
+            and not _has_token(title, ["engineer", "developer", "software engineer"])):
+        return True
+    text = desc or ""
+    # Language name NEAR a language cue. Bullet lists flatten into 1,000-char
+    # "sentences", so proximity — not sentence membership — is the test
+    # (Doctolib's "integration with German health services" sat in the same
+    # flattened blob as an unrelated "native").
+    for m in _LANG_NAME_RE.finditer(text):
+        near = text[max(0, m.start() - 60):m.end() + 60]
+        around = text[max(0, m.start() - 100):m.end() + 100]
+        # "Fluency in German or English" — English alone is enough
+        either = re.search(r"\bor\s+English\b|\bEnglish\s+or\b", near)
+        if _LANG_NEED_RE.search(near) and not _LANG_OPTIONAL_RE.search(around) and not either:
+            return True
+    words = re.findall(r"[a-zà-ÿäöüßåøæœçñąćęłńóśźż]+", text.lower())
+    if len(words) >= 40:                          # written mostly in another language
+        counts = collections.Counter(words)
+        score = {lang: sum(counts[w] for w in sw) for lang, sw in _STOPWORDS.items()}
+        other = max(v for k, v in score.items() if k != "en")
+        if other >= 12 and other > 1.5 * score["en"]:
+            return True
+    return False
+
+
 # Level-1 titles are entry level: "Software Engineer I", "SDE-1", "SDE I".
 LEVEL_ONE_RE = re.compile(r"\b(?:engineer|developer|sde|mts|technologist)[\s-]*(?:i|1)\b(?![-.]?\d)")
 
@@ -2339,6 +2420,8 @@ def matches(job, boilerplate=frozenset(), max_age=None):
             and not profile_evidence(desc, boilerplate)):
         return False
     if desc and off_focus(desc, title):
+        return False
+    if needs_other_language(title, desc):
         return False
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
         return False
