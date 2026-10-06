@@ -248,6 +248,27 @@ def needs_other_language(title, desc):
     return False
 
 
+# Gulf employers post roles reserved for their own citizens ("Network Engineer
+# (UAEN only)", "Specialist UI Design (UAE National)", Emiratisation
+# programmes). The owner isn't a Gulf national, so those are dead leads. Plain
+# "we support Emiratisation" boilerplate doesn't count — the description test
+# needs "only" / "reserved" / "restricted" next to the nationality.
+_GULF = r"(?:UAE|Emirati|Saudi|Omani|Qatari|Kuwaiti|Bahraini)"
+_NATIONALS_TITLE_RE = re.compile(
+    rf"\bUAENs?\b|\b{_GULF}\s+nationals?\b|\bEmiratis?\b|\bEmirati[sz]ation\b|\bSaudi[sz]ation\b"
+    r"|\bnationals?\s+only\b|\(\s*nationals?\s*\)|\bNafis\b", re.I)
+_NATIONALS_DESC_RE = re.compile(
+    rf"\b(?:only|exclusively|solely)\s+(?:for\s+|to\s+|open\s+to\s+)?{_GULF}\s+nationals?\b"
+    rf"|\b{_GULF}\s+nationals?\s+(?:candidates\s+)?only\b"
+    rf"|\b(?:open|restricted|reserved|limited|available)\s+(?:only\s+)?(?:to|for)\s+{_GULF}\s+nationals?\b",
+    re.I)
+
+
+def nationals_only(title, desc):
+    """Is the role reserved for UAE / Gulf citizens?"""
+    return bool(_NATIONALS_TITLE_RE.search(title or "") or _NATIONALS_DESC_RE.search(desc or ""))
+
+
 # Level-1 titles are entry level: "Software Engineer I", "SDE-1", "SDE I".
 LEVEL_ONE_RE = re.compile(r"\b(?:engineer|developer|sde|mts|technologist)[\s-]*(?:i|1)\b(?![-.]?\d)")
 
@@ -419,7 +440,8 @@ REGION_KEYWORDS = {
         "adelaide", "canberra", "new south wales", "queensland", "singapore",
         "sgp", "hong kong", "hkg", "kowloon", "apac", "asia pacific",
     ],
-    "uae": ["uae", "united arab emirates", "dubai", "abu dhabi"],
+    "uae": ["uae", "united arab emirates", "dubai", "abu dhabi", "sharjah", "ajman",
+            "ras al khaimah", "ras al-khaimah", "fujairah", "al ain", "u.a.e"],
 }
 LOCATION_KEYWORDS = [k for ks in REGION_KEYWORDS.values() for k in ks]
 # Fully-remote-anywhere roles are welcome, but these words are weak: "Anywhere
@@ -533,6 +555,7 @@ TIKTOK_MAX_POSTINGS = 6000
 DEEL_MAX_POSTINGS = 200
 SEA_MAX_POSTINGS = 2500
 DEUTSCHEBANK_MAX_POSTINGS = 1000
+PHENOM_MAX_POSTINGS = 600
 
 # Workday needs per-company host + site. Add rows here, OR just put the company's
 # *.myworkdayjobs.com careers URL in career-pages.csv and the parser resolves it.
@@ -837,9 +860,18 @@ def fetch_smartrecruiters(token):
 
 def fetch_workable(token):
     data = _get(f"https://apply.workable.com/api/v1/widget/accounts/{token}?details=true").json()
+
+    def place(x):
+        return ", ".join(v for v in (x.get("city"), x.get("region") or x.get("state"),
+                                     x.get("country")) if v)
     return [{
         "id": str(j.get("shortcode")), "title": j.get("title", ""),
-        "location": (j.get("location") or {}).get("location_str", ""),
+        # The widget has no location_str. Reading it left every Workable role
+        # blank, which the gate treats as unqualified remote: US-only roles got
+        # through as "Remote — worldwide" and Dubai ones were filed as remote.
+        # City/state/country sit on the job; every site is in `locations`.
+        "location": _join_locations([place(x) for x in j.get("locations") or []] or place(j),
+                                    "Remote" if j.get("telecommuting") else ""),
         "url": j.get("url", ""),
         "description": _strip_html(j.get("description", "")),
         "posted": j.get("published_on") or j.get("created_at"),
@@ -2080,6 +2112,122 @@ def fetch_zerodha(_token=None):
     return out
 
 
+def fetch_phenom(token):
+    """Phenom People career sites (G42, TII, Majid Al Futtaim). token =
+    "host/country/lang" as in the site's URL (careers.g42.ai/global/en).
+    Replays the search page's own /widgets call (ddoKey refineSearch); the
+    site id (refNum) is read off the page. It ignores "Most recent", so the
+    whole list is paged; descriptions sit in each job page's phApp.ddo JSON."""
+    host, country, lang = token.split("/")
+    site = f"https://{host}/{country}/{lang}"
+    ref = re.search(r'"refNum"\s*:\s*"([^"]+)"',
+                    _bget(f"{site}/search-results", headers=_HTML).text).group(1)
+    out, start = [], 0
+    while start < PHENOM_MAX_POSTINGS:
+        d = _bpost(f"https://{host}/widgets", {
+            "lang": f"{lang}_{country}", "deviceType": "desktop", "country": country,
+            "pageName": "search-results", "ddoKey": "refineSearch", "sortBy": "Most recent",
+            "subsearch": "", "from": start, "jobs": True, "counts": False, "all_fields": [],
+            "size": 50, "clearAll": False, "jdsource": "facets", "isSliderEnable": False,
+            "siteType": "external", "keywords": "", "global": True, "selected_fields": {},
+            "locationData": {}, "refNum": ref}).json().get("refineSearch") or {}
+        jobs = (d.get("data") or {}).get("jobs") or []
+        for j in jobs:
+            out.append({
+                "id": str(j.get("jobId") or j.get("reqId")), "title": j.get("title", ""),
+                "location": _join_locations(j.get("multi_location") or [],
+                                            j.get("cityStateCountry") or j.get("location")),
+                "url": f"{site}/job/{j.get('jobId')}",
+                "description": "", "posted": j.get("postedDate") or j.get("dateCreated"),
+            })
+        start += len(jobs)
+        if not jobs or start >= (d.get("totalHits") or 0):
+            break
+        time.sleep(0.2)
+    for job in out:
+        if _worth_details(job["title"], job["posted"]) and _location_may_match(job["location"]):
+            try:
+                page = _bget(job["url"], headers=_HTML).text
+                ddo = json.loads(re.search(r"phApp\.ddo\s*=\s*(\{.*?\});\s*phApp\.", page, re.S).group(1))
+                job["description"] = _strip_html(ddo["jobDetail"]["data"]["job"].get("description") or "")
+            except Exception:
+                pass
+            time.sleep(0.2)
+    return out
+
+
+def fetch_revolut_people(slug):
+    """Revolut People career sites (Huspy): revolutpeople.com/{slug}/public/careers.
+    The list has no description or date; v2 serves one posting with both."""
+    base = f"https://revolutpeople.com/api/{slug}/external"
+    out, page = [], 1
+    while page <= 20:
+        d = _bget(f"{base}/v3/postings?page={page}").json()
+        for j in d.get("results") or []:
+            locs = j.get("locations") or []
+            # the site's own links: title slug (digits split off: "b-2-b") + id
+            t = re.sub(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])", "-", j.get("title", ""))
+            t = re.sub(r"[\W_]+", "-", t.lower()).strip("-")
+            out.append({
+                "id": j["id"], "title": j.get("title", ""),
+                "location": _join_locations(
+                    [", ".join(x for x in (loc.get("name"), (loc.get("country") or {}).get("name")) if x)
+                     for loc in locs], "Remote" if any(loc.get("type") == "remote" for loc in locs) else ""),
+                "url": f"https://revolutpeople.com/{slug}/public/careers/position/{t}-{j['id']}",
+                "description": "", "posted": None,
+            })
+        if not (d.get("pages") or {}).get("next"):
+            break
+        page += 1
+    for job in out:
+        if _worth_details(job["title"]) and _location_may_match(job["location"]):
+            try:
+                det = _bget(f"{base}/v2/postings/{job['id']}").json()
+                job["description"] = _strip_html(det.get("description") or "")
+                job["posted"] = det.get("creation_date_time")
+            except Exception:
+                pass
+    return out
+
+
+def fetch_deriv(_token=None):
+    """join.deriv.careers/api/job-openings: every open Deriv role (Dubai,
+    Cyberjaya, Malta...) with its description, in one call. No dates."""
+    out = []
+    for j in _bget("https://join.deriv.careers/api/job-openings").json():
+        if (j.get("status") or "open") != "open":
+            continue
+        out.append({
+            "id": str(j["id"]), "title": j.get("title", ""),
+            "location": _join_locations([loc.get("location") for loc in j.get("locations") or []],
+                                        j.get("location")),
+            "url": f"https://join.deriv.careers/jobs/{j['id']}",
+            "description": _strip_html(" ".join(filter(None, (j.get("description"), j.get("requirements"))))),
+            "posted": j.get("created_at"),
+        })
+    return out
+
+
+def fetch_emirates(_token=None):
+    """emiratesgroupcareers.com's own job API: every open Emirates Group role
+    (Emirates, dnata...) with its description, in one response. Its
+    redirectionurl is the apply form, so links go to the Avature job page."""
+    data = _bget("https://www.emiratesgroupcareers.com/api/v1/jobs?title=&brand=&category="
+                 "&location=&jobcategory=&showAll=false").json().get("data") or []
+    out = []
+    for j in data:
+        city, state = j.get("city"), j.get("state")
+        out.append({
+            "id": str(j.get("reqid")), "title": (j.get("title") or "").strip(),
+            "location": ", ".join(x for x in (city, state if state != city else None, j.get("country")) if x)
+                        or j.get("location") or "",
+            "url": f"https://external.emiratesgroupcareers.com/careersmarketplace/JobDetail/{j.get('reqid')}",
+            "description": _strip_html(j.get("jobdescription") or ""),
+            "posted": j.get("postingdate"),
+        })
+    return out
+
+
 ATS_FETCHERS = {
     "greenhouse": fetch_greenhouse, "lever": fetch_lever, "ashby": fetch_ashby,
     "smartrecruiters": fetch_smartrecruiters, "workable": fetch_workable,
@@ -2094,6 +2242,7 @@ ATS_FETCHERS = {
     "lever_grouped": fetch_lever_grouped, "zoho_recruit": fetch_zoho_recruit,
     "turbohire": fetch_turbohire, "avature_rss": fetch_avature_rss,
     "citadel": fetch_citadel, "deshaw": fetch_deshaw,
+    "phenom": fetch_phenom, "revolut_people": fetch_revolut_people,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
@@ -2104,7 +2253,8 @@ CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "navi": fetch_navi, "zalando": fetch_zalando,
                    "optiver": fetch_optiver, "zerodha": fetch_zerodha,
                    "sea": fetch_sea, "bending_spoons": fetch_bending_spoons,
-                   "deutschebank": fetch_deutschebank}
+                   "deutschebank": fetch_deutschebank, "deriv": fetch_deriv,
+                   "emirates": fetch_emirates}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
@@ -2221,6 +2371,27 @@ _COLLAB_RE = re.compile(
     r"(?:partner|work|collaborat|coordinat|interfac|liais)\w*\s+(?:closely\s+)?with\s+"
     r"(?:our\s+|the\s+|other\s+)?(?:front[\s-]?end|frontend|ui|ux|web|mobile)\s+"
     r"(?:and\s+\w+\s+)?(?:teams?|engineers?|developers?|counterparts?|partners?)")
+# ...and so does a list of them: "collaborate cross-functionally with product
+# managers, front end, qa and infra engineers" (an OKX trading backend). Only
+# the frontend words inside such a list are dropped, never the whole span.
+_ITEM = r"[a-z][\w/&+.-]*(?:\s+[a-z][\w/&+.-]*){0,2}"
+_COLLAB_LIST_RE = re.compile(
+    r"(?:partner|work|collaborat|coordinat|interfac|liais)\w*\s+(?:closely\s+|cross[\s-]functionally\s+)?"
+    rf"with\s+(?:our\s+|the\s+|other\s+)?{_ITEM}(?:\s*(?:,|/|&|\band\b)\s*(?:and\s+)?{_ITEM})+"
+    r"\s+(?:teams?|engineers?|developers?|counterparts?|partners?|stakeholders?)\b")
+_FE_WORD_RE = re.compile(r"front[\s-]?end|frontend|(?<![a-z0-9])(?:ui|ux|web|mobile)(?![a-z0-9])")
+# Hardware/compiler "front-ends" are not web frontends: TII's embedded tamper-
+# detection firmware role passed on "analog and digital sensor front-ends".
+_HW_FRONTEND_RE = re.compile(
+    r"(?:sensor|analog|analogue|digital|rf|radio|optical|acquisition|signal|mixed[\s-]signal|receiver"
+    r"|transceiver|afe|camera|audio|compiler|llvm)\s+front[\s-]?ends?")
+
+
+def _evidence_text(desc):
+    """_desc_text minus mentions of frontend that aren't the job itself."""
+    d = _COLLAB_RE.sub(" ", _desc_text(desc))
+    d = _COLLAB_LIST_RE.sub(lambda m: _FE_WORD_RE.sub(" ", m.group(0)), d)
+    return _HW_FRONTEND_RE.sub(" ", d)
 
 
 def boilerplate_terms(jobs, share=0.5, min_jobs=10):
@@ -2257,6 +2428,11 @@ _JAVA_RE = re.compile(r"(?<![a-z0-9])(java|spring(?: boot)?|hibernate|j2ee|jvm|k
                       r"|microservices?|kafka|\.net|c#|golang)(?![a-z0-9])")
 _FE_RE = re.compile(r"(?<![a-z0-9])(react(?:\.?js)?|typescript|javascript|next\.?js|angular|vue(?:\.js)?"
                     r"|css|html|front[\s-]?end|frontend|redux|tailwind|ui)(?![a-z0-9])")
+_BACKEND_WORD_RE = re.compile(r"(?<![a-z0-9])back[\s-]?end(?![a-z0-9])")
+# UI work, as opposed to languages a Node backend also uses (TypeScript)
+_UI_WORK_RE = re.compile(r"(?<![a-z0-9])(react(?:\.?js)?|next\.?js|angular|vue(?:\.js)?|svelte|remix|css"
+                         r"|html|front[\s-]?end|frontend|redux|tailwind|ui|ux|design systems?"
+                         r"|web apps?|web applications?|user interfaces?|browsers?|full[\s-]?stack)(?![a-z0-9])")
 # Strictly-frontend titles skip the Java-count check: a "Senior Frontend
 # Engineer" post that mentions its Java backend is still a frontend job.
 FRONTEND_ONLY_TITLE_TERMS = ["frontend", "front end", "front-end", "ui", "ui engineer",
@@ -2290,6 +2466,11 @@ def off_focus(desc, title=""):
         return False
     if len(_DOTNET_RE.findall(d)) >= 2:                  # a .NET / C# full-stack job
         return True
+    # backend all through and no UI work at all: Property Finder's "Senior
+    # Software Engineer" (TypeScript on Node + Go services) said "backend" 6
+    # times; TypeScript alone had let it past the smart gate
+    if len(_BACKEND_WORD_RE.findall(d)) >= 3 and not _UI_WORK_RE.search(_evidence_text(desc)):
+        return True
     java, fe = len(_JAVA_RE.findall(d)), len(_FE_RE.findall(d))
     return java >= 3 and java >= 2 * max(fe, 1)
 
@@ -2300,7 +2481,7 @@ def profile_evidence(desc, ignore=frozenset()):
     a 27k-posting sweep: generic titles with zero evidence were Observability,
     Ads, Customer Service and Route 53 backends; with evidence, they were the
     Mozilla/Okta/Grafana/Apollo frontend roles titled "Senior Software Engineer"."""
-    d = _COLLAB_RE.sub(" ", _desc_text(desc))
+    d = _evidence_text(desc)
     hits = {term for term in CORE_TERMS
             if term not in ignore and _TERM_PATTERNS[term].search(d)}
     return bool(hits & set(STRONG_EVIDENCE_TERMS)) or len(hits) >= 2
@@ -2423,6 +2604,8 @@ def matches(job, boilerplate=frozenset(), max_age=None):
         return False
     if needs_other_language(title, desc):
         return False
+    if nationals_only(title, desc):
+        return False
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
         return False
     if not is_fresh(job, max_age):
@@ -2442,9 +2625,9 @@ def matches(job, boilerplate=frozenset(), max_age=None):
         return False
     elif ALLOW_REMOTE and ("remote" in loc or job["location"] == ""
                            or _has_token(loc, REMOTE_ANYWHERE)):
-        # Unqualified remote. Some boards (Hugging Face) leave `location` empty
-        # and put the region in the title — "... Xet Storage - US Remote" — so
-        # re-check there before accepting, allowed keywords still winning.
+        # Unqualified remote. Some boards leave `location` empty and put the
+        # region in the title — "... Xet Storage - US Remote" — so re-check
+        # there before accepting, allowed keywords still winning.
         loc_blob = f"{loc} {title.lower()}"
         if (_has_token(loc_blob, LOCATION_EXCLUDE)
                 and not _has_token(loc_blob, LOCATION_KEYWORDS)):
@@ -2495,14 +2678,19 @@ def load_health():
 def check_health(results, health, today=None):
     """Update per-source counts; return email notes for silent failures: a
     source that used to list HEALTH_MIN_POSTINGS+ and now lists 0 (for up to
-    HEALTH_ALERT_DAYS), or a big board that collapses. Errors are reported
-    separately, so they don't touch the record."""
+    HEALTH_ALERT_DAYS), a big board that collapses, or one whose postings all
+    lack a location. Errors are reported separately, so they don't touch the
+    record."""
     today = today or datetime.now(timezone.utc).date().isoformat()
-    zeros, drops = [], []
+    zeros, drops, blank = [], [], []
     for row, jobs, err in results:
         if err:
             continue
         name, n = row["company"], len(jobs)
+        # Every Workable role came back with no location for months (the
+        # parser read a field the API doesn't send) and passed as "remote".
+        if n >= HEALTH_MIN_POSTINGS and not any((j.get("location") or "").strip() for j in jobs):
+            blank.append(f"{name} ({n})")
         rec = health.get(name) or {}
         last_good, since = rec.get("nonzero", 0), rec.get("zero_since")
         if n == 0 and last_good >= HEALTH_MIN_POSTINGS:
@@ -2522,6 +2710,9 @@ def check_health(results, health, today=None):
         notes.append("Returned 0 postings but listed some before — possibly broken: " + "; ".join(zeros) + ".")
     if drops:
         notes.append("Sharp drop in postings: " + "; ".join(drops) + ".")
+    if blank:
+        notes.append("Postings came back with no location (all treated as remote) — parser may be broken: "
+                     + "; ".join(blank) + ".")
     return notes
 
 

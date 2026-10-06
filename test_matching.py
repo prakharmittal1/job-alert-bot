@@ -134,6 +134,22 @@ CASES = [
  ("Full Stack Engineer (all genders)", "Munich, Germany", "React and TypeScript. Fluency in German or English.", True),
  # a frontend title stays even when the post describes the Java backend
  ("Senior Frontend Engineer", "Dublin", "React UI over Java, Spring Boot, Kafka and microservices.", True),
+ # roles reserved for UAE / Gulf nationals => out; Emiratisation boilerplate stays
+ ("Senior Frontend Engineer (UAEN only)", "Dubai, UAE", FE, False),
+ ("UAEN Specialist UI Design (Graduate Trainee)", "Dubai, UAE", FE, False),
+ ("Senior Frontend Developer (UAE National)", "Abu Dhabi, UAE", FE, False),
+ ("Frontend Engineer - Emiratisation", "Dubai, UAE", FE, False),
+ ("Senior Frontend Engineer", "Dubai, UAE", "React and TypeScript. This position is open to UAE Nationals only.", False),
+ ("Senior Frontend Engineer", "Dubai, UAE", "React and TypeScript. We proudly support Emiratisation and welcome UAE nationals to apply.", True),
+ ("Senior Frontend Engineer", "Emirates Group Headquarters, Dubai, United Arab Emirates", FE, True),
+ ("Senior Frontend Engineer", "Sharjah", FE, True),
+ ("Senior Frontend Engineer", "Ras Al-Khaimah", FE, True),
+ # frontend named only as a team to work with, or as hardware, isn't evidence
+ ("Senior Software Engineer, Trading Service", "Singapore", "Build low-latency order services in Go. Collaborate cross-functionally with product managers, front end, qa and infra engineers to get things done.", False),
+ ("Senior Software Engineer", "Abu Dhabi, UAE", "Embedded C/C++ firmware on ARM Cortex-M; driver development for analog and digital sensor front-ends; Zephyr RTOS.", False),
+ ("Senior Software Engineer", "Dubai, UAE", "Design, build, and operate backend services. Build new services primarily in TypeScript (Node.js) and Go. 6+ years of backend engineering experience; contribute to backend standards.", False),
+ ("Senior Software Engineer", "Dubai, UAE", "Backend services in Node and TypeScript, backend APIs and backend jobs, plus the React web app that customers use.", True),
+ ("Senior Software Engineer", "Toronto", "Work with designers and backend engineers to build React and TypeScript features.", True),
 ]
 
 
@@ -177,7 +193,13 @@ def health_cases():
             ("always-empty source is not", "Zerodha" not in text),
             ("collapse is reported", "Snap 200→12" in text),
             ("errored source is left to the error note", "Meta" not in text),
-            ("zero alert stops after a week", not week_later)]
+            ("zero alert stops after a week", not week_later),
+            ("board with no locations at all is reported",
+             "Hugging Face (6)" in " ".join(bot.check_health(
+                 [(row("Hugging Face"), [{"location": ""}] * 6, None)], {}, today="2026-10-06"))),
+            ("board with some locations is not",
+             not bot.check_health([(row("Tabby"), [{"location": ""}] * 5 + [{"location": "Dubai"}], None)],
+                                  {}, today="2026-10-06"))]
 
 
 def main():

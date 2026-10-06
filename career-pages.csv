@@ -88,12 +88,12 @@ Contentful,5-eu,Germany,https://boards.greenhouse.io/contentful,greenhouse,conte
 Criteo,5-eu,France,https://criteo.wd3.myworkdayjobs.com/Criteo_Career_Site,workday,criteo,ok,Workday (list has no dates; detail call supplies them); verified 2026-10-06 (71)
 Datadog,5-eu,France/Remote,https://careers.datadoghq.com/all-jobs/,greenhouse,datadog,med,Greenhouse
 DeepMind,5-eu,UK,https://boards.greenhouse.io/deepmind,custom,deepmind,ok,Greenhouse board 404s; roles come from Google's feed (employer=DeepMind); fetch_deepmind(); verified 2026-10-06
-Delivery Hero,5-eu,Germany,https://careers.deliveryhero.com/global/en/search-results,smartrecruiters,deliveryhero,verify,SmartRecruiters
+Delivery Hero,5-eu,Germany/UAE,https://careers.deliveryhero.com/global/en/search-results,smartrecruiters,deliveryhero,ok,"SmartRecruiters; includes talabat and Instashop (Dubai) roles; verified 2026-10-06 (977 postings, newest first; 48 UAE)"
 Doctolib,5-eu,France,https://boards.greenhouse.io/doctolib,greenhouse,doctolib,ok,Verified 2026-08-15 (137); was smartrecruiters
 GetYourGuide,5-eu,Germany,https://boards.greenhouse.io/getyourguide,greenhouse,getyourguide,ok,Verified 2026-08-15 (55 postings)
 Grafana Labs,5-eu,EU/Remote,https://boards.greenhouse.io/grafanalabs,greenhouse,grafanalabs,ok,Verified 2026-08-15 (148 postings)
 HelloFresh,5-eu,Germany,https://boards.greenhouse.io/hellofresh,greenhouse,hellofresh,ok,Verified 2026-08-15 (372 postings)
-HubSpot,5-eu,Ireland,https://www.hubspot.com/careers/jobs,greenhouse,hubspotjobs,ok,Verified 2026-08-15 (141); token was 'hubspot'
+HubSpot,5-eu,Ireland,https://www.hubspot.com/careers/jobs,greenhouse,hubspotjobs,ok,"Verified 2026-08-15 (141); token was 'hubspot'. 2026-10-06: board 404s and hubspot.com's own careers GraphQL also answers 'Job not found' (site-side outage or ATS move) - left active so it recovers; re-capture wtcfns.hubspot.com/careers/graphql if it persists"
 JetBrains,5-eu,Czech/EU,https://boards.greenhouse.io/jetbrains,greenhouse,jetbrains,ok,Verified 2026-08-15 (88 postings)
 King,5-eu,Sweden,https://xboxgaming.wd1.myworkdayjobs.com/King_External_Careers,workday,xboxgaming,ok,"Microsoft Gaming Workday, site King_External_Careers; verified 2026-10-06 (26)"
 Klarna,5-eu,Sweden,https://jobs.deel.com/job-boards/klarna,deel,klarna,ok,Hires on Deel's ATS; board JSON-LD + per-posting JobPosting; fetch_deel(); verified 2026-10-06 (100 postings)
@@ -447,3 +447,35 @@ Chainalysis,7-premium,India/Canada/EU/APAC,https://jobs.ashbyhq.com/chainalysis-
 Sea (Shopee),7-premium,APAC,https://careers.shopee.sg/jobs,custom,sea,ok,Prestige / top-pay add; verified 2026-10-06 (2500 postings; 419 in target regions)
 Bending Spoons,7-premium,EU,https://jobs.bendingspoons.com/,custom,bending_spoons,ok,Prestige / top-pay add; verified 2026-10-06 (47 postings; 42 in target regions)
 Deutsche Bank,0-quant,India/EU/APAC/UAE,https://careers.db.com/professionals/search-roles/,custom,deutschebank,ok,Prestige / top-pay add; verified 2026-10-06 (100 postings; 69 in target regions)
+Careem,8-uae,UAE,https://jobs.careem.com/,greenhouse,careem,ok,"Greenhouse board behind jobs.careem.com; verified 2026-10-06 (16 postings, 8 UAE)"
+Tabby,8-uae,UAE,https://tabby.ai/careers,pinpoint,tabby,ok,Pinpoint board linked from tabby.ai/careers; verified 2026-10-06 (58 postings)
+Property Finder,8-uae,UAE,https://www.propertyfinder.com/careers/,teamtailor,propertyfinder,ok,"Teamtailor; verified 2026-10-06 (30 postings, 14 UAE)"
+"dubizzle Group (Bayut, dubizzle)",8-uae,UAE,https://www.dubizzlegroup.com/careers/,workable,bayutdubizzle,ok,"Workable account named in the careers page's apply mailto; verified 2026-10-06 (51 postings, 35 UAE)"
+Bybit,8-uae,UAE,https://www.bybit.com/en/promo/global/careers/,greenhouse,bybit,ok,"Greenhouse; Dubai HQ; verified 2026-10-06 (159 postings, 45 UAE)"
+OKX,8-uae,UAE,https://www.okx.com/join-us,greenhouse,okx,ok,"Greenhouse; verified 2026-10-06 (332 postings: 238 AU/SG/HK, 9 UAE)"
+Crypto.com,8-uae,UAE,https://crypto.com/careers,lever,crypto,ok,"Lever; verified 2026-10-06 (80 postings, descriptions name Crypto.com)"
+Tamara,8-uae,UAE,https://tamara.co/careers,greenhouse,tamara,ok,"Greenhouse; verified 2026-10-06 (32 postings, 13 UAE; Saudi roles filtered by location)"
+Ziina,8-uae,UAE,https://ziina.com/careers,ashby,ziina,ok,"Ashby; verified 2026-10-06 (15 postings, all Dubai)"
+Stake,8-uae,UAE,https://hellostake.com/careers,teamtailor,getstake,ok,Teamtailor; Dubai proptech; verified 2026-10-06 (2 postings)
+Lean Technologies,8-uae,UAE,https://www.leantech.me/careers,ashby,leantech,ok,Ashby; verified 2026-10-06 (3 postings)
+Chalhoub Group,8-uae,UAE,https://www.chalhoubgroup.com/careers,teamtailor,chalhoubgroup,ok,"Teamtailor; verified 2026-10-06 (100 postings, 52 UAE, 7 India)"
+Aldar,8-uae,UAE,https://www.aldar.com/en/careers,lever,aldar,ok,"Lever; verified 2026-10-06 (51 postings, all UAE)"
+G42,8-uae,UAE,https://careers.g42.ai/global/en,phenom,careers.g42.ai/global/en,ok,"Phenom site (G42 group incl. Inception42, AIQ, CPX); fetch_phenom(); verified 2026-10-06 (48 postings, 44 UAE)"
+Technology Innovation Institute (TII),8-uae,UAE,https://careers.tii.ae/us/en,phenom,careers.tii.ae/us/en,ok,Phenom site; fetch_phenom(); verified 2026-10-06 (16 postings)
+Majid Al Futtaim,8-uae,UAE,https://careers.majidalfuttaim.com/global/en,phenom,careers.majidalfuttaim.com/global/en,ok,"Phenom site; fetch_phenom(); verified 2026-10-06 (222 postings, 100 UAE)"
+Presight,8-uae,UAE,https://careers.presight.ai/,oracle,iaambv.fa.ocs.oraclecloud.com/CX_1,ok,G42 group's Oracle Recruiting Cloud; verified 2026-10-06 (1 posting)
+Huspy,8-uae,UAE,https://huspy.com/careers,revolut_people,huspy,ok,"Revolut People ATS; fetch_revolut_people(); verified 2026-10-06 (33 postings, 17 UAE)"
+Deriv,8-uae,UAE,https://join.deriv.careers/,custom,deriv,ok,"Own API join.deriv.careers/api/job-openings; fetch_deriv(); verified 2026-10-06 (40 postings, 12 UAE; no dates)"
+Emirates Group,8-uae,UAE,https://www.emiratesgroupcareers.com/search-and-apply/,custom,emirates,ok,Own API emiratesgroupcareers.com/api/v1/jobs (Avature behind it; its RSS feed is oldest-first); fetch_emirates(); verified 2026-10-06 (108 postings)
+Emirates NBD,8-uae,UAE,https://www.emiratesnbd.com/en/careers,oracle,fa-evlo-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,ok,Oracle Recruiting Cloud; verified 2026-10-06
+Mashreq,8-uae,UAE,https://www.mashreq.com/en/uae/about-us/careers/careers-portal,oracle,hcld.fa.em2.oraclecloud.com/CX_1,ok,Oracle Recruiting Cloud; verified 2026-10-06 (UAE + India)
+First Abu Dhabi Bank,8-uae,UAE,https://www.bankfab.com/en-ae/about-fab/careers,oracle,ehjd.fa.em2.oraclecloud.com/fabCareers,ok,Oracle Recruiting Cloud; verified 2026-10-06
+DP World,8-uae,UAE,https://www.dpworld.com/en/careers,oracle,ehpv.fa.em2.oraclecloud.com/CX_1,ok,"Oracle Recruiting Cloud; verified 2026-10-06 (global: UAE, India, EU)"
+du,8-uae,UAE,https://www.du.ae/about-us/careers,oracle,fa-ewnx-saasfaprod1.fa.ocs.oraclecloud.com/CX_1001,ok,Oracle Recruiting Cloud; many UAE-nationals-only roles (filtered); verified 2026-10-06
+e&,8-uae,UAE,https://careers.etisalat.ae/en/index.html,oracle,iaayey.fa.ocs.oraclecloud26.com/CX_1,ok,Oracle Recruiting Cloud (oraclecloud26.com host); verified 2026-10-06
+Etihad Airways,8-uae,UAE,https://careers.etihad.com/,smartrecruiters,EtihadAirways5,ok,"SmartRecruiters; verified 2026-10-06 (90 postings, 49 UAE)"
+noon,8-uae,UAE,https://www.noon.com/uae-en/careers/,custom,noon,broken,No public source as of 2026-10-06: careers page only links to LinkedIn jobs (owner rule: no LinkedIn); smartrecruiters/noonacademy is a different company
+Kitopi,8-uae,UAE,https://www.kitopi.com/careers,custom,kitopi,broken,Careers page links jobs.lever.co/kitopi but the board 404s as of 2026-10-06
+Wio Bank,8-uae,UAE,https://wio.io/careers,custom,wio,broken,No public source as of 2026-10-06 (browser network capture): no job list or ATS link on the page
+Qashio,8-uae,UAE,https://qashio.teamtailor.com/jobs,teamtailor,qashio,ok,"Teamtailor; Dubai fintech; verified 2026-10-06 (16 postings, 15 UAE)"
+Fresha,5-eu,UK/EU/UAE,https://jobs.lever.co/fresha,lever,fresha,ok,"Lever; verified 2026-10-06 (153 postings: 83 EU/UK, 2 UAE; 3 frontend matches)"

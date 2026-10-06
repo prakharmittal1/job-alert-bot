@@ -1,6 +1,6 @@
 # CLAUDE.md — Job Alert Bot
 
-Personal bot: watches ~400 target companies' job boards, emails NEW roles that
+Personal bot: watches ~450 target companies' job boards, emails NEW roles that
 match title + location + profile, and names/attaches the right resume per region.
 Single-file Python + a CSV of targets. Keep it that way.
 
@@ -16,7 +16,8 @@ Single-file Python + a CSV of targets. Keep it that way.
 ## Architecture — prefer public JSON, scrape only where there is none
 - Order of preference: an ATS's public JSON API → the JSON a company's OWN
   careers page calls (Microsoft PCSX, Apple search, Oracle HCM, Goldman GraphQL,
-  TikTok, Jibe, Kula, Meta GraphQL, TurboHire) → data embedded in the page
+  TikTok, Jibe, Kula, Meta GraphQL, TurboHire, Phenom /widgets, Revolut People,
+  Emirates' and Deriv's own job APIs) → data embedded in the page
   (Shopify's Remix turbo-stream, SAP's results JSON, D. E. Shaw / Zalando /
   Citadel HTML, schema.org JSON-LD for Intuit/Deel/Optiver).
   Never anything behind a login. **Owner rule: LinkedIn is not a job board here**
@@ -51,22 +52,27 @@ Single-file Python + a CSV of targets. Keep it that way.
   "Web 3" is crypto, not web; .NET / C# titles are out even with React;
   Angular / Vue titles need a React-family term (React, Next.js, Remix,
   Gatsby, React Native). `off_focus()` then drops descriptions that say
-  backend-focused/leaning, are test-automation jobs, or are Java-dominant (3+
+  backend-focused/leaning, are test-automation jobs, are Java-dominant (3+
   JVM-stack mentions, ≥2× the frontend ones; frontend-only titles exempt),
-  Angular/Vue stacks with no React-family term, and (non-frontend titles)
+  say "backend" 3+ times with no UI work anywhere (TypeScript alone is not UI —
+  Node backends use it), Angular/Vue stacks with no React-family term, and (non-frontend titles)
   2+ .NET/C# mentions → `needs_other_language()` (owner speaks English and
   Hindi only): "(German speaking)"-style titles, local-language titles
   (Entwickler, Développeur, H/F — bilingual "X / Software Developer" titles
   are left to the description), a language named within ~60 chars of a cue
   (fluent, native, C1, spoken/written…) with no "a plus" nearby and no
   "X or English", or a description written mostly in another language →
-  freshness → experience (only
+  `nationals_only()` (UAE/Gulf-citizens-only roles: "UAEN", "(UAE National)",
+  Emiratisation, "open to UAE Nationals only" — plain "we support
+  Emiratisation" boilerplate doesn't count) → freshness → experience (only
   requirement-shaped year counts, ≤15) → sponsorship (ignored for India) →
   location. `fit_score()` only orders. **Don't hardcode skills** — they load
   from the resume via `load_skills()` against `SKILL_VOCAB`.
 - Regions: `REGION_KEYWORDS` (india, canada, eu, apac, uae) is the single list
   for both the gate and `region_for()`; longest matching place wins ("New South
-  Wales" ≠ Wales). `REMOTE_ANYWHERE` words pass only when nothing in
+  Wales" ≠ Wales). A blank location counts as unqualified remote — so a parser
+  that drops locations leaks US roles as "Remote — worldwide" (Workable did:
+  its widget has no `location_str`; city/country/`locations` are the fields). `REMOTE_ANYWHERE` words pass only when nothing in
   `LOCATION_EXCLUDE` hits ("Anywhere in the United States" is US). Owner is
   **not US work-authorised**.
 - First check of a company (no `"<Company>:__checked__"` key in
@@ -87,8 +93,15 @@ Single-file Python + a CSV of targets. Keep it that way.
 - Source health (`check_health`, `source_health.json`, committed by CI): a
   source that listed `HEALTH_MIN_POSTINGS`+ and now returns 0 is named in the
   email footer for up to `HEALTH_ALERT_DAYS`; a 20+ board falling below 20% is
-  flagged too. Errors are reported separately. This is what catches a parser
+  flagged too, and so is a board of 5+ postings that all lack a location.
+  Errors are reported separately. This is what catches a parser
   that a site redesign broke without raising.
+- Evidence text (`_evidence_text`) drops frontend words that aren't the job:
+  "work with front-end teams", role lists ("collaborate with product managers,
+  front end, qa and infra engineers" — only the frontend words go, so React
+  in the same sentence still counts), and hardware/compiler "sensor/analog/RF
+  front-ends". Diff any rule change against a saved sweep before shipping:
+  the 2026-10-06 change moved 4 of 645 sweep matches, all backend roles.
 - `PRIORITY_COMPANIES` (referral network) get `REFERRAL_BONUS` and a ★.
   Dedup via `seen_jobs.json` (keys `"Company:jobid"`).
 - Boards are fetched with `FETCH_WORKERS` threads. `_request()` retries 429/503
@@ -120,7 +133,14 @@ Single-file Python + a CSV of targets. Keep it that way.
 - No public source (rows marked `broken`, reason in notes): Revolut, Clio and
   Zepto (bot walls), Delta (WAF), Lockheed (Eightfold refuses), Zomato/Eternal,
   Media.net, Directi, Dream11, Deel, Remote, CoinSwitch, NK, AlphaGrep,
-  HashiCorp (now IBM), plus a few non-target conglomerates. LinkedIn's own row
+  HashiCorp (now IBM), noon (LinkedIn only), Kitopi (Lever board 404s), Wio,
+  plus a few non-target conglomerates.
+- UAE coverage (tier `8-uae`, added 2026-10-06): talabat/Instashop come through
+  the Delivery Hero SmartRecruiters row. Phenom ignores its "Most recent" sort,
+  so `fetch_phenom` pages everything (cap `PHENOM_MAX_POSTINGS`). Emirates'
+  Avature RSS feed is the 20 OLDEST roles — use its JSON API (`fetch_emirates`).
+  Revolut People job pages sit behind a Cloudflare check headless Chrome can't
+  pass; the API is open. Anghami (Zenats, ~4 roles) and Emaar were skipped. LinkedIn's own row
   may get 429/999 from CI IPs; that shows up in the email footer.
 - Scraped-HTML fetchers (Zalando, D. E. Shaw, Citadel, Optiver, SAP, Shopify)
   break on a redesign; they raise or return 0, and the footer names them.

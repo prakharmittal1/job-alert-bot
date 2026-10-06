@@ -1,6 +1,6 @@
 # Job Alert Bot
 
-Watches ~400 target companies' job boards and emails you **new** roles that match
+Watches ~450 target companies' job boards and emails you **new** roles that match
 your title, location, and resume skills — with the right resume attached per region.
 
 ## Files
@@ -48,14 +48,18 @@ A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
 4. **Smart gate for generic titles** — a plain "Software Engineer II" only passes
    when its description reads like frontend work (React / TypeScript / Next.js /
    frontend, or two other core terms). Explicit frontend titles skip this. Any
-   description that says the role is backend-focused/leaning, is a test-
-   automation job, is Java-dominant, uses Angular/Vue with no React-family
-   framework, or (for full-stack titles) is a .NET/C# job is dropped.
+   description that says the role is backend-focused/leaning, is backend all
+   through with no UI work, is a test-automation job, is Java-dominant, uses
+   Angular/Vue with no React-family framework, or (for full-stack titles) is
+   a .NET/C# job is dropped. "Work with front-end engineers" or a hardware
+   "sensor front-end" doesn't count as frontend work.
    AI-assisted development (Claude, Codex, Cursor, Copilot) counts as a skill.
    Roles needing a language other than English or Hindi are dropped: "(German
    speaking)" titles, local-language titles (Entwickler, Développeur…), "fluent
    French required"-style lines ("French is a plus" / "German or English" are
-   fine), and job ads written in another language.
+   fine), and job ads written in another language. Roles reserved for UAE /
+   Gulf nationals ("UAEN only", "(UAE National)", Emiratisation programmes,
+   "open to UAE Nationals only") are dropped too.
 5. **Freshness** — posted within `MAX_AGE_DAYS` (3 days); boards with no date
    (TikTok, Kula, BambooHR) surface once and are deduped after.
 6. **Experience** — rejects asks above `EXP_MAX_YEARS` (7). Only counts real
@@ -85,12 +89,14 @@ new postings. Delete it to reset.
 
 ## Sources supported
 **ATS APIs:** Greenhouse · Lever · Ashby · SmartRecruiters · Workable · Personio ·
-Workday · Gem · Rippling · Recruitee · Pinpoint · BambooHR · Teamtailor.
+Workday · Gem · Rippling · Recruitee · Pinpoint · BambooHR · Teamtailor ·
+Phenom (G42, TII, Majid Al Futtaim) · Revolut People (Huspy).
 
 **Self-hosted career sites** (each replays the request its own careers page
 makes — no login): Google (all-jobs XML feed, incl. DeepMind) · Microsoft
 (Eightfold PCSX) · Apple (search API + page CSRF token) · Meta (GraphQL) ·
-Uber, Amex, Akamai, Marriott (Oracle Recruiting Cloud) · Booking, Docusign,
+Uber, Amex, Akamai, Marriott, Emirates NBD, Mashreq, FAB, DP World, du, e&
+(Oracle Recruiting Cloud) · Emirates Group · Deriv · Booking, Docusign,
 GitHub, Costco (iCIMS Jibe) · Intuit (Radancy) · Shopify (Remix data) · SAP ·
 Goldman Sachs (GraphQL) · TikTok · Binance (Lever proxy) · Flipkart
 (TurboHire) · Navi · Zoho, Quadeye (Zoho Recruit) · Bloomberg (Avature RSS) ·
@@ -150,12 +156,13 @@ between runs.
 
 **Source health** — each run records how many postings every source returned
 (`source_health.json`). A source that used to list postings and suddenly
-returns 0, or a big board that collapses, is named in the email footer — so a
-broken scraper is noticed even when it doesn't error.
+returns 0, a big board that collapses, or one whose postings all come back
+without a location, is named in the email footer — so a broken scraper is
+noticed even when it doesn't error.
 
 ## Known gaps
 - No public source for Revolut, Clio, Zepto (bot walls), Zomato, Media.net,
-  Directi, Dream11, Deel, Remote, CoinSwitch and a few others — `broken` rows
-  in the CSV, each with the reason.
+  Directi, Dream11, Deel, Remote, CoinSwitch, noon (LinkedIn only), Kitopi,
+  Wio and a few others — `broken` rows in the CSV, each with the reason.
 - Boards without posted dates (TikTok, Kula, BambooHR, Pinpoint) show each role
   once, the first time it is seen.
