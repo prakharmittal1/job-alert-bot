@@ -1,22 +1,22 @@
 company,tier,region,careers_url,ats,token,confidence,notes
 AlphaGrep,0-quant,India,https://www.alpha-grep.com/careers/,detect,alphagrep,verify,domain unverified
-Binance,0-quant,Remote,https://www.linkedin.com/company/13336409/jobs/,linkedin,13336409,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Citadel Securities,0-quant,India/Global,https://www.linkedin.com/company/15259345/jobs/,linkedin,15259345,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-CoinSwitch,0-quant,India,https://www.linkedin.com/company/13437199/jobs/,linkedin,13437199,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-D.E. Shaw,0-quant,India,https://www.linkedin.com/company/6508/jobs/,linkedin,6508,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Binance,0-quant,Remote,https://www.binance.com/en/careers,custom,binance,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 13336409)
+Citadel Securities,0-quant,India/Global,https://www.citadelsecurities.com/careers/,custom,citadelsecurities,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 15259345)
+CoinSwitch,0-quant,India,https://coinswitch.co/in/careers,custom,coinswitch,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 13437199)
+D.E. Shaw,0-quant,India,https://www.deshaw.com/careers,custom,deshaw,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 6508)
 Graviton Research Capital,0-quant,India,https://boards.greenhouse.io/gravitonresearchcapital,greenhouse,gravitonresearchcapital,ok,Verified 2026-10-06 (19 postings; 14 in India/Canada/EU)
 Jane Street,0-quant,EU,https://boards.greenhouse.io/janestreet,greenhouse,janestreet,ok,Verified 2026-10-06 (231 postings; 60 in India/Canada/EU)
-NK Securities,0-quant,India,https://www.linkedin.com/company/28820226/jobs/,linkedin,28820226,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Optiver,0-quant,India/EU,https://www.linkedin.com/company/13216/jobs/,linkedin,13216,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Quadeye,0-quant,India,https://www.linkedin.com/company/10167707/jobs/,linkedin,10167707,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+NK Securities,0-quant,India,https://www.nksecurities.com/careers,custom,nksecurities,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 28820226)
+Optiver,0-quant,India/EU,https://optiver.com/working-at-optiver/career-opportunities/,custom,optiver,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 13216)
+Quadeye,0-quant,India,https://www.quadeye.com/careers,custom,quadeye,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 10167707)
 Tower Research Capital,0-quant,India/Canada/EU,https://boards.greenhouse.io/towerresearchcapital,greenhouse,towerresearchcapital,ok,Verified 2026-10-06 (91 postings; 28 in India/Canada/EU)
 Adobe,1-india-global,India,https://adobe.wd5.myworkdayjobs.com/en-US/external_experienced,workday,adobe,ok,Verified 2026-08-15 (784 postings)
 Airbnb,1-india-global,India/Canada/EU,https://boards.greenhouse.io/airbnb,greenhouse,airbnb,ok,Verified 2026-10-06 (150 postings; 27 in India/Canada/EU)
-Akamai,1-india-global,India,https://www.linkedin.com/company/3925/jobs/,linkedin,3925,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Akamai,1-india-global,India,https://akamaicareers.inflightcloud.com/search,custom,akamai,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 3925)
 Amazon,1-india-global,India/Canada/EU,https://www.amazon.jobs/en/search,custom,amazon,high,Custom board (amazon.jobs)
 American Express,1-india-global,India,https://aexp.eightfold.ai/careers,oracle,egug.fa.us2.oraclecloud.com/CX_1,ok,Oracle Recruiting Cloud (CX_1); fetch_oracle_hcm(); verified 2026-10-06 (439 postings)
 Apple,1-india-global,India,https://jobs.apple.com/en-us/search,custom,apple,ok,jobs.apple.com search API with page-issued CSRF token; Software & Services team only; fetch_apple(); verified 2026-10-06
-Arista Networks,1-india-global,India,https://www.linkedin.com/company/80069/jobs/,linkedin,80069,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Arista Networks,1-india-global,India,https://www.arista.com/en/careers,custom,aristanetworks,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 80069)
 Atlassian,1-india-global,India/EU,https://www.atlassian.com/company/careers/all-jobs,custom,atlassian,ok,Public JSON listings endpoint; fetch_atlassian()
 Autodesk,1-india-global,India/Canada/EU,https://autodesk.wd1.myworkdayjobs.com/Ext,workday,autodesk,ok,Verified 2026-10-06 (378 postings; 116 in India/Canada/EU); was broken
 BlackRock,1-india-global,India,https://blackrock.wd1.myworkdayjobs.com/en-US/Blackrock_Professional,workday,blackrock,ok,Verified 2026-08-15 (280 postings)
@@ -27,8 +27,8 @@ Fidelity,1-india-global,India/EU,https://fmr.wd1.myworkdayjobs.com/FidelityCaree
 Goldman Sachs,1-india-global,India,https://higher.gs.com/results,custom,goldman,ok,higher.gs.com public GraphQL; fetch_goldman(); verified 2026-10-06 (706 postings)
 Google,1-india-global,India/Canada/EU/APAC,https://www.google.com/about/careers/applications/jobs/results/,custom,google,ok,"Google's public all-jobs XML feed (~3,100 roles); fetch_google(); verified 2026-10-06"
 Intuit,1-india-global,India,https://jobs.intuit.com/search-jobs,radancy,jobs.intuit.com,ok,Radancy/TalentBrew search AJAX + per-job JSON-LD; fetch_radancy(); verified 2026-10-06 (579 postings)
-LinkedIn,1-india-global,India/EU,https://www.linkedin.com/company/1337/jobs/,linkedin,1337,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Meta,1-india-global,India/EU,https://www.linkedin.com/company/10667/jobs/,linkedin,10667,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+LinkedIn,1-india-global,India/Canada/EU,https://www.linkedin.com/company/linkedin/jobs/,linkedin,1337,ok,LinkedIn's own openings via the guest search filtered to company id 1337; referral network; verified 2026-10-06
+Meta,1-india-global,India/EU,https://www.metacareers.com/jobs,custom,meta,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 10667)
 Microsoft,1-india-global,India/Canada/EU,https://apply.careers.microsoft.com/careers,custom,microsoft,ok,Eightfold PCSX API (apply.careers.microsoft.com); newest-first paging to the fresh window; fetch_microsoft(); verified 2026-10-06
 MongoDB,1-india-global,India/Remote,https://www.mongodb.com/company/careers/teams/engineering,greenhouse,mongodb,med,Greenhouse
 NVIDIA,1-india-global,India/Global,https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite,workday,nvidia,high,Workday (verified)
@@ -38,45 +38,45 @@ Salesforce,1-india-global,India,https://salesforce.wd12.myworkdayjobs.com/en-US/
 ServiceNow,1-india-global,India,https://careers.servicenow.com/jobs/,smartrecruiters,servicenow,med,SmartRecruiters
 Snowflake,1-india-global,India/Canada/EU,https://jobs.ashbyhq.com/snowflake,ashby,snowflake,ok,Verified 2026-10-06 (348 postings; 88 in India/Canada/EU); was broken (moved off Workday)
 Stripe,1-india-global,India/EU/Remote,https://stripe.com/jobs/search,greenhouse,stripe,high,Greenhouse (verified)
-Uber,1-india-global,India/EU/Canada,https://www.linkedin.com/company/1815218/jobs/,linkedin,1815218,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Uber,1-india-global,India/EU/Canada,https://www.uber.com/us/en/careers/list/,custom,uber,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 1815218)
 VMware,1-india-global,India,https://careers.broadcom.com/,workday,broadcom,broken,Returns 0 postings as of 2026-08-15: folded into Broadcom row
 Atlan,2-india-startup,India/Remote,https://atlan.com/careers/,ashby,atlan,ok,Verified 2026-08-03
 CRED,2-india-startup,India,https://jobs.lever.co/cred,lever,cred,ok,Verified 2026-10-06 (8 postings; 8 in India/Canada/EU)
-Flipkart,2-india-startup,India,https://www.linkedin.com/company/321062/jobs/,linkedin,321062,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Flipkart,2-india-startup,India,https://www.flipkartcareers.com/,custom,flipkart,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 321062)
 Freshworks,2-india-startup,India,https://jobs.smartrecruiters.com/freshworks,smartrecruiters,freshworks,ok,Verified 2026-08-15 (10 postings)
 Groww,2-india-startup,India,https://groww.in/careers,greenhouse,groww,ok,Verified 2026-08-03 (EU greenhouse shard)
 Hasura,2-india-startup,India/Remote,https://jobs.gem.com/promptql,gem,promptql,ok,Rebranded PromptQL; Gem job board API; fetch_gem(); verified 2026-10-06 (5 postings)
 HighRadius,2-india-startup,India,https://boards.greenhouse.io/highradius,greenhouse,highradius,ok,Verified 2026-08-15 (76 postings)
-Krutrim,2-india-startup,India,https://www.linkedin.com/company/99033385/jobs/,linkedin,99033385,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Krutrim,2-india-startup,India,https://www.olakrutrim.com/careers,custom,krutrim,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 99033385)
 Meesho,2-india-startup,India,https://www.meesho.io/jobs,lever,meesho,med,Lever
 Navi,2-india-startup,India,https://navi.com/careers,custom,navi,broken,Returns 0 relevant postings as of 2026-10-06: ashby/navi is an aviation startup not Navi Technologies; no public ATS found
 Perplexity,2-india-startup,Remote,https://www.perplexity.ai/hub/careers,ashby,perplexity,med,Ashby
-PhonePe,2-india-startup,India,https://www.linkedin.com/company/10479149/jobs/,linkedin,10479149,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+PhonePe,2-india-startup,India,https://www.phonepe.com/careers/job-openings/,custom,phonepe,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 10479149)
 Porter,2-india-startup,India,https://jobs.lever.co/porter,lever,porter,ok,Verified 2026-08-15 (29 postings)
 Postman,2-india-startup,India/EU,https://postman.wd108.myworkdayjobs.com/Careers,workday,postman,ok,Verified 2026-10-06 (34 postings; 11 in India/Canada/EU); greenhouse/postman 404s
 Razorpay,2-india-startup,India,https://razorpay.com/jobs/jobs-listing/,greenhouse,razorpaysoftwareprivatelimited,ok,Verified 2026-08-03
 Rippling,2-india-startup,India,https://ats.rippling.com/rippling/jobs,rippling,rippling,ok,Rippling ATS public board API; fetch_rippling(); verified 2026-10-06 (656 postings)
 Sarvam AI,2-india-startup,India,https://jobs.ashbyhq.com/sarvam,ashby,sarvam,ok,Verified 2026-10-06 (59 postings; 59 in India/Canada/EU)
 Swiggy,2-india-startup,India,https://jobs.smartrecruiters.com/swiggy,smartrecruiters,swiggy,ok,Verified 2026-10-06 (170 postings; 88 in India/Canada/EU); was darwinbox
-Zepto,2-india-startup,India,https://www.linkedin.com/company/76108196/jobs/,linkedin,76108196,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Zerodha,2-india-startup,India,https://www.linkedin.com/company/2160857/jobs/,linkedin,2160857,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Zepto,2-india-startup,India,https://www.zeptonow.com/careers,custom,zepto,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 76108196)
+Zerodha,2-india-startup,India,https://zerodha.com/careers/,custom,zerodha,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 2160857)
 Zeta,2-india-startup,India,https://jobs.lever.co/zeta,lever,zeta,ok,Verified 2026-08-15 (22 postings)
-Zoho,2-india-startup,India,https://www.linkedin.com/company/67536694/jobs/,linkedin,67536694,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Zoho,2-india-startup,India,https://www.zoho.com/careers/,custom,zoho,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 67536694)
 slice,2-india-startup,India,https://boards.greenhouse.io/slice,greenhouse,slice,ok,Verified 2026-08-15 (43 postings)
 Adyen,3-netherlands,Netherlands,https://careers.adyen.com/vacancies,greenhouse,adyen,med,Greenhouse
-Booking.com,3-netherlands,Netherlands,https://www.linkedin.com/company/11348/jobs/,linkedin,11348,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Booking.com,3-netherlands,Netherlands,https://jobs.booking.com/careers/,custom,bookingcom,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 11348)
 Miro,3-netherlands,Netherlands,https://miro.com/careers/vacancies/,ashby,miro,ok,Verified 2026-08-03
 eBay,3-netherlands,Netherlands,https://ebay.wd5.myworkdayjobs.com/apply,workday,ebay,ok,Verified 2026-10-06 (291 postings); site slug is 'apply'
 1Password,4-canada,Canada/Remote,https://1password.com/careers/all-jobs/,ashby,1password,ok,Verified 2026-08-03
 Benevity,4-canada,Canada,https://jobs.ashbyhq.com/benevity,ashby,benevity,ok,Verified 2026-08-15 (13 postings)
-Clio,4-canada,Canada,https://www.linkedin.com/company/385372/jobs/,linkedin,385372,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Clio,4-canada,Canada,https://www.clio.com/about/careers/,custom,clio,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 385372)
 Cohere,4-canada,Canada/Remote,https://cohere.com/careers,ashby,cohere,med,Ashby (AI lab)
 Faire,4-canada,Canada/Remote,https://boards.greenhouse.io/faire,greenhouse,faire,ok,Verified 2026-08-15 (67 postings)
 Hootsuite,4-canada,Canada,https://boards.greenhouse.io/hootsuite,greenhouse,hootsuite,ok,Verified 2026-08-15 (23 postings)
 Hopper,4-canada,Canada,https://www.hopper.com/careers,ashby,hopper,ok,Verified 2026-08-03
 Jane Software,4-canada,Canada,https://jobs.ashbyhq.com/jane,ashby,jane,ok,Verified 2026-08-15 (26 postings)
 Lightspeed,4-canada,Canada,https://jobs.ashbyhq.com/lightspeed,ashby,lightspeed,ok,Verified 2026-08-15 (5); migrated SmartRecruiters->Ashby
-Shopify,4-canada,Canada/Remote,https://www.linkedin.com/company/784652/jobs/,linkedin,784652,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Shopify,4-canada,Canada/Remote,https://www.shopify.com/careers/search,custom,shopify,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 784652)
 Thinkific,4-canada,Canada,https://jobs.ashbyhq.com/thinkific,ashby,thinkific,ok,Verified 2026-08-15 (3 postings)
 Wattpad,4-canada,Canada,https://jobs.lever.co/wattpad,lever,wattpad,ok,Verified 2026-08-15 (27 postings)
 Wealthsimple,4-canada,Canada,https://jobs.ashbyhq.com/wealthsimple,ashby,wealthsimple,ok,Verified 2026-08-15 (39); migrated Lever->Ashby
@@ -85,7 +85,7 @@ Algolia,5-eu,France,https://boards.greenhouse.io/algolia,greenhouse,algolia,ok,V
 Back Market,5-eu,France,https://jobs.ashbyhq.com/backmarket,ashby,backmarket,ok,Verified 2026-08-15 (16 postings)
 Celonis,5-eu,Germany,https://www.celonis.com/careers/jobs/,greenhouse,celonis,med,Greenhouse
 Contentful,5-eu,Germany,https://boards.greenhouse.io/contentful,greenhouse,contentful,ok,Verified 2026-08-15 (26 postings)
-Criteo,5-eu,France,https://www.linkedin.com/company/37209/jobs/,linkedin,37209,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Criteo,5-eu,France,https://careers.criteo.com/en/jobs/,custom,criteo,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 37209)
 Datadog,5-eu,France/Remote,https://careers.datadoghq.com/all-jobs/,greenhouse,datadog,med,Greenhouse
 DeepMind,5-eu,UK,https://boards.greenhouse.io/deepmind,custom,deepmind,ok,Greenhouse board 404s; roles come from Google's feed (employer=DeepMind); fetch_deepmind(); verified 2026-10-06
 Delivery Hero,5-eu,Germany,https://careers.deliveryhero.com/global/en/search-results,smartrecruiters,deliveryhero,verify,SmartRecruiters
@@ -95,7 +95,7 @@ Grafana Labs,5-eu,EU/Remote,https://boards.greenhouse.io/grafanalabs,greenhouse,
 HelloFresh,5-eu,Germany,https://boards.greenhouse.io/hellofresh,greenhouse,hellofresh,ok,Verified 2026-08-15 (372 postings)
 HubSpot,5-eu,Ireland,https://www.hubspot.com/careers/jobs,greenhouse,hubspotjobs,ok,Verified 2026-08-15 (141); token was 'hubspot'
 JetBrains,5-eu,Czech/EU,https://boards.greenhouse.io/jetbrains,greenhouse,jetbrains,ok,Verified 2026-08-15 (88 postings)
-King,5-eu,Sweden,https://www.linkedin.com/company/230546/jobs/,linkedin,230546,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+King,5-eu,Sweden,https://king.com/jobs,custom,king,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 230546)
 Klarna,5-eu,Sweden,https://jobs.deel.com/job-boards/klarna,deel,klarna,ok,Hires on Deel's ATS; board JSON-LD + per-posting JobPosting; fetch_deel(); verified 2026-10-06 (100 postings)
 Mistral AI,5-eu,France,https://jobs.ashbyhq.com/mistral.ai,ashby,mistral.ai,ok,Ashby org name is 'mistral.ai' not 'mistral' - public API works with it; verified 2026-10-06 (207 postings)
 Mojang,5-eu,Sweden,https://careers.microsoft.com/,workday,microsoft,broken,Returns 0 postings as of 2026-08-15: Workday host/site not found
@@ -106,9 +106,9 @@ Personio,5-eu,Germany,https://www.personio.com/careers/,personio,personio,med,Pe
 Pipedrive,5-eu,Estonia,https://jobs.lever.co/pipedrive,lever,pipedrive,ok,Verified 2026-08-15 (16 postings)
 PostHog,5-eu,Remote/UK,https://jobs.ashbyhq.com/posthog,ashby,posthog,ok,Verified 2026-08-15 (11 postings)
 Qonto,5-eu,France,https://jobs.lever.co/qonto,lever,qonto,ok,Verified 2026-08-15 (29 postings)
-Remote.com,5-eu,Remote/EU,https://www.linkedin.com/company/17955831/jobs/,linkedin,17955831,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Revolut,5-eu,UK,https://www.linkedin.com/company/5356541/jobs/,linkedin,5356541,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-SAP,5-eu,Germany,https://www.linkedin.com/company/1115/jobs/,linkedin,1115,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Remote.com,5-eu,Remote/EU,https://boards.greenhouse.io/remotecom,custom,remotecom,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 17955831)
+Revolut,5-eu,UK,https://www.revolut.com/careers/,custom,revolut,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 5356541)
+SAP,5-eu,Germany,https://jobs.sap.com/,custom,sap,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 1115)
 Sentry,5-eu,EU/Remote,https://jobs.ashbyhq.com/sentry,ashby,sentry,ok,Verified 2026-08-15 (46 postings)
 Sonar,5-eu,Switzerland,https://jobs.lever.co/sonarsource,lever,sonarsource,ok,Verified 2026-08-15 (122 postings)
 Spotify,5-eu,Sweden,https://jobs.lever.co/spotify,lever,spotify,ok,Verified 2026-08-15 (103 postings); was custom
@@ -117,26 +117,26 @@ Trivago,5-eu,Germany,https://boards.greenhouse.io/trivago,greenhouse,trivago,ok,
 Typeform,5-eu,Spain,https://boards.greenhouse.io/typeform,greenhouse,typeform,ok,Verified 2026-08-15 (12 postings)
 Wolt,5-eu,Finland,https://boards.greenhouse.io/wolt,greenhouse,wolt,ok,Verified 2026-08-15 (239 postings)
 Workday,5-eu,Ireland/Global,https://workday.wd5.myworkdayjobs.com/en-US/Workday,workday,workday,ok,Verified 2026-08-09 (333 postings); referral network
-Zalando,5-eu,Germany,https://www.linkedin.com/company/698916/jobs/,linkedin,698916,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Zalando,5-eu,Germany,https://jobs.zalando.com/en/jobs/,custom,zalando,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 698916)
 Canva,global,Remote,https://www.lifeatcanva.com/en/jobs/,smartrecruiters,canva,ok,Verified 2026-08-03
 Cloudflare,global,India/Remote,https://www.cloudflare.com/careers/jobs/,greenhouse,cloudflare,med,Greenhouse
 Coinbase,global,India/Canada/EU,https://boards.greenhouse.io/coinbase,greenhouse,coinbase,ok,Verified 2026-10-06 (226 postings; 24 in India/Canada/EU)
 Discord,global,Remote,https://discord.com/careers,greenhouse,discord,med,Greenhouse
-DoorDash,global,Global,https://www.linkedin.com/company/3205573/jobs/,linkedin,3205573,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+DoorDash,global,Global,https://careers.doordash.com/,custom,doordash,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 3205573)
 Elastic,global,Remote,https://www.elastic.co/careers/,greenhouse,elastic,med,Greenhouse
 Figma,global,Global/Remote,https://www.figma.com/careers/,greenhouse,figma,ok,Verified 2026-08-03
-Framer,global,Remote,https://www.linkedin.com/company/10228950/jobs/,linkedin,10228950,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-GitHub,global,Remote,https://www.linkedin.com/company/1418841/jobs/,linkedin,1418841,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Framer,global,Remote,https://www.framer.com/careers/,custom,framer,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 10228950)
+GitHub,global,Remote,https://www.github.careers/careers-home,custom,github,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 1418841)
 GitLab,global,Remote,https://about.gitlab.com/jobs/all-jobs/,greenhouse,gitlab,med,Greenhouse
-HashiCorp,global,Remote,https://www.linkedin.com/company/2830763/jobs/,linkedin,2830763,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+HashiCorp,global,Remote,https://www.hashicorp.com/en/careers/open-positions,custom,hashicorp,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 2830763)
 Hugging Face,global,Remote,https://apply.workable.com/huggingface/,workable,huggingface,med,Workable
 Instacart,global,Remote,https://instacart.careers/current-openings/,greenhouse,instacart,verify,Greenhouse
 Linear,global,Remote,https://linear.app/careers,ashby,linear,med,Ashby
 Netflix,global,Global,https://explore.jobs.netflix.net/careers,custom,netflix,ok,Eightfold API; fetch_netflix(); verified 2026-08-15 (496 postings)
 Notion,global,Remote,https://www.notion.so/careers,ashby,notion,ok,Verified 2026-08-03
-Pinterest,global,Global,https://www.linkedin.com/company/1124131/jobs/,linkedin,1124131,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Pinterest,global,Global,https://www.pinterestcareers.com/jobs/,custom,pinterest,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 1124131)
 Reddit,global,Remote,https://www.redditinc.com/careers,greenhouse,reddit,med,Greenhouse
-Snap,global,Global,https://www.linkedin.com/company/15191764/jobs/,linkedin,15191764,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Snap,global,Global,https://careers.snap.com/jobs,custom,snap,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 15191764)
 TikTok,global,India/Global,https://lifeattiktok.com/search,custom,tiktok,ok,lifeattiktok.com public search API (no posted date - dedupe via seen_jobs); fetch_tiktok(); verified 2026-10-06 (4283 postings)
 Twilio,global,India/Remote,https://www.twilio.com/en-us/company/jobs,greenhouse,twilio,med,Greenhouse
 Vercel,global,Remote,https://vercel.com/careers,greenhouse,vercel,med,Greenhouse/Ashby - detect
@@ -163,8 +163,8 @@ Rolls-Royce,global,India/Canada/EU,https://rollsroyce.wd3.myworkdayjobs.com/Prof
 Samsung,global,India/Canada/EU,https://sec.wd3.myworkdayjobs.com/Samsung_Careers,workday,sec,ok,Verified 2026-10-06 (600 postings; 72 in India/Canada/EU)
 Docusign,1-india-global,India/EU,https://careers.docusign.com/careers-home/jobs,jibe,careers.docusign.com,ok,iCIMS Jibe /api/jobs; fetch_jibe(); verified 2026-10-06 (257 postings)
 CleverTap,2-india-startup,India,https://clevertap.com/careers/,kula,https://clevertap.com/careers/,ok,"Kula ATS; token read from careers page JS each run; fetch_kula(); verified 2026-10-06 (13 postings, no dates)"
-Directi,2-india-startup,India,https://www.linkedin.com/company/29570/jobs/,linkedin,29570,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Dream11,2-india-startup,India,https://www.linkedin.com/company/264559/jobs/,linkedin,264559,ok,No usable careers API; LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
+Directi,2-india-startup,India,https://careers.directi.com/,custom,directi,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 29570)
+Dream11,2-india-startup,India,https://www.dreamsports.group/careers,custom,dream11,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 264559)
 PayPal,1-india-global,India/EU,https://paypal.wd1.myworkdayjobs.com/Jobs,workday,paypal,ok,Verified 2026-10-06 (293 postings)
 Target,1-india-global,India,https://target.wd5.myworkdayjobs.com/targetcareers,workday,target,ok,Verified 2026-10-06 (2000 postings); large Bengaluru tech centre
 Visa,1-india-global,India/EU,https://visa.wd5.myworkdayjobs.com/visa,workday,visa,ok,Verified 2026-10-06 (770 postings)
@@ -387,26 +387,16 @@ Wonderful,6-ai-startup,EU,https://jobs.ashbyhq.com/wonderful,ashby,wonderful,ok,
 Xaira Therapeutics,6-ai-startup,US,https://boards.greenhouse.io/xairatherapeutics,greenhouse,xairatherapeutics,ok,Verified 2026-10-05 (26 postings; 0 in India/Canada/EU); AI drug discovery & biotech
 XDOF,6-ai-startup,US,https://jobs.ashbyhq.com/xdof,ashby,xdof,ok,Verified 2026-10-05 (20 postings; 0 in India/Canada/EU); Robotics & embodied AI
 Zefir,6-ai-startup,EU,https://jobs.ashbyhq.com/zefir,ashby,zefir,ok,Verified 2026-10-05 (11 postings; 11 in India/Canada/EU); Proptech
-Bloomberg,1-india-global,EU/Canada,https://www.linkedin.com/company/2494/jobs/,linkedin,2494,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Media.net,2-india-startup,India,https://www.linkedin.com/company/862672/jobs/,linkedin,862672,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Deel,global,Remote,https://www.linkedin.com/company/18922914/jobs/,linkedin,18922914,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Zomato,2-india-startup,India,https://www.linkedin.com/company/422813/jobs/,linkedin,422813,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Delta Air Lines,global,US,https://www.linkedin.com/company/2272/jobs/,linkedin,2272,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Costco,global,US/Canada,https://www.linkedin.com/company/163225/jobs/,linkedin,163225,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Marriott International,global,Global,https://www.linkedin.com/company/2311/jobs/,linkedin,2311,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Lockheed Martin,global,US,https://www.linkedin.com/company/1319/jobs/,linkedin,1319,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Rolex,global,Switzerland,https://www.linkedin.com/company/9809/jobs/,linkedin,9809,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Nedbank,global,South Africa,https://www.linkedin.com/company/4731/jobs/,linkedin,4731,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Sabanci Holding,global,Turkey,https://www.linkedin.com/company/165804/jobs/,linkedin,165804,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-San Miguel Corporation,global,Philippines,https://www.linkedin.com/company/9156/jobs/,linkedin,9156,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-Groupe Atlantic,5-eu,France,https://www.linkedin.com/company/313679/jobs/,linkedin,313679,ok,LinkedIn guest search by company id (verified 2026-10-06); fetch_linkedin()
-LinkedIn search: India,search,India,https://www.linkedin.com/jobs/search/,linkedin_search,india,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: Canada,search,Canada,https://www.linkedin.com/jobs/search/,linkedin_search,canada,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: European Union,search,European Union,https://www.linkedin.com/jobs/search/,linkedin_search,eu,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: United Kingdom,search,United Kingdom,https://www.linkedin.com/jobs/search/,linkedin_search,uk,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: Switzerland,search,Switzerland,https://www.linkedin.com/jobs/search/,linkedin_search,switzerland,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: Australia,search,Australia,https://www.linkedin.com/jobs/search/,linkedin_search,australia,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: Singapore,search,Singapore,https://www.linkedin.com/jobs/search/,linkedin_search,singapore,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: Hong Kong,search,Hong Kong,https://www.linkedin.com/jobs/search/,linkedin_search,hongkong,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: UAE,search,UAE,https://www.linkedin.com/jobs/search/,linkedin_search,uae,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
-LinkedIn search: Remote worldwide,search,Remote worldwide,https://www.linkedin.com/jobs/search/,linkedin_search,remote,ok,"Owner's keyword search, Mid-Senior, last 24h, all companies; fetch_linkedin_search() (verified 2026-10-06)"
+Bloomberg,1-india-global,EU/Canada,https://www.bloomberg.com/careers/,custom,bloomberg,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 2494)
+Media.net,2-india-startup,India,https://careers.media.net/,custom,medianet,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 862672)
+Deel,global,Remote,https://www.deel.com/careers/,custom,deel,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 18922914)
+Zomato,2-india-startup,India,https://www.zomato.com/careers,custom,zomato,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 422813)
+Delta Air Lines,global,US,https://www.delta.com/careers,custom,deltaairlines,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 2272)
+Costco,global,US/Canada,https://www.costco.com/jobs.html,custom,costco,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 163225)
+Marriott International,global,Global,https://careers.marriott.com/,custom,marriottinternationa,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 2311)
+Lockheed Martin,global,US,https://www.lockheedmartinjobs.com/,custom,lockheedmartin,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 1319)
+Rolex,global,Switzerland,https://www.rolex.com/careers,custom,rolex,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 9809)
+Nedbank,global,South Africa,https://www.nedbank.co.za/,custom,nedbank,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 4731)
+Sabanci Holding,global,Turkey,https://www.sabanci.com/,custom,sabanciholding,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 165804)
+San Miguel Corporation,global,Philippines,https://www.sanmiguel.com.ph/,custom,sanmiguelcorporation,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 9156)
+Groupe Atlantic,5-eu,France,https://www.groupe-atlantic.com/,custom,groupeatlantic,verify,No public careers API found; LinkedIn-platform fallback removed at owner's request 2026-10-06 (LinkedIn company id 313679)

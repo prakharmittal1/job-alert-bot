@@ -1,6 +1,6 @@
 # Job Alert Bot
 
-Watches ~400 target companies' job boards (plus a LinkedIn keyword search per region) and emails you **new** roles that match
+Watches ~400 target companies' job boards and emails you **new** roles that match
 your title, location, and resume skills — with the right resume attached per region.
 
 ## Files
@@ -79,12 +79,11 @@ Express (Oracle Recruiting Cloud) · Intuit (Radancy + JSON-LD) · Docusign (iCI
 Jibe) · Goldman Sachs (GraphQL) · TikTok · Klarna (Deel ATS) · CleverTap (Kula) ·
 Amazon · Atlassian · Netflix · Nutanix.
 
-**LinkedIn guest search** — `ats=linkedin` (token = LinkedIn company id) covers
-companies with no usable careers API: Meta, Uber, Shopify, LinkedIn, Booking,
-Revolut, Snap, Bloomberg, PhonePe, Flipkart, Zomato, the quant firms, etc.
-`ats=linkedin_search` rows run your keyword search per region (Mid-Senior, last
-24h) across all companies. LinkedIn's terms forbid automated access; volume is
-kept small and `LINKEDIN_ENABLED = False` switches it off.
+**LinkedIn (the company only)** — LinkedIn posts its own openings only on
+linkedin.com, so its row (`ats=linkedin`, token 1337) reads them from the public
+guest job search. LinkedIn is deliberately NOT used as a job board for other
+companies; Meta, Uber, Shopify, Booking, Revolut etc. have no public careers API
+and stay `custom` (skipped) until one turns up.
 
 ### Adding a Workday company
 Either paste its `*.myworkdayjobs.com` careers URL into the CSV `careers_url`
@@ -130,6 +129,8 @@ It runs every 6 hours and force-adds `seen_jobs.json` back so state survives
 between runs.
 
 ## Known gaps
-- No public source found for AlphaGrep or Navi Technologies.
+- No public careers API for Meta, Uber, Shopify, Booking.com, Revolut, Snap,
+  Bloomberg, PhonePe, Flipkart, Zomato, Zepto and ~45 others (see `custom` rows;
+  their notes keep the LinkedIn company id in case that policy changes).
 - Boards without posted dates (TikTok, Kula, BambooHR, Pinpoint) show each role
   once, the first time it is seen.

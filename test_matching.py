@@ -70,7 +70,26 @@ CASES = [
  ("Software Developer (React) - Up to £200,000 + Bonus", "London", FE, False),
  ("Product Designer - Design Systems", "Toronto", FE, False),
  ("Senior Frontend Engineer", "Sydney, New South Wales, Australia", FE, True),
+ # lower-case "react" is the verb (Confluent's template), not the library
+ ("Senior Software Engineer", "Remote - UK", "Data streaming so companies can react faster. Java, Kafka.", False),
+ ("Senior Software Engineer", "Remote - UK", "Our UI is built in React and GraphQL.", True),
+ # working WITH frontend teams is not frontend work (Google Cloud Dataform)
+ ("Senior Software Engineer", "Warsaw, Poland", "Build Go services and partner with front-end teams.", False),
 ]
+
+
+def boilerplate_cases():
+    """Google prints "across the full-stack" and "beyond web search" in every
+    SWE post; those two words must not carry a generic backend role."""
+    template = "Take on problems across the full-stack. We go well beyond web search. "
+    jobs = [{"title": f"Software Engineer III, Team {i}", "description": template + "Distributed C++.",
+             "location": "Zurich, Switzerland", "posted": NOW, "id": str(i), "url": ""} for i in range(12)]
+    bp = bot.boilerplate_terms(jobs)
+    backend = dict(jobs[0])
+    frontend = dict(jobs[0], description=template + "You will build the UI in React and TypeScript.")
+    return [("template detected", bp >= {"full-stack", "web"}),
+            ("backend role with only template words rejected", not bot.matches(dict(backend), bp)),
+            ("frontend role from same company kept", bot.matches(dict(frontend), bp))]
 
 
 def main():
@@ -81,7 +100,13 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    print(f"{len(CASES) - failed}/{len(CASES)} passed")
+    extra = boilerplate_cases()
+    for name, ok in extra:
+        if not ok:
+            failed += 1
+            print(f"FAIL {name}")
+    total = len(CASES) + len(extra)
+    print(f"{total - failed}/{total} passed")
     return 1 if failed else 0
 
 

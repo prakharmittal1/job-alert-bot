@@ -1,8 +1,7 @@
 # CLAUDE.md — Job Alert Bot
 
-Personal bot: watches ~400 target companies' job boards plus a LinkedIn keyword
-search per region, emails NEW roles that match title + location + profile, and
-names/attaches the right resume per region.
+Personal bot: watches ~400 target companies' job boards, emails NEW roles that
+match title + location + profile, and names/attaches the right resume per region.
 Single-file Python + a CSV of targets. Keep it that way.
 
 ## Commands
@@ -17,8 +16,10 @@ Single-file Python + a CSV of targets. Keep it that way.
 ## Architecture — prefer public JSON, scrape only where there is none
 - Order of preference: an ATS's public JSON API → the JSON a company's OWN
   careers page calls (Microsoft PCSX, Apple search, Oracle HCM, Goldman GraphQL,
-  TikTok, Jibe, Kula) → schema.org JSON-LD on job pages (Intuit/Radancy, Deel) →
-  LinkedIn guest search. Never anything behind a login. The owner approved going
+  TikTok, Jibe, Kula) → schema.org JSON-LD on job pages (Intuit/Radancy, Deel).
+  Never anything behind a login. **Owner rule: LinkedIn is not a job board here**
+  — the only LinkedIn row is LinkedIn's own openings (referral network); never
+  add LinkedIn search or LinkedIn-sourced rows for other companies. The owner approved going
   past "APIs only" on 2026-10-06 to reach dream companies.
 - Every fetcher returns dicts with `id, title, location, url, description,
   posted`. `url` must be the **job description page**, never an apply form
@@ -32,10 +33,8 @@ Single-file Python + a CSV of targets. Keep it that way.
 - `career-pages.csv` is the source of truth. Columns:
   `company,tier,region,careers_url,ats,token,confidence,notes`. `ats` picks the
   fetcher (`ATS_FETCHERS` by token, or `custom` + `CUSTOM_FETCHERS`); `detect`
-  probes the common ATSs. `linkedin` rows take a LinkedIn company id;
-  `linkedin_search` rows take a `LINKEDIN_REGIONS` key and label each job with
-  the company on its card. Search hits from a company whose own board answered
-  are skipped (`covered` in `main()`).
+  probes the common ATSs. A source that errors is listed in the email footer
+  (`notes` in `main()`), so a broken fetcher is visible.
 - Matching (`matches()`), all title checks are whole-TOKEN (`_has_token`) except
   `ROLE_KEYWORDS`: title keyword → `_role_excluded()` (owner: never intern, co-op,
   associate, manager, junior/level-1, staff, principal) → specialisation (skipped
@@ -58,9 +57,11 @@ Single-file Python + a CSV of targets. Keep it that way.
   unset the bot prints the text and writes `digest_preview.html` (gitignored).
 - `PRIORITY_COMPANIES` (referral network) get `REFERRAL_BONUS` and a ★.
   Dedup via `seen_jobs.json` (keys `"Company:jobid"`).
-- Boards are fetched with `FETCH_WORKERS` threads; LinkedIn rows run serially
-  after, since they share one host. `_request()` retries 429/503 and connection
-  errors with backoff — Microsoft rate-limits fast paging.
+- Boards are fetched with `FETCH_WORKERS` threads. `_request()` retries 429/503
+  and connection errors with backoff — Microsoft rate-limits fast paging.
+- Email is phone-first: one fluid column, all styles inline, preheader line,
+  44 px tap targets. Check changes in a 375 px iframe (headless Chrome ignores
+  window widths under ~500 px).
 
 ## Conventions
 - Single-file, dependency-light (`requests`, `pypdf` only). No web framework.
@@ -78,11 +79,10 @@ Single-file Python + a CSV of targets. Keep it that way.
   resume but can't attach it; local runs still attach.
 
 ## Known gaps / next up
-- No source yet: AlphaGrep, Navi Technologies (LinkedIn has neither). Uber's
-  careers site 406s scripted requests, so Uber comes via LinkedIn only.
-- LinkedIn guest search is against LinkedIn's terms; keep volume low
-  (`LINKEDIN_MAX_PAGES`, `LINKEDIN_DETAIL_CAP`) and expect occasional 429s.
-  `LINKEDIN_ENABLED = False` turns it off without touching the CSV.
+- No public careers API (rows stay `custom`): Meta, Uber (406s scripts), Shopify,
+  Booking, Revolut, Snap, Bloomberg, PhonePe, Flipkart, Zomato, Zepto, quant
+  firms and others — notes keep their LinkedIn ids. LinkedIn's own row may get
+  429/999 from CI IPs; that shows up in the email footer.
 - `fetch_jobs_xml()` handles Indeed-style `<source><job>` feeds (Nutanix) —
   NOT RSS despite the `?rss=true`. Ashby boards whose posting API "is disabled"
   may just use a different org name: Mistral's is `mistral.ai`.

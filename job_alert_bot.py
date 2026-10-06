@@ -367,7 +367,7 @@ REGION_LABELS = {
 # of their region section and are flagged with a star in the digest.
 PRIORITY_COMPANIES = {
     "google", "workday", "apple", "microsoft", "broadcom",
-    "nvidia", "uber", "nutanix", "coinbase",
+    "nvidia", "uber", "nutanix", "coinbase", "linkedin",
 }
 REFERRAL_BONUS = 20     # decisive for ordering without hiding better-fit roles
 
@@ -528,8 +528,9 @@ def _request(method, url, retries=4, **kw):
             continue
         if r.status_code not in (429, 503) or attempt == retries - 1:
             break
+        # rate limits reset over tens of seconds, not two: 5 / 15 / 30 s
         wait = r.headers.get("Retry-After", "")
-        time.sleep(min(int(wait), 30) if wait.isdigit() else 2 ** (attempt + 1))
+        time.sleep(min(int(wait), 60) if wait.isdigit() else (5, 15, 30)[min(attempt, 2)])
     r.raise_for_status()
     return r
 
@@ -996,8 +997,16 @@ def fetch_eightfold_pcsx(token):
     host, domain = token.split("/", 1)
     out, start = [], 0
     while start < EIGHTFOLD_MAX_POSTINGS:
-        d = _bget(f"https://{host}/api/pcsx/search?domain={domain}&query=&location="
-                  f"&start={start}&sort_by=timestamp").json().get("data") or {}
+        try:
+            d = _bget(f"https://{host}/api/pcsx/search?domain={domain}&query=&location="
+                      f"&start={start}&sort_by=timestamp").json().get("data") or {}
+        except requests.HTTPError:
+            # Newest first: pages already in hand are the freshest roles, so a
+            # rate limit deep in the list shouldn't throw them away.
+            if not out:
+                raise
+            print(f"  {host}: rate-limited at {start}; keeping {len(out)} newest", flush=True)
+            break
         pos = d.get("positions") or []
         for p in pos:
             out.append({
@@ -1351,46 +1360,27 @@ def fetch_goldman(_token=None):
     return out
 
 
-# --- LinkedIn (public guest job search) ------------------------------------ #
-# The endpoint linkedin.com itself serves to logged-out visitors. Two uses:
-#  * ats=linkedin, token=<company id>: companies with no usable careers API
-#    (Meta, Uber, Shopify, Booking, Revolut...) — id from linkedin.com/company/<slug>
-#  * ats=linkedin_search, token=<region>: the owner's own keyword search across
-#    ALL companies, Mid-Senior level only, last 24h — "search like LinkedIn".
-# LinkedIn's terms forbid automated access; volume is kept to ~100 small
-# requests a run with pauses. Set LINKEDIN_ENABLED = False to switch it off.
-LINKEDIN_ENABLED = True
-LINKEDIN_SEARCH_KEYWORDS = (
+# --- LinkedIn (the company) --------------------------------------------------- #
+# LinkedIn posts its own openings only on linkedin.com, so its row reads them
+# from the public guest job search filtered to LinkedIn's company id (1337).
+# The owner does NOT want LinkedIn used as a job board for other companies, so
+# only LinkedIn's own row (`ats=linkedin`, token 1337) should use this.
+LINKEDIN_KEYWORDS = (
     'frontend OR "front end" OR react OR "full stack" OR fullstack OR "ui engineer" '
     'OR "web developer" OR "web engineer" OR javascript OR typescript OR "next.js" '
-    'OR "product engineer"')
-LINKEDIN_COMPANY_KEYWORDS = LINKEDIN_SEARCH_KEYWORDS + (
-    ' OR "software engineer" OR "software developer" OR "software development engineer"')
-LINKEDIN_REGIONS = {        # token -> (location, extra params)
-    "india": ("India", {}), "canada": ("Canada", {}),
-    "eu": ("European Union", {}), "uk": ("United Kingdom", {}),
-    "switzerland": ("Switzerland", {}), "australia": ("Australia", {}),
-    "singapore": ("Singapore", {}), "hongkong": ("Hong Kong SAR", {}),
-    "uae": ("United Arab Emirates", {}),
-    "remote": ("Worldwide", {"f_WT": "2"}),                 # remote only
-}
+    'OR "product engineer" OR "software engineer" OR "software developer"')
 LINKEDIN_MAX_PAGES = 10     # 10 cards a page
 LINKEDIN_DETAIL_CAP = 15    # description fetches per call, generic titles only
-# Agencies, freelance marketplaces and job aggregators re-post the same roles
-# with no employer named — the 2026-10-06 sweep was full of them.
-STAFFING_RE = re.compile(
-    r"staffing|recruit|talent|manpower|placement|consult|hiring|headhunt|\bhr\b"
-    r"|\bjobs?\b|careers?\b|\bsearch\b|resourc|partners\b|\bsourcing|solutions inc"
-    r"|hunter bond|saragossa|client server|jobgether|proxify|kicklox|crossover"
-    r"|toptal|turing|andela|braintrust|mitchell martin|artech|aptino|cybercoders"
-    r"|robert half|randstad|adecco|hays\b|michael page|harnham|experis|teksystems"
-    r"|insight global|kforce|motion recruitment|lorien|harvey nash|nigel frank"
-    r"|jefferson frank|understanding recruitment|software guidance|dice\b", re.I)
 
 
 def _linkedin_cards(params):
-    page = _bget("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search",
-                 params=params, headers=_HTML).text
+    r = _bget("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search",
+              params=params, headers=_HTML)
+    # A block is HTTP 999 (requests doesn't treat it as an error) or a bounce to
+    # the login wall — both would otherwise read as a quiet "0 postings".
+    if r.status_code != 200 or "authwall" in r.url:
+        raise RuntimeError(f"LinkedIn refused the request (HTTP {r.status_code})")
+    page = r.text
     out = []
     for c in re.findall(r"<li>(.*?)</li>", page, re.S):
         link = re.search(r'href="(https://[a-z.]*linkedin\.com/jobs/view/[^"?]+)', c)
@@ -1441,23 +1431,11 @@ def _linkedin_describe(jobs):
 
 
 def fetch_linkedin(company_id):
-    if not LINKEDIN_ENABLED:
-        return []
-    jobs = _linkedin_paged({"f_C": company_id, "keywords": LINKEDIN_COMPANY_KEYWORDS,
+    jobs = _linkedin_paged({"f_C": company_id, "keywords": LINKEDIN_KEYWORDS,
                             "location": "Worldwide",
                             "f_TPR": f"r{(MAX_AGE_DAYS + 1) * 86400}"})
     for j in jobs:
         j.pop("company", None)          # the CSV row names the company
-    return _linkedin_describe(jobs)
-
-
-def fetch_linkedin_search(region):
-    if not LINKEDIN_ENABLED:
-        return []
-    location, extra = LINKEDIN_REGIONS[region]
-    jobs = _linkedin_paged({"keywords": LINKEDIN_SEARCH_KEYWORDS, "location": location,
-                            "f_TPR": "r86400", "f_E": "4", **extra})   # 4 = Mid-Senior
-    jobs = [j for j in jobs if j["company"] and not STAFFING_RE.search(j["company"])]
     return _linkedin_describe(jobs)
 
 
@@ -1538,7 +1516,7 @@ ATS_FETCHERS = {
     "kula": fetch_kula, "eightfold_pcsx": fetch_eightfold_pcsx,
     "pinpoint": fetch_pinpoint, "recruitee": fetch_recruitee,
     "bamboohr": fetch_bamboohr, "teamtailor": fetch_teamtailor,
-    "linkedin": fetch_linkedin, "linkedin_search": fetch_linkedin_search,
+    "linkedin": fetch_linkedin,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
@@ -1617,7 +1595,7 @@ def fit_score(job):
     beats a backend role that merely name-drops React in a tech-stack list.
     """
     title = job["title"].lower()
-    desc = (job["description"] or "").lower()
+    desc = _desc_text(job["description"])
     score = 0
     for term, weight in {**CORE_TERMS, **SUPPORTING_TERMS}.items():
         pat = _TERM_PATTERNS[term]
@@ -1649,14 +1627,47 @@ _YEARS_RE = re.compile(
 YEARS_SANE_MAX = 15
 
 
-def profile_evidence(desc):
+def _desc_text(desc):
+    """Lower-cased description for term matching. Lower-case "react" is the
+    verb ("so companies can react faster" is in every Confluent post); the
+    library is written "React" — 1,442 vs 81 in a 46k-posting sweep."""
+    return re.sub(r"(?<![A-Za-z0-9])react(?![A-Za-z0-9])", "respond", desc or "").lower()
+
+
+# "Partner with front-end teams" says who a backend role talks to, not what it does.
+_COLLAB_RE = re.compile(
+    r"(?:partner|work|collaborat|coordinat|interfac|liais)\w*\s+(?:closely\s+)?with\s+"
+    r"(?:our\s+|the\s+|other\s+)?(?:front[\s-]?end|frontend|ui|ux|web|mobile)\s+"
+    r"(?:and\s+\w+\s+)?(?:teams?|engineers?|developers?|counterparts?|partners?)")
+
+
+def boilerplate_terms(jobs, share=0.5, min_jobs=10):
+    """CORE_TERMS one company prints in most of its posts are its template,
+    not the role: 80% of Google SWE posts say "across the full-stack" and 78%
+    "beyond web search", which let every generic Google role pass the smart
+    gate. Measured on the company's GENERIC engineering titles only (the posts
+    the gate judges), so a frontend company's real stack isn't discounted."""
+    descs = [_desc_text(j["description"]) for j in jobs
+             if j.get("description") and _has_any(j.get("title") or "", ROLE_KEYWORDS)
+             and not _has_token(j.get("title") or "", EXPLICIT_TITLE_TERMS)]
+    if len(descs) < min_jobs:
+        return frozenset()
+    # Only WEAK terms can be template. If a company's every post says React or
+    # TypeScript (Lovable, Vercel, Mozilla), that is its stack, not filler.
+    return frozenset(term for term, pat in _TERM_PATTERNS.items()
+                     if term in CORE_TERMS and term not in STRONG_EVIDENCE_TERMS
+                     and sum(1 for d in descs if pat.search(d)) > share * len(descs))
+
+
+def profile_evidence(desc, ignore=frozenset()):
     """Does a description read like frontend/full-stack work? One strong term
     (React, TypeScript, frontend...) or two distinct core terms. Calibrated on
     a 27k-posting sweep: generic titles with zero evidence were Observability,
     Ads, Customer Service and Route 53 backends; with evidence, they were the
     Mozilla/Okta/Grafana/Apollo frontend roles titled "Senior Software Engineer"."""
-    d = desc.lower()
-    hits = {term for term in CORE_TERMS if _TERM_PATTERNS[term].search(d)}
+    d = _COLLAB_RE.sub(" ", _desc_text(desc))
+    hits = {term for term in CORE_TERMS
+            if term not in ignore and _TERM_PATTERNS[term].search(d)}
     return bool(hits & set(STRONG_EVIDENCE_TERMS)) or len(hits) >= 2
 
 
@@ -1754,7 +1765,7 @@ def is_fresh(job):
     return True if age is None else age <= MAX_AGE_DAYS
 
 
-def matches(job):
+def matches(job, boilerplate=frozenset()):
     job["title"] = title = (job["title"] or "").strip()
     desc = job["description"] or ""
     blob = f"{title} {desc}"
@@ -1770,7 +1781,8 @@ def matches(job):
         return False
     # Smart gate for generic titles: judge the role by what the posting says,
     # not just its title. No description (SmartRecruiters, some Workday) = keep.
-    if desc and not _has_token(title, EXPLICIT_TITLE_TERMS) and not profile_evidence(desc):
+    if (desc and not _has_token(title, EXPLICIT_TITLE_TERMS)
+            and not profile_evidence(desc, boilerplate)):
         return False
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
         return False
@@ -1852,7 +1864,7 @@ def explain_match(job):
     """The LinkedIn-style "why you're seeing this": profile skills the posting
     asks for (core stack first), skill overlap, experience ask, level."""
     title = job["title"]
-    text = f"{title} {job.get('description') or ''}".lower()
+    text = f"{title.lower()} {_desc_text(job.get('description'))}"
     vocab = [s for s in SKILL_VOCAB if _token_re(s).search(text)]
     have = [s for s in vocab if s in SKILLS]
     have.sort(key=lambda s: (s not in CORE_TERMS, vocab.index(s)))
@@ -1922,7 +1934,7 @@ def render_text(sections, total):
                      f"— use {Path(rel).name} ===")
         for m in items:
             why = m["why"]
-            star = (" ★ REFERRAL" if m.get("referral") else "") + (f" (via {m['via']})" if m.get("via") else "")
+            star = " ★ REFERRAL" if m.get("referral") else ""
             lines.append(f"- {m['title']} — {m['company']}{star}")
             meta = [_short_locations(m["locations"]), _age_label(m["age"])]
             if why["level"]:
@@ -1943,93 +1955,143 @@ EMAIL_CARDS_PER_REGION = 10    # full cards; the rest of a region become one-lin
 EMAIL_MAX_BYTES = 90_000       # Gmail clips bodies over ~102 KB — overflow goes
                                # to the attached full digest instead
 
-_CSS = """
-body{margin:0;background:#f3f2ef;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2226}
-.w{max-width:640px;margin:0 auto;padding:20px 12px}.h1{font-size:22px;font-weight:700}
-.sub{font-size:14px;color:#5e6670;margin:4px 0 8px}.rg{font-size:16px;font-weight:700;margin:18px 0 8px}
-.rg span{font-size:13px;font-weight:400;color:#5e6670}
-.c{background:#fff;border:1px solid #e0dfdc;border-radius:10px;padding:13px 15px;margin:0 0 9px}
-.t{font-size:16px;font-weight:600;color:#0a66c2;text-decoration:none}.co{font-size:14px;font-weight:700;margin-top:2px}
-.m{font-size:13px;color:#5e6670;margin-top:2px}.y{font-size:13px;margin-top:6px}.y i{color:#5e6670;font-style:normal}
-.p{display:inline-block;padding:2px 8px;margin:6px 4px 0 0;border-radius:10px;font-size:12px;background:#f1f1f1;color:#5e6670}
-.g{background:#e6f4ea;color:#137333}.b{background:#eef3f8;color:#0a66c2}.s{background:#fff4d6;color:#7a5a00}
-.l{font-size:14px;padding:6px 2px;border-bottom:1px solid #e0dfdc}.l a{color:#0a66c2;text-decoration:none}
-.f{font-size:12px;color:#8a9199;margin-top:16px}
-"""
+# Phone-first: one fluid column, every style inline (the Gmail app drops <head>
+# CSS for some account types, Outlook ignores classes), tap targets >= 44 px.
+_C = {"bg": "#f4f2ee", "card": "#ffffff", "line": "#e3e0da", "ink": "#1f2328",
+      "muted": "#5f6b76", "brand": "#0a66c2"}
+_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+_PILL = {"plain": ("#eef0f2", "#3d4852"), "good": ("#e7f5ec", "#137333"),
+         "brand": ("#e8f1fb", "#0a66c2"), "gold": ("#fff3cc", "#7a5a00")}
+
+
+def _pill(text, kind="plain"):
+    bg, fg = _PILL[kind]
+    return (f'<span style="display:inline-block;margin:0 6px 6px 0;padding:3px 9px;border-radius:12px;'
+            f'background:{bg};color:{fg};font-size:12px;line-height:16px;font-weight:600;">{text}</span>')
 
 
 def _card_html(m):
     esc, why = html.escape, m["why"]
+    url = esc(m["url"], quote=True)
     pills = []
     if m.get("referral"):
-        pills.append('<span class="p s">★ Referral network</span>')
+        pills.append(_pill("★ Referral", "gold"))
     if why["level"]:
-        pills.append(f'<span class="p b">{esc(why["level"])}</span>')
+        pills.append(_pill(esc(why["level"]), "brand"))
     if why["years"] is not None:
         ok = why["years_ok"]
-        pills.append(f'<span class="p{" g" if ok else ""}">{why["years"]}+ yrs'
-                     f'{" · in your range" if ok else ""}</span>')
-    if why["skill_total"]:
-        pills.append(f'<span class="p{" g" if why["skill_hits"] >= 3 else ""}">'
-                     f'{why["skill_hits"]} of {why["skill_total"]} skills match</span>')
+        pills.append(_pill(f'{why["years"]}+ yrs{" ✓" if ok else ""}', "good" if ok else "plain"))
+    if why["skill_total"] >= 3:        # below that the posting had no real description
+        pills.append(_pill(f'{why["skill_hits"]}/{why["skill_total"]} skills',
+                           "good" if why["skill_hits"] >= 3 else "plain"))
     if m.get("count", 1) > 1:
-        pills.append(f'<span class="p">{m["count"]} postings</span>')
-    if m.get("via"):
-        pills.append(f'<span class="p">via {esc(m["via"])}</span>')
-    skills = (f'<div class="y"><i>Matches your profile:</i> {esc(" · ".join(why["skills"]))}</div>'
+        pills.append(_pill(f'{m["count"]} postings'))
+    skills = (f'<div style="margin:8px 0 2px;font-size:14px;line-height:20px;color:{_C["ink"]};">'
+              f'<span style="color:{_C["muted"]};">Matches</span> {esc(" · ".join(why["skills"]))}</div>'
               if why["skills"] else "")
-    meta = " · ".join(x for x in (esc(_short_locations(m["locations"])), _age_label(m["age"])) if x)
-    return (f'<div class="c"><a class="t" href="{esc(m["url"], quote=True)}">{esc(m["title"])}</a>'
-            f'<div class="co">{esc(m["company"])}</div><div class="m">{meta}</div>{skills}'
-            f'<div>{"".join(pills)}</div></div>')
+    where = esc(_short_locations(m["locations"], 2))
+    return (
+        f'<div style="background:{_C["card"]};border:1px solid {_C["line"]};border-radius:12px;'
+        f'padding:16px;margin:0 0 12px;">'
+        f'<div style="font-size:13px;line-height:18px;font-weight:700;color:{_C["muted"]};'
+        f'text-transform:uppercase;letter-spacing:.3px;">{esc(m["company"])}</div>'
+        f'<a href="{url}" style="display:block;margin:4px 0 6px;font-size:18px;line-height:24px;'
+        f'font-weight:700;color:{_C["ink"]};text-decoration:none;">{esc(m["title"])}</a>'
+        f'<div style="font-size:14px;line-height:20px;color:{_C["muted"]};">📍 {where}'
+        f' &nbsp;·&nbsp; {_age_label(m["age"])}</div>{skills}'
+        f'<div style="margin-top:10px;">{"".join(pills)}</div>'
+        f'<a href="{url}" style="display:block;margin-top:6px;padding:12px 0;border-radius:8px;'
+        f'background:#e8f1fb;color:{_C["brand"]};text-align:center;font-size:15px;font-weight:700;'
+        f'text-decoration:none;">View job description →</a></div>')
 
 
 def _line_html(m):
     esc = html.escape
-    extra = " · ★" if m.get("referral") else ""
-    return (f'<div class="l"><a href="{esc(m["url"], quote=True)}">{esc(m["title"])}</a> — '
-            f'<b>{esc(m["company"])}</b> · {esc(_short_locations(m["locations"], 1))}{extra}</div>')
+    star = " ★" if m.get("referral") else ""
+    return (f'<a href="{esc(m["url"], quote=True)}" style="display:block;padding:12px 4px;'
+            f'border-bottom:1px solid {_C["line"]};text-decoration:none;">'
+            f'<span style="display:block;font-size:15px;line-height:21px;font-weight:600;'
+            f'color:{_C["brand"]};">{esc(m["title"])}{star}</span>'
+            f'<span style="display:block;font-size:13px;line-height:18px;color:{_C["muted"]};">'
+            f'{esc(m["company"])} · {esc(_short_locations(m["locations"], 1))} · '
+            f'{_age_label(m["age"])}</span></a>')
+
+
+def _preheader(sections, total):
+    """The grey preview line under the subject in the phone inbox."""
+    first = next((items[0] for _, items in sections if items), None)
+    lead = f'{first["company"]} — {first["title"]}' if first else ""
+    more = f" + {total - 1} more" if total > 1 else ""
+    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
+    return f"{lead}{more} · {counts}"
 
 
 def render_html(sections, total, boards, cards_per_region=EMAIL_CARDS_PER_REGION,
-                max_bytes=None):
-    """LinkedIn-style digest. Returns (html, n_left_out). Top roles per region
-    get full cards, the rest one-liners; past max_bytes the remainder is left
-    for the attached full digest so Gmail never clips the email."""
+                max_bytes=None, notes=()):
+    """Phone-first digest. Returns (html, n_left_out). Top roles per region get
+    full cards, the rest one-liners; past max_bytes the remainder is left for
+    the attached full digest so Gmail never clips the email."""
     esc = html.escape
-    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
-    head = (f'<!doctype html><html><head><meta charset="utf-8"><style>{_CSS}</style></head>'
-            f'<body><div class="w"><div class="h1">{total} new role{"s" if total != 1 else ""} for you</div>'
-            f'<div class="sub">{esc(counts)} · {datetime.now().strftime("%a %d %b, %H:%M")}</div>')
+    summary = "".join(_pill(f"{REGION_FLAGS.get(r, '')} {esc(REGION_LABELS.get(r, r))} {len(items)}")
+                      for r, items in sections)
+    head = (
+        f'<!doctype html><html><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">'
+        f'</head><body style="margin:0;padding:0;background:{_C["bg"]};">'
+        f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">'
+        f'{esc(_preheader(sections, total))}</div>'
+        f'<div style="max-width:600px;margin:0 auto;padding:20px 14px 28px;font-family:{_FONT};'
+        f'color:{_C["ink"]};">'
+        f'<div style="font-size:26px;line-height:32px;font-weight:800;">{total} new '
+        f'role{"s" if total != 1 else ""}</div>'
+        f'<div style="margin:4px 0 12px;font-size:14px;color:{_C["muted"]};">'
+        f'{datetime.now().strftime("%A %d %b, %H:%M")} · best fit first</div>'
+        f'<div>{summary}</div>')
     parts, size, left_out = [head], len(head), 0
     for region, items in sections:
         rel = Path(RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])).name
-        block = [f'<div class="rg">{REGION_FLAGS.get(region, "")} {esc(REGION_LABELS.get(region, region))} '
-                 f'<span>{len(items)} role{"s" if len(items) != 1 else ""} · attach <b>{esc(rel)}</b></span></div>']
+        block = [
+            f'<div style="margin:26px 0 12px;padding-top:4px;">'
+            f'<div style="font-size:20px;line-height:26px;font-weight:800;">'
+            f'{REGION_FLAGS.get(region, "")} {esc(REGION_LABELS.get(region, region))} '
+            f'<span style="font-weight:600;color:{_C["muted"]};">· {len(items)}</span></div>'
+            f'<div style="font-size:13px;color:{_C["muted"]};margin-top:2px;">Attach '
+            f'<b style="color:{_C["ink"]};">{esc(rel)}</b></div></div>']
+        lines_open = False
         for i, m in enumerate(items):
+            if i == cards_per_region:
+                block.append(f'<div style="background:{_C["card"]};border:1px solid {_C["line"]};'
+                             f'border-radius:12px;padding:2px 12px;margin:0 0 12px;">')
+                lines_open = True
             piece = _card_html(m) if i < cards_per_region else _line_html(m)
             if max_bytes and size + len(piece) > max_bytes:
                 left_out += len(items) - i
                 break
             block.append(piece)
             size += len(piece)
+        if lines_open:
+            block.append("</div>")
         parts += block
-    note = (f" {left_out} more are in the attached full digest." if left_out else "")
-    parts.append(f'<div class="f">Checked {boards} career boards · best profile fit first in each '
-                 f'region · links open the job description, not the apply form.{note}</div></div></body></html>')
+    foot = [f"Checked {boards} career boards. Links open the job description, not the apply form."]
+    if left_out:
+        foot.append(f"{left_out} more roles are in the attached full digest.")
+    foot += [esc(n) for n in notes]
+    parts.append(f'<div style="margin-top:22px;font-size:12px;line-height:18px;color:{_C["muted"]};">'
+                 + "<br>".join(foot) + "</div></div></body></html>")
     return "".join(parts), left_out
 
 
-def send_email(new_matches, boards=0):
+def send_email(new_matches, boards=0, notes=()):
     if not new_matches:
         print("No new matches — no email sent.")
         return
 
     sections = _digest_sections(new_matches)
     total = sum(len(items) for _, items in sections)
-    body = render_text(sections, total)
-    page, left_out = render_html(sections, total, boards, max_bytes=EMAIL_MAX_BYTES)
-    full_page, _ = render_html(sections, total, boards, cards_per_region=10**6)
+    body = render_text(sections, total) + "".join(f"\nNote: {n}" for n in notes)
+    page, left_out = render_html(sections, total, boards, max_bytes=EMAIL_MAX_BYTES, notes=notes)
+    full_page, _ = render_html(sections, total, boards, cards_per_region=10**6, notes=notes)
 
     if not (SMTP_USER and SMTP_PASS):
         print("SMTP not configured — digest below:\n")
@@ -2069,13 +2131,6 @@ def send_email(new_matches, boards=0):
 # Main
 # --------------------------------------------------------------------------- #
 
-def _company_key(name):
-    """'Uber Technologies, Inc.' and 'Uber' are the same employer."""
-    n = re.sub(r"\b(inc|ltd|llc|limited|pvt|private|technologies|technology|corp"
-               r"|corporation|group|plc|gmbh|co|company|labs)\b", "", name.lower())
-    return re.sub(r"[^a-z0-9]", "", n)
-
-
 def _fetch_row(row):
     t0 = time.time()
     try:
@@ -2098,27 +2153,18 @@ def main():
     # Boards are independent hosts, so fetch them concurrently — sequential
     # took ~10 min once the self-hosted boards (Microsoft pages 10 at a time)
     # joined. Results are still processed in CSV order.
-    # LinkedIn rows share one host, so they run one at a time (8 parallel guest
-    # searches is how you get rate-limited) — but as ONE chain alongside the
-    # other boards, not after them.
-    li = [r for r in companies if (r.get("ats") or "").startswith("linkedin")]
-    rest = [r for r in companies if r not in li]
     with ThreadPoolExecutor(FETCH_WORKERS) as pool:
-        li_chain = pool.submit(lambda: [_fetch_row(r) for r in li])
-        results = list(pool.map(_fetch_row, rest))
-        results += li_chain.result()
-
-    # A company whose own board answered is covered there — its LinkedIn
-    # search hits would only duplicate it with worse links and no description.
-    covered = {_company_key(row["company"]) for row, jobs, _ in results
-               if jobs and row.get("ats") != "linkedin_search"}
+        results = list(pool.map(_fetch_row, companies))
+    # A source that errors is named in the email, so a broken fetcher is
+    # noticed instead of silently shrinking the digest.
+    notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
+             for row, _, err in results if err]
 
     for row, jobs, err in results:
+        boilerplate = boilerplate_terms(jobs)
         for j in jobs:
-            company = j.get("company") or row["company"]   # search rows: per card
-            if row.get("ats") == "linkedin_search" and _company_key(company) in covered:
-                continue
-            if not matches(j):
+            company = row["company"]
+            if not matches(j, boilerplate):
                 continue
             key = f"{company}:{j['id']}"
             if key in seen:
@@ -2132,10 +2178,9 @@ def main():
                 "fit": fit_score(j) + (REFERRAL_BONUS if referral else 0),
                 "age": age_days(j), "referral": referral,
                 "why": explain_match(j),
-                "via": "LinkedIn" if (row.get("ats") or "").startswith("linkedin") else "",
             })
 
-    send_email(new_matches, boards=len(companies))
+    send_email(new_matches, boards=len(companies), notes=notes)
     save_seen(seen)
     print(f"\nDone. {len(new_matches)} new, {len(seen)} tracked total.")
 
