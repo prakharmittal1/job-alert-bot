@@ -56,10 +56,12 @@ A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
 8. **Profile fit** — ranking only. `fit_score()` weighs core frontend terms,
    title hits ×3, resume-skill overlap and the experience band.
 
-The email is an HTML digest (plain-text fallback) grouped by region. Each role
-links to its **job description page** and says why it matched: the profile
-skills it asks for, "N of M skills match", the experience ask, the level, and
-★ for referral companies. Identical postings in several cities are merged.
+The email is plain on purpose: a numbered list per region (no CSS or colours)
+with a plain-text twin. Each role links to its **job description page** and
+says why it matched — location · age · level · years asked · skills overlap,
+then "Matches: React, TypeScript…" — with ★ for referral companies. Identical
+postings in several cities are merged. The first time a company is checked,
+all its currently listed matches are shown once, whatever their age.
 
 **Referral network** — companies in `PRIORITY_COMPANIES` (Google, Workday, Apple,
 Microsoft, Broadcom, NVIDIA, Uber, Nutanix, Coinbase) get `REFERRAL_BONUS` added to
@@ -72,12 +74,17 @@ new postings. Delete it to reset.
 **ATS APIs:** Greenhouse · Lever · Ashby · SmartRecruiters · Workable · Personio ·
 Workday · Gem · Rippling · Recruitee · Pinpoint · BambooHR · Teamtailor.
 
-**Self-hosted career sites** (each replays the public JSON its own careers page
-calls — no login): Google (all-jobs XML feed, incl. DeepMind) · Microsoft
-(Eightfold PCSX) · Apple (search API + page-issued CSRF token) · American
-Express (Oracle Recruiting Cloud) · Intuit (Radancy + JSON-LD) · Docusign (iCIMS
-Jibe) · Goldman Sachs (GraphQL) · TikTok · Klarna (Deel ATS) · CleverTap (Kula) ·
-Amazon · Atlassian · Netflix · Nutanix.
+**Self-hosted career sites** (each replays the request its own careers page
+makes — no login): Google (all-jobs XML feed, incl. DeepMind) · Microsoft
+(Eightfold PCSX) · Apple (search API + page CSRF token) · Meta (GraphQL) ·
+Uber, Amex, Akamai, Marriott (Oracle Recruiting Cloud) · Booking, Docusign,
+GitHub, Costco (iCIMS Jibe) · Intuit (Radancy) · Shopify (Remix data) · SAP ·
+Goldman Sachs (GraphQL) · TikTok · Binance (Lever proxy) · Flipkart
+(TurboHire) · Navi · Zoho, Quadeye (Zoho Recruit) · Bloomberg (Avature RSS) ·
+D. E. Shaw (US + India), Citadel, Citadel Securities, Optiver, Zalando (page
+HTML) · Klarna (Deel ATS) · CleverTap (Kula) · Amazon · Atlassian · Netflix ·
+Nutanix · Zerodha. Snap, King, Criteo, Pinterest, DoorDash, PhonePe and Arista
+turned out to be on Workday / Greenhouse / SmartRecruiters.
 
 **LinkedIn (the company only)** — LinkedIn posts its own openings only on
 linkedin.com, so its row (`ats=linkedin`, token 1337) reads them from the public
@@ -129,8 +136,8 @@ It runs every 6 hours and force-adds `seen_jobs.json` back so state survives
 between runs.
 
 ## Known gaps
-- No public careers API for Meta, Uber, Shopify, Booking.com, Revolut, Snap,
-  Bloomberg, PhonePe, Flipkart, Zomato, Zepto and ~45 others (see `custom` rows;
-  their notes keep the LinkedIn company id in case that policy changes).
+- No public source for Revolut, Clio, Zepto (bot walls), Zomato, Media.net,
+  Directi, Dream11, Deel, Remote, CoinSwitch and a few others — `broken` rows
+  in the CSV, each with the reason.
 - Boards without posted dates (TikTok, Kula, BambooHR, Pinpoint) show each role
   once, the first time it is seen.

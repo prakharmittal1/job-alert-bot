@@ -4,7 +4,7 @@ Each case is a real title/location shape seen on a board, with the outcome the
 owner wants. Add a case whenever a filter change fixes or breaks something.
 """
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import job_alert_bot as bot
 
@@ -75,6 +75,17 @@ CASES = [
  ("Senior Software Engineer", "Remote - UK", "Our UI is built in React and GraphQL.", True),
  # working WITH frontend teams is not frontend work (Google Cloud Dataform)
  ("Senior Software Engineer", "Warsaw, Poland", "Build Go services and partner with front-end teams.", False),
+ # "sde" must be a whole word: Zalando's "...Verkaufsfläche - Dresden" got in
+ ("Abteilungsleiter (all genders) Verkaufsfläche - Dresden", "Dresden, Germany", "", False),
+ ("SDE II, Shopping Experience", "Bengaluru, India", FE, True),
+ # Meta's full-stack product role, whose page summary is too short to judge
+ ("Software Engineer, Product (Singapore)", "Singapore", "Build products used by billions.", True),
+ # a backend language in the title with no frontend term is a backend role
+ ("Lead Software Engineer (Java)", "Pune, India", "", False),
+ ("Java Development Lead _Vice President _Software Engineering", "Mumbai, India", "", False),
+ ("Senior Software Engineer - SAP ABAP + Retail (all genders)", "Berlin", "", False),
+ ("Full Stack Engineer Kotlin & React", "Berlin", "", True),
+ ("Senior Software Engineer – Full Stack, Ruby on Rails/Python/React.js", "Bangalore, India", FE, True),
 ]
 
 
@@ -92,6 +103,16 @@ def boilerplate_cases():
             ("frontend role from same company kept", bot.matches(dict(frontend), bp))]
 
 
+def backfill_cases():
+    """A company checked for the first time shows matches up to BACKFILL_DAYS
+    old (once); everyone else keeps the MAX_AGE_DAYS window."""
+    old = datetime.now(timezone.utc) - timedelta(days=30)
+    job = {"title": "Senior Frontend Engineer", "location": "London, UK", "description": FE,
+           "posted": old.isoformat(), "id": "x", "url": ""}
+    return [("30-day-old role hidden in the normal window", not bot.matches(dict(job))),
+            ("30-day-old role shown on a company's first check", bot.matches(dict(job), max_age=bot.BACKFILL_DAYS))]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -100,7 +121,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases()
+    extra = boilerplate_cases() + backfill_cases()
     for name, ok in extra:
         if not ok:
             failed += 1

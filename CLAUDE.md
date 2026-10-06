@@ -16,7 +16,9 @@ Single-file Python + a CSV of targets. Keep it that way.
 ## Architecture — prefer public JSON, scrape only where there is none
 - Order of preference: an ATS's public JSON API → the JSON a company's OWN
   careers page calls (Microsoft PCSX, Apple search, Oracle HCM, Goldman GraphQL,
-  TikTok, Jibe, Kula) → schema.org JSON-LD on job pages (Intuit/Radancy, Deel).
+  TikTok, Jibe, Kula, Meta GraphQL, TurboHire) → data embedded in the page
+  (Shopify's Remix turbo-stream, SAP's results JSON, D. E. Shaw / Zalando /
+  Citadel HTML, schema.org JSON-LD for Intuit/Deel/Optiver).
   Never anything behind a login. **Owner rule: LinkedIn is not a job board here**
   — the only LinkedIn row is LinkedIn's own openings (referral network); never
   add LinkedIn search or LinkedIn-sourced rows for other companies. The owner approved going
@@ -40,7 +42,11 @@ Single-file Python + a CSV of targets. Keep it that way.
   associate, manager, junior/level-1, staff, principal) → specialisation (skipped
   for explicit frontend titles) → **smart gate**: a generic title ("Software
   Engineer II") needs `profile_evidence()` in its description; titles with an
-  `EXPLICIT_TITLE_TERMS` term are decisive → freshness → experience (only
+  `EXPLICIT_TITLE_TERMS` term are decisive (incl. Meta's "Software Engineer,
+  Product"); a backend language in the title with no frontend term
+  (`LANGUAGE_TITLE_TERMS`: Java, .NET, ABAP…) is out; "sde" is matched as a
+  whole word (`ROLE_TOKEN_KEYWORDS`) because "Dresden" contains it → freshness
+  → experience (only
   requirement-shaped year counts, ≤15) → sponsorship (ignored for India) →
   location. `fit_score()` only orders. **Don't hardcode skills** — they load
   from the resume via `load_skills()` against `SKILL_VOCAB`.
@@ -49,6 +55,12 @@ Single-file Python + a CSV of targets. Keep it that way.
   Wales" ≠ Wales). `REMOTE_ANYWHERE` words pass only when nothing in
   `LOCATION_EXCLUDE` hits ("Anywhere in the United States" is US). Owner is
   **not US work-authorised**.
+- First check of a company (no `"<Company>:__checked__"` key in
+  seen_jobs.json): its matches are shown regardless of age, once
+  (`BACKFILL_DAYS`), and candidates get their detail calls too — otherwise
+  long-open roles (Meta's 2025 London product req) would never be alerted.
+  Expect the first run after adding many companies to be big; the email caps
+  itself and attaches the full list.
 - `_parse_date()` handles epoch s/ms, ISO with nanoseconds or "+0000", RFC 822,
   "… UTC", Workday "Posted 3 Days Ago". TikTok/Kula/BambooHR/Pinpoint expose no
   date: those roles surface once and `seen_jobs.json` dedupes them.
@@ -59,9 +71,13 @@ Single-file Python + a CSV of targets. Keep it that way.
   Dedup via `seen_jobs.json` (keys `"Company:jobid"`).
 - Boards are fetched with `FETCH_WORKERS` threads. `_request()` retries 429/503
   and connection errors with backoff — Microsoft rate-limits fast paging.
-- Email is phone-first: one fluid column, all styles inline, preheader line,
-  44 px tap targets. Check changes in a 375 px iframe (headless Chrome ignores
-  window widths under ~500 px).
+- Email is deliberately plain (owner's call): unstyled HTML — headings,
+  numbered list, links, no CSS or colours — plus a plain-text part.
+- Finding a board for a JS-rendered careers site: open it in headless Chrome
+  (Playwright, `channel="chrome"`) and log every XHR/fetch response; the job
+  list is one of them. That found Uber (Oracle), Booking (Jibe), Snap
+  (Workday `snap`), PhonePe (SmartRecruiters `PHONEPELIMITED`), Meta (GraphQL)
+  on 2026-10-06. Playwright is a discovery tool only — fetchers use `requests`.
 
 ## Conventions
 - Single-file, dependency-light (`requests`, `pypdf` only). No web framework.
@@ -79,10 +95,13 @@ Single-file Python + a CSV of targets. Keep it that way.
   resume but can't attach it; local runs still attach.
 
 ## Known gaps / next up
-- No public careers API (rows stay `custom`): Meta, Uber (406s scripts), Shopify,
-  Booking, Revolut, Snap, Bloomberg, PhonePe, Flipkart, Zomato, Zepto, quant
-  firms and others — notes keep their LinkedIn ids. LinkedIn's own row may get
-  429/999 from CI IPs; that shows up in the email footer.
+- No public source (rows marked `broken`, reason in notes): Revolut, Clio and
+  Zepto (bot walls), Delta (WAF), Lockheed (Eightfold refuses), Zomato/Eternal,
+  Media.net, Directi, Dream11, Deel, Remote, CoinSwitch, NK, AlphaGrep,
+  HashiCorp (now IBM), plus a few non-target conglomerates. LinkedIn's own row
+  may get 429/999 from CI IPs; that shows up in the email footer.
+- Scraped-HTML fetchers (Zalando, D. E. Shaw, Citadel, Optiver, SAP, Shopify)
+  break on a redesign; they raise or return 0, and the footer names them.
 - `fetch_jobs_xml()` handles Indeed-style `<source><job>` feeds (Nutanix) —
   NOT RSS despite the `?rss=true`. Ashby boards whose posting API "is disabled"
   may just use a different org name: Mistral's is `mistral.ai`.

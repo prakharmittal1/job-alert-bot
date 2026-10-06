@@ -74,7 +74,7 @@ ROLE_KEYWORDS = [
     # Amazon/Adobe/Workday never say "software engineer": "Software Dev
     # Engineer II", "SDE-II", "Software Development Engineer 3". Without these
     # every Amazon and Adobe engineering role was invisible.
-    "software development engineer", "software dev engineer", "sde",
+    "software development engineer", "software dev engineer",
     # mid-level IC title at Adobe/Nutanix/Salesforce/Broadcom ("MTS 2")
     "member of technical staff", "ui developer", "next.js", "nextjs",
     "design system",
@@ -83,6 +83,9 @@ ROLE_KEYWORDS = [
     "développeur", "developpeur", "ingénieur logiciel", "desarrollador",
     "ingeniero de software", "ontwikkelaar", "utvecklare", "sviluppatore",
 ]
+# Short keywords that must match as whole words: "sde" is inside "Dresden".
+ROLE_TOKEN_KEYWORDS = ["sde"]
+
 # Matched as whole TOKENS, not substrings: "intern" must not eat "Internal
 # Tools" / "International Payments" (Cohere lost a Toronto full-stack role
 # that way), and "vp" must not hit "MVP".
@@ -110,6 +113,12 @@ ROLE_EXCLUDE = [
     "trainee", "junior", "entry level", "entry-level", "graduate program",
     "graduate programme", "data annotation",
 ]
+# A title naming a backend language/stack and no frontend term is a backend
+# role: "Lead Software Engineer (Java)", "Java Development Lead - VP",
+# "Senior Software Engineer - SAP ABAP". "Full Stack Java + React" stays.
+LANGUAGE_TITLE_TERMS = ["java", "c++", "c#", ".net", "dotnet", "golang", "go", "scala",
+                        "kotlin", "rust", "php", "abap", "sap", "cobol", "ruby", "python",
+                        "salesforce", "mainframe", "c/c++"]
 # Backend is off-profile, but "Software Engineer - Frontend & Backend" is a
 # full-stack role: only reject backend when no frontend term rides along.
 BACKEND_TERMS = ["backend", "back end", "back-end"]
@@ -126,6 +135,9 @@ FRONTEND_TITLE_TERMS = [
 # Software Engineer" whose descriptions are all React + TypeScript.
 EXPLICIT_TITLE_TERMS = FRONTEND_TITLE_TERMS + [
     "product engineer", "next.js", "nextjs", "graphql", "développeur",
+    # Meta's full-stack product role; its page summary is too short to judge
+    "software engineer, product", "software engineer - product",
+    "software engineer (product)", "product software engineer",
     "developpeur", "desarrollador", "ontwikkelaar", "utvecklare", "sviluppatore",
 ]
 # Strong evidence in a description: any ONE of these, or any two CORE_TERMS.
@@ -200,6 +212,14 @@ SPECIALISATION_EXCLUDE = [
 # note this is much narrower than the 6h schedule needs, so most runs send
 # nothing. Raise to 7/14/45 if the digest feels too quiet.
 MAX_AGE_DAYS = 3
+# The FIRST time a company is checked, everything it lists is new to the owner,
+# so its matches are shown regardless of age, once. Without it,
+# long-open roles at a newly added company — Meta's "Software Engineer,
+# Product" in London has been open since 2025 — would never be alerted.
+# "<Company>:__checked__" in seen_jobs.json marks it done. Boards that page
+# newest-first (Microsoft, Apple, Oracle, Goldman) only reach their own cutoff.
+BACKFILL_DAYS = 10_000   # i.e. no age limit — the board still lists the role
+CHECKED_MARK = "__checked__"
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -456,12 +476,18 @@ def _has_token(text, terms):
     return any(_token_re(term).search(t) for term in terms)
 
 
+def _role_title(title):
+    """Does the title name a role we search for at all?"""
+    return _has_any(title or "", ROLE_KEYWORDS) or _has_token(title or "", ROLE_TOKEN_KEYWORDS)
+
+
 def _role_excluded(title):
     """Level/function filter shared by matches() and the detail fetchers."""
     t = title.lower().replace("member of technical staff", "mts")
     if _has_token(t, ROLE_EXCLUDE):
         return True
-    if _has_token(t, BACKEND_TERMS) and not _has_token(t, FRONTEND_TITLE_TERMS):
+    if ((_has_token(t, BACKEND_TERMS) or _has_token(t, LANGUAGE_TITLE_TERMS))
+            and not _has_token(t, FRONTEND_TITLE_TERMS)):
         return True
     if (_has_token(t, FUNCTION_EXCLUDE)
             and not _has_token(t, ["engineer", "developer"])):
@@ -544,13 +570,17 @@ def _post(url, payload):
                     headers={**UA, "Content-Type": "application/json"})
 
 
+_DETAIL = threading.local()     # per fetch thread: widened window on a first check
+
+
 def _worth_details(title, posted=None):
     """Spend a per-posting detail request only on roles that could reach the
     digest: role-keyword title, not level/function-excluded, and fresh (or of
-    unknown age). Keeps detail-fetching boards to a handful of calls a run."""
-    if not _has_any(title or "", ROLE_KEYWORDS) or _role_excluded(title):
+    unknown age) — "fresh" meaning the backfill window on a company's first
+    check. Keeps detail-fetching boards to a handful of calls a run."""
+    if not _role_title(title) or _role_excluded(title):
         return False
-    return posted is None or is_fresh({"posted": posted})
+    return posted is None or is_fresh({"posted": posted}, getattr(_DETAIL, "max_age", None))
 
 
 def _cutoff():
@@ -597,9 +627,8 @@ def fetch_greenhouse(token):
     } for j in data.get("jobs", [])]
 
 
-def fetch_lever(token):
-    data = _get(f"https://api.lever.co/v0/postings/{token}?mode=json").json()
-    return [{
+def _lever_job(j):
+    return {
         "id": str(j.get("id")), "title": j.get("text", ""),
         # allLocations: half of Spotify's posts are "London" + "Stockholm" etc.;
         # the primary alone dropped any role whose first city was American
@@ -609,7 +638,17 @@ def fetch_lever(token):
         "url": j.get("hostedUrl", ""),
         "description": _strip_html(j.get("descriptionPlain") or j.get("description", "")),
         "posted": j.get("createdAt"),
-    } for j in data]
+    }
+
+
+def fetch_lever(token):
+    return [_lever_job(j) for j in _get(f"https://api.lever.co/v0/postings/{token}?mode=json").json()]
+
+
+def fetch_lever_grouped(url):
+    """Lever postings re-served by a company's own proxy, grouped by department
+    (Binance: /bapi/career/jobs-lever/v0/postings/binance?group=department)."""
+    return [_lever_job(p) for g in _bget(url).json() for p in g.get("postings") or []]
 
 
 def fetch_ashby(token):
@@ -766,6 +805,7 @@ def fetch_workday(host, site):
             info.get("location"), info.get("additionalLocations") or [],
             (info.get("country") or {}).get("descriptor")) or job["location"]
         job["description"] = _strip_html(info.get("jobDescription", ""))
+        job["posted"] = job["posted"] or info.get("startDate") or info.get("postedOn")
         time.sleep(0.1)
     for job in out:
         job.pop("_ext", None)
@@ -919,7 +959,10 @@ def _location_may_match(loc):
 def _jsonld_job(url):
     """schema.org JobPosting from a job page — the SEO block most career sites
     embed for Google Jobs. {} when the page has none."""
-    page = _bget(url, headers=_HTML).text
+    return _jsonld_from_html(_bget(url, headers=_HTML).text)
+
+
+def _jsonld_from_html(page):
     for block in re.findall(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>",
                             page, re.S):
         try:
@@ -1170,8 +1213,12 @@ def fetch_radancy(host):
     return out
 
 
-def fetch_jibe(host):
-    """iCIMS "Jibe" career sites (Docusign) — /api/jobs is what the site renders."""
+def fetch_jibe(token):
+    """iCIMS "Jibe" career sites (Docusign, GitHub, Booking, Costco) — /api/jobs
+    is what the site renders. token = host[/path-prefix]; job pages live under
+    /careers-home/jobs/ unless the prefix says otherwise (Booking: /booking)."""
+    host, _, prefix = token.partition("/")
+    prefix = prefix or "careers-home"
     out, page = [], 1
     while page <= 20:
         d = _bget(f"https://{host}/api/jobs?page={page}&limit=100"
@@ -1183,7 +1230,7 @@ def fetch_jibe(host):
                 "id": str(j.get("req_id") or j.get("slug")),
                 "title": j.get("title", ""),
                 "location": j.get("full_location") or j.get("location_name") or "",
-                "url": f"https://{host}/careers-home/jobs/{j.get('slug')}",
+                "url": f"https://{host}/{prefix}/jobs/{j.get('slug')}",
                 "description": _strip_html(" ".join(filter(None, (
                     j.get("description"), j.get("qualifications"), j.get("responsibilities"))))),
                 "posted": j.get("posted_date") or j.get("create_date"),
@@ -1506,6 +1553,312 @@ def fetch_teamtailor(slug):
     return out
 
 
+# --- Big-company career sites found 2026-10-06 by opening each careers page in
+# a real browser and reading its network calls. Each replays the page's OWN
+# request; a site redesign breaks one quietly, so failures go in the email.
+
+_NAV = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "sec-fetch-mode": "navigate", "sec-fetch-dest": "document",
+        "sec-fetch-site": "none", "upgrade-insecure-requests": "1"}
+
+
+def _json_list_location(raw):
+    """TurboHire/Navi send locations as a JSON string: '[{"Address": "..."}]'."""
+    try:
+        items = json.loads(raw) if isinstance(raw, str) else (raw or [])
+    except ValueError:
+        return raw or ""
+    return _join_locations([(x or {}).get("Address") for x in items if isinstance(x, dict)])
+
+
+def fetch_meta(_token=None):
+    """metacareers.com's own GraphQL call (CareersJobSearchResultsV2DataQuery),
+    replayed with the anonymous `lsd` token its job-search page hands out.
+    ~1,100 roles in one response; dates come from each candidate's job page.
+    The doc_id changes when Meta redeploys — that shows in the email footer."""
+    s = requests.Session()
+    s.headers.update({"User-Agent": BROWSER_UA["User-Agent"], "Accept-Language": "en-US,en;q=0.9"})
+    page = s.get("https://www.metacareers.com/jobsearch/", headers=_NAV, timeout=REQUEST_TIMEOUT).text
+    lsd = re.search(r'"LSD",\[\],\{"token":"([^"]+)"', page).group(1)
+    name = "CareersJobSearchResultsV2DataQuery"
+    variables = {"search_input": {"q": None, "divisions": [], "offices": [], "roles": [],
+                                  "leadership_levels": [], "saved_jobs": [], "saved_searches": [],
+                                  "sub_teams": [], "teams": [], "is_leadership": False,
+                                  "is_remote_only": False, "sort_by_new": True, "results_per_page": None},
+                 "viewasUserID": None, "isLoggedIn": False}
+    r = s.post("https://www.metacareers.com/graphql", timeout=REQUEST_TIMEOUT * 2, data={
+        "av": "0", "__user": "0", "__a": "1", "__comet_req": "31", "lsd": lsd,
+        "fb_api_caller_class": "RelayModern", "fb_api_req_friendly_name": name,
+        "variables": json.dumps(variables), "server_timestamps": "true",
+        "doc_id": "27129360303422352"}, headers={
+        "x-fb-lsd": lsd, "x-fb-friendly-name": name, "x-asbd-id": "359341",
+        "Origin": "https://www.metacareers.com", "Referer": "https://www.metacareers.com/jobsearch/",
+        "Content-Type": "application/x-www-form-urlencoded", "Accept": "*/*",
+        "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty"})
+    r.raise_for_status()
+    rows = json.loads(r.text.split("\n")[0])["data"]["job_search_with_featured_jobs_v2"]["all_jobs"]
+    out = [{"id": str(j["id"]), "title": j.get("title", ""),
+            "location": _join_locations(j.get("locations") or []),
+            "url": f"https://www.metacareers.com/jobs/{j['id']}/",
+            "description": "", "posted": None} for j in rows]
+    for job in out:
+        if _worth_details(job["title"]) and _location_may_match(job["location"]):
+            try:
+                d = _jsonld_from_html(s.get(job["url"], headers=_NAV, timeout=REQUEST_TIMEOUT).text)
+            except Exception:
+                continue
+            job["posted"] = d.get("datePosted")
+            job["description"] = _strip_html(d.get("description", ""))
+            time.sleep(0.2)
+    return out
+
+
+def fetch_shopify(_token=None):
+    """shopify.com/careers ships its whole job list inside the page's Remix
+    turbo-stream: one flat JSON array where objects point at other entries by
+    index ({"_12": 13} = key arr[12], value arr[13])."""
+    page = _bget("https://www.shopify.com/careers", headers=_HTML).text
+    chunks = re.findall(r'streamController\.enqueue\((".*?")\);', page, re.S)
+    arr = json.loads("".join(json.loads(c) for c in chunks).split("\n")[0])
+
+    def resolve(i, depth=0):
+        if not isinstance(i, int) or i < 0 or i >= len(arr):
+            return None
+        v = arr[i]
+        if depth > 8:
+            return v
+        if isinstance(v, dict):
+            return {arr[int(k[1:])]: resolve(x, depth + 1) for k, x in v.items()}
+        if isinstance(v, list):
+            return [resolve(x, depth + 1) for x in v]
+        return v
+
+    out = []
+    for p in resolve(arr.index("jobPostingsWithJobs") + 1) or []:
+        jp = (p or {}).get("jobPosting") or {}
+        if not jp.get("id") or jp.get("isListed") is False:
+            continue
+        out.append({
+            "id": jp["id"], "title": jp.get("title", ""),
+            "location": _join_locations(jp.get("locationName"),
+                                        "Remote" if jp.get("workplaceType") == "Remote" else ""),
+            "url": jp.get("externalLink") or f"https://www.shopify.com/careers?ashby_jid={jp['id']}",
+            "description": "", "posted": jp.get("publishedDate"),
+        })
+    return out
+
+
+def fetch_sap(_token=None):
+    """jobs.sap.com (SmartRecruiters behind a Next.js site) embeds each results
+    page's jobs as JSON in the HTML: 12 a page, newest first."""
+    out, seen, page, pages = [], set(), 1, 1
+    while page <= min(pages, 40):
+        h = _bget(f"https://jobs.sap.com/en/jobs/?page={page}", headers=_HTML).text.replace('\\"', '"')
+        m = re.search(r'"totalPages":(\d+)', h)
+        pages = int(m.group(1)) if m else page
+        for jid, body in re.findall(r'\{"id":"(\d{12,})",("title".*?)\}', h):
+            if jid in seen:
+                continue
+            seen.add(jid)
+            f = dict(re.findall(r'"(\w+)":"((?:[^"\\]|\\.)*)"', body))
+            text = lambda k: json.loads(f'"{f.get(k, "")}"')
+            out.append({
+                "id": jid, "title": text("title"),
+                "location": _join_locations(text("locations"),
+                                            "Remote" if f.get("workPattern") == "Remote" else ""),
+                "url": "https://jobs.sap.com" + text("url"),
+                "description": "", "posted": f.get("displayDate"),
+            })
+        page += 1
+    return out
+
+
+def fetch_zoho_recruit(source):
+    """Zoho Recruit career sites' public Job_Openings JSON. token = a careers
+    host (careers.zohocorp.com) or the full URL of a company's proxy of the same
+    data (Quadeye: www.quadeye.com/api/zoho-recruit/job-openings)."""
+    url = source if source.startswith("http") else (
+        f"https://{source}/recruit/v2/public/Job_Openings?pagename=Careers&source=CareerSite"
+        "&extra_fields=%5B%22Remote_Job%22%2C%22Job_Description%22%5D")
+    out = []
+    for j in _bget(url).json().get("data") or []:
+        where = ", ".join(x for x in (j.get("City"), j.get("State"),
+                                       j.get("Country1") or j.get("Country")) if x)
+        out.append({
+            "id": str(j.get("id")),
+            "title": j.get("Posting_Title") or j.get("Job_Opening_Name") or "",
+            "location": _join_locations(where, "Remote" if j.get("Remote_Job") else ""),
+            "url": j.get("$url") or url,
+            "description": _strip_html(j.get("Job_Description") or ""),
+            "posted": j.get("Date_Opened") or j.get("Created_Time"),
+        })
+    return out
+
+
+def fetch_turbohire(token):
+    """TurboHire career pages (Flipkart): an anonymous token, then the same
+    filteredjobs POST the page makes. token = "<sub>.turbohire.co/<orgId>"."""
+    host, org = token.split("/", 1)
+    origin = {"Origin": f"https://{host}", "Referer": f"https://{host}/"}
+    tok = _bget("https://api.turbohire.co/api/token/noauth", headers=origin).json()["access_token"]
+    blank = {"Value": None, "FilterType": 0}
+    body = {"SortByV2": {"Key": "PostedDate", "Order": 2}, "BunitIds": blank, "Experience": blank,
+            "JobTypes": blank, "JobTypeV2": blank, "Locations": blank, "CreatedDate": blank,
+            "Compensation": blank, "Skills": blank, "Keyword": "", "ClientIds": blank,
+            "Department": "", "CustomFields": {}}
+    d = _bpost(f"https://api.turbohire.co/api/careerpagev2/filteredjobs?orgId={org}&pageType=0",
+               body, headers={**origin, "Authorization": f"Bearer {tok}"}).json()
+    return [{"id": j.get("JobId"), "title": j.get("JobTitle", ""),
+             "location": _json_list_location(j.get("Location")),
+             "url": f"https://{host}/job/publicjobs/{j.get('JobId')}",
+             "description": _strip_html(j.get("JobDescV2") or ""),
+             "posted": j.get("PublishedDate") or j.get("UpdatedDate")} for j in d.get("Result") or []]
+
+
+def fetch_navi(_token=None):
+    """navi.com/api/careers/jobs — Navi's own proxy of its TurboHire board."""
+    return [{"id": j.get("JobId"), "title": j.get("JobTitle", ""),
+             "location": _json_list_location(j.get("Location")),
+             "url": j.get("ApplyUrl") or "https://navi.com/careers/jobs",
+             "description": _strip_html(j.get("JobDescription") or ""),
+             "posted": j.get("PublishedDate") or j.get("CreatedDate")}
+            for j in _bget("https://navi.com/api/careers/jobs").json().get("Jobs") or []]
+
+
+def fetch_avature_rss(base):
+    """Avature career sites publish an RSS feed of the newest 20 postings
+    (Bloomberg; its main site sits behind a bot wall, the feed doesn't).
+    The feed has no location, so candidates' job pages are read for it; until
+    then the location is "Location unknown", which the gate rejects."""
+    root = ET.fromstring(_bget(f"https://{base}/SearchJobs/feed/",
+                               headers={"Accept": "application/rss+xml"}).content)
+    out = []
+    for it in root.iter("item"):
+        link = it.findtext("link") or ""
+        out.append({"id": link.rstrip("/").split("/")[-1], "title": (it.findtext("title") or "").strip(),
+                    "location": "Location unknown", "url": link, "description": "",
+                    "posted": it.findtext("pubDate")})
+    for job in out:
+        if _worth_details(job["title"], job["posted"]):
+            try:
+                page = _bget(job["url"], headers=_HTML).text
+            except Exception:
+                continue
+            fields = dict(re.findall(r'field__label">\s*([^<]+?)\s*</div>\s*<div class="[^"]*field__value">'
+                                     r'(.*?)</div>', page, re.S))
+            job["location"] = _strip_html(fields.get("Location", "")) or job["location"]
+            m = re.search(r'"schemaField_3_305":"(.*?)","', page)
+            job["description"] = _strip_html(json.loads(f'"{m.group(1)}"')) if m else ""
+            time.sleep(0.2)
+    return out
+
+
+def fetch_zalando(_token=None):
+    """jobs.zalando.com renders 15 job cards per page server-side."""
+    out, seen = [], set()
+    for page in range(1, 41):
+        h = _bget(f"https://jobs.zalando.com/en/jobs?page={page}", headers=_HTML).text
+        cards = re.findall(r'<a href="(/en/jobs/(\d+)-[^"]+)"><article.*?<h2[^>]*>(.*?)</h2>(.*?)</article>',
+                           h, re.S)
+        fresh = [c for c in cards if c[1] not in seen]
+        if not fresh:
+            break
+        for href, jid, title, rest in fresh:
+            seen.add(jid)
+            bits = [b for b in (_strip_html(x) for x in re.split(r"<[^>]+>", rest)) if b and b != "View job"]
+            out.append({"id": jid, "title": _strip_html(title),
+                        "location": bits[1] if len(bits) > 1 else "",
+                        "url": f"https://jobs.zalando.com{href}", "description": "", "posted": None})
+        time.sleep(0.3)
+    # Cards have no description, so generic titles ("Senior Software Engineer –
+    # SAP ABAP") would sail through the smart gate; read candidates' pages.
+    for job in out:
+        if _worth_details(job["title"]) and _location_may_match(job["location"]):
+            try:
+                page = _bget(job["url"], headers=_HTML).text
+            except Exception:
+                continue
+            job["description"] = _strip_html(" ".join(re.findall(r"<(?:p|li)[^>]*>(.*?)</(?:p|li)>", page, re.S)))
+            time.sleep(0.2)
+    return out
+
+
+_DESHAW_CITIES = {"BLR": "Bengaluru, India", "GGM": "Gurugram, India", "HYD": "Hyderabad, India"}
+
+
+def fetch_deshaw(page_url):
+    """D. E. Shaw lists every opening in its careers page HTML — the US site
+    (deshaw.com/careers/choose-your-path) and the India one
+    (deshawindia.com/careers, locations as BLR / GGM / HYD codes)."""
+    url = page_url if page_url.startswith("http") else f"https://{page_url}"
+    base = "https://" + urlparse(url).netloc
+    h = _bget(url, headers=_NAV).text
+    out = []
+    for jid, block in re.findall(r'<div class="job" data-job-id="(\d+)">(.*?)</a>', h, re.S):
+        href = re.search(r'href="(/careers/[^"]+)"', block)
+        name = re.search(r'class="job-display-name">([^<]+)<', block)
+        loc = re.search(r'class="location">([^<]*)<', block)
+        blurb = re.search(r'job-display-name">[^<]+</span><span>(.*?)</span>', block, re.S)
+        if href and name:
+            where = _strip_html(loc.group(1)) if loc else ""
+            where = _join_locations([_DESHAW_CITIES.get(c, c) for c in where.split("/")])
+            out.append({"id": jid, "title": _strip_html(name.group(1)), "location": where,
+                        "url": base + href.group(1),
+                        "description": _strip_html(blurb.group(1)) if blurb else "", "posted": None})
+    return out
+
+
+def fetch_optiver(_token=None):
+    """optiver.com/join-us/jobs publishes its current openings as a schema.org
+    ItemList; the city is a path segment of each job URL."""
+    h = _bget("https://www.optiver.com/join-us/jobs/", headers=_NAV).text
+    out = []
+    for name, url in re.findall(r'"@type":"ListItem","name":"([^"]+)","url":"([^"]+)"', h):
+        parts = [p for p in url.split("/") if p]
+        city = parts[3].replace("-", " ").title() if len(parts) > 4 else ""
+        out.append({"id": parts[-1], "title": html.unescape(name).strip(), "location": city,
+                    "url": "https://www.optiver.com" + url, "description": "", "posted": None})
+    return out
+
+
+def fetch_citadel(host):
+    """Citadel / Citadel Securities careers lists (10 cards a page, server-
+    rendered; plain requests get a stub page, full browser headers get it)."""
+    out, seen = [], set()
+    for page in range(1, 21):
+        try:
+            h = _bget(f"https://{host}/careers/open-opportunities/"
+                      + (f"?page={page}" if page > 1 else ""), headers=_NAV).text
+        except requests.HTTPError:
+            if page == 1:
+                raise
+            break       # later pages load over admin-ajax; page 1 = newest 10
+        cards = re.findall(r'class="careers-listing-card[^"]*"\s+href="([^"]+)".*?<h2[^>]*>(.*?)</h2>'
+                           r'.*?careers-listing-card__location">\s*(.*?)\s*</div>', h, re.S)
+        fresh = [c for c in cards if c[0] not in seen]
+        if not fresh:
+            break
+        for url, title, loc in fresh:
+            seen.add(url)
+            out.append({"id": url.rstrip("/").split("/")[-1], "title": _strip_html(title),
+                        "location": _strip_html(loc), "url": url, "description": "", "posted": None})
+        time.sleep(0.3)
+    return out
+
+
+def fetch_zerodha(_token=None):
+    """careers.zerodha.com/api/jobs — Zerodha's own (rarely non-empty) list."""
+    out = []
+    for j in _bget("https://careers.zerodha.com/api/jobs").json().get("data") or []:
+        title = j.get("title") or j.get("name") or j.get("position") or ""
+        out.append({"id": str(j.get("id") or j.get("slug") or title), "title": title,
+                    "location": j.get("location") or "Bengaluru, India",
+                    "url": "https://careers.zerodha.com/#job-openings",
+                    "description": _strip_html(j.get("description") or ""),
+                    "posted": j.get("created_at") or j.get("updated_at")})
+    return out
+
+
 ATS_FETCHERS = {
     "greenhouse": fetch_greenhouse, "lever": fetch_lever, "ashby": fetch_ashby,
     "smartrecruiters": fetch_smartrecruiters, "workable": fetch_workable,
@@ -1517,12 +1870,18 @@ ATS_FETCHERS = {
     "pinpoint": fetch_pinpoint, "recruitee": fetch_recruitee,
     "bamboohr": fetch_bamboohr, "teamtailor": fetch_teamtailor,
     "linkedin": fetch_linkedin,
+    "lever_grouped": fetch_lever_grouped, "zoho_recruit": fetch_zoho_recruit,
+    "turbohire": fetch_turbohire, "avature_rss": fetch_avature_rss,
+    "citadel": fetch_citadel, "deshaw": fetch_deshaw,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
                    "google": fetch_google, "deepmind": fetch_deepmind,
                    "microsoft": fetch_microsoft, "apple": fetch_apple,
-                   "tiktok": fetch_tiktok, "goldman": fetch_goldman}
+                   "tiktok": fetch_tiktok, "goldman": fetch_goldman,
+                   "meta": fetch_meta, "shopify": fetch_shopify, "sap": fetch_sap,
+                   "navi": fetch_navi, "zalando": fetch_zalando,
+                   "optiver": fetch_optiver, "zerodha": fetch_zerodha}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
@@ -1648,7 +2007,7 @@ def boilerplate_terms(jobs, share=0.5, min_jobs=10):
     gate. Measured on the company's GENERIC engineering titles only (the posts
     the gate judges), so a frontend company's real stack isn't discounted."""
     descs = [_desc_text(j["description"]) for j in jobs
-             if j.get("description") and _has_any(j.get("title") or "", ROLE_KEYWORDS)
+             if j.get("description") and _role_title(j.get("title"))
              and not _has_token(j.get("title") or "", EXPLICIT_TITLE_TERMS)]
     if len(descs) < min_jobs:
         return frozenset()
@@ -1760,19 +2119,19 @@ def age_days(job):
     return (datetime.now(timezone.utc) - dt).days
 
 
-def is_fresh(job):
+def is_fresh(job, max_age=None):
     age = age_days(job)
-    return True if age is None else age <= MAX_AGE_DAYS
+    return True if age is None else age <= (max_age or MAX_AGE_DAYS)
 
 
-def matches(job, boilerplate=frozenset()):
+def matches(job, boilerplate=frozenset(), max_age=None):
     job["title"] = title = (job["title"] or "").strip()
     desc = job["description"] or ""
     blob = f"{title} {desc}"
     job["location"] = job["location"] or ""      # one None used to crash the run
     loc = job["location"].lower()
 
-    if not _has_any(title, ROLE_KEYWORDS):
+    if not _role_title(title):
         return False
     if _role_excluded(title):
         return False
@@ -1786,7 +2145,7 @@ def matches(job, boilerplate=frozenset()):
         return False
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
         return False
-    if not is_fresh(job):
+    if not is_fresh(job, max_age):
         return False
     if desc and experience_out_of_reach(desc):
         return False
@@ -1856,9 +2215,6 @@ PRETTY_SKILLS = {
     "frontend": "Frontend", "tailwind": "Tailwind", "vite": "Vite",
     "apollo": "Apollo", "postgresql": "PostgreSQL", "postgres": "Postgres",
 }
-REGION_FLAGS = {"india": "🇮🇳", "canada": "🇨🇦", "eu": "🇪🇺", "apac": "🌏",
-                "uae": "🇦🇪", "remote": "🌍", "default": "📍"}
-
 
 def explain_match(job):
     """The LinkedIn-style "why you're seeing this": profile skills the posting
@@ -1927,27 +2283,19 @@ def _digest_sections(new_matches):
 
 
 def render_text(sections, total):
-    lines = [f"{total} new matching role(s)\n"]
+    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
+    lines = [f"{total} new role{'s' if total != 1 else ''} — {counts}", ""]
     for region, items in sections:
-        rel = RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])
-        lines.append(f"=== {REGION_LABELS.get(region, region).upper()} ({len(items)}) "
-                     f"— use {Path(rel).name} ===")
-        for m in items:
-            why = m["why"]
-            star = " ★ REFERRAL" if m.get("referral") else ""
-            lines.append(f"- {m['title']} — {m['company']}{star}")
-            meta = [_short_locations(m["locations"]), _age_label(m["age"])]
-            if why["level"]:
-                meta.append(why["level"])
-            if why["years"] is not None:
-                meta.append(f"{why['years']}+ yrs" + (" ✓" if why["years_ok"] else ""))
-            lines.append("  " + " · ".join(x for x in meta if x))
-            if why["skills"]:
-                lines.append(f"  Matches: {', '.join(why['skills'])}"
-                             + (f"  ({why['skill_hits']}/{why['skill_total']} skills)"
-                                if why["skill_total"] else ""))
-            lines.append(f"  {m['url']}")
-        lines.append("")
+        rel = Path(RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])).name
+        lines += [f"{REGION_LABELS.get(region, region).upper()} ({len(items)}) — resume: {rel}", ""]
+        for n, m in enumerate(items, 1):
+            star = "  ★ referral" if m.get("referral") else ""
+            lines.append(f"{n}. {m['title']} — {m['company']}{star}")
+            lines.append(f"   {_meta_line(m)}")
+            if m["why"]["skills"]:
+                lines.append(f"   Matches: {', '.join(m['why']['skills'])}")
+            lines.append(f"   {m['url']}")
+            lines.append("")
     return "\n".join(lines)
 
 
@@ -1955,130 +2303,54 @@ EMAIL_CARDS_PER_REGION = 10    # full cards; the rest of a region become one-lin
 EMAIL_MAX_BYTES = 90_000       # Gmail clips bodies over ~102 KB — overflow goes
                                # to the attached full digest instead
 
-# Phone-first: one fluid column, every style inline (the Gmail app drops <head>
-# CSS for some account types, Outlook ignores classes), tap targets >= 44 px.
-_C = {"bg": "#f4f2ee", "card": "#ffffff", "line": "#e3e0da", "ink": "#1f2328",
-      "muted": "#5f6b76", "brand": "#0a66c2"}
-_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-_PILL = {"plain": ("#eef0f2", "#3d4852"), "good": ("#e7f5ec", "#137333"),
-         "brand": ("#e8f1fb", "#0a66c2"), "gold": ("#fff3cc", "#7a5a00")}
-
-
-def _pill(text, kind="plain"):
-    bg, fg = _PILL[kind]
-    return (f'<span style="display:inline-block;margin:0 6px 6px 0;padding:3px 9px;border-radius:12px;'
-            f'background:{bg};color:{fg};font-size:12px;line-height:16px;font-weight:600;">{text}</span>')
-
-
-def _card_html(m):
-    esc, why = html.escape, m["why"]
-    url = esc(m["url"], quote=True)
-    pills = []
-    if m.get("referral"):
-        pills.append(_pill("★ Referral", "gold"))
+def _meta_line(m):
+    """'Bengaluru, India · today · Senior · 5+ yrs (in range) · 8/10 skills'"""
+    why = m["why"]
+    bits = [_short_locations(m["locations"], 2), _age_label(m["age"])]
     if why["level"]:
-        pills.append(_pill(esc(why["level"]), "brand"))
+        bits.append(why["level"])
     if why["years"] is not None:
-        ok = why["years_ok"]
-        pills.append(_pill(f'{why["years"]}+ yrs{" ✓" if ok else ""}', "good" if ok else "plain"))
-    if why["skill_total"] >= 3:        # below that the posting had no real description
-        pills.append(_pill(f'{why["skill_hits"]}/{why["skill_total"]} skills',
-                           "good" if why["skill_hits"] >= 3 else "plain"))
+        bits.append(f"{why['years']}+ yrs" + (" (in range)" if why["years_ok"] else ""))
+    if why["skill_total"] >= 3:          # below that the posting had no real description
+        bits.append(f"{why['skill_hits']}/{why['skill_total']} skills")
     if m.get("count", 1) > 1:
-        pills.append(_pill(f'{m["count"]} postings'))
-    skills = (f'<div style="margin:8px 0 2px;font-size:14px;line-height:20px;color:{_C["ink"]};">'
-              f'<span style="color:{_C["muted"]};">Matches</span> {esc(" · ".join(why["skills"]))}</div>'
-              if why["skills"] else "")
-    where = esc(_short_locations(m["locations"], 2))
-    return (
-        f'<div style="background:{_C["card"]};border:1px solid {_C["line"]};border-radius:12px;'
-        f'padding:16px;margin:0 0 12px;">'
-        f'<div style="font-size:13px;line-height:18px;font-weight:700;color:{_C["muted"]};'
-        f'text-transform:uppercase;letter-spacing:.3px;">{esc(m["company"])}</div>'
-        f'<a href="{url}" style="display:block;margin:4px 0 6px;font-size:18px;line-height:24px;'
-        f'font-weight:700;color:{_C["ink"]};text-decoration:none;">{esc(m["title"])}</a>'
-        f'<div style="font-size:14px;line-height:20px;color:{_C["muted"]};">📍 {where}'
-        f' &nbsp;·&nbsp; {_age_label(m["age"])}</div>{skills}'
-        f'<div style="margin-top:10px;">{"".join(pills)}</div>'
-        f'<a href="{url}" style="display:block;margin-top:6px;padding:12px 0;border-radius:8px;'
-        f'background:#e8f1fb;color:{_C["brand"]};text-align:center;font-size:15px;font-weight:700;'
-        f'text-decoration:none;">View job description →</a></div>')
-
-
-def _line_html(m):
-    esc = html.escape
-    star = " ★" if m.get("referral") else ""
-    return (f'<a href="{esc(m["url"], quote=True)}" style="display:block;padding:12px 4px;'
-            f'border-bottom:1px solid {_C["line"]};text-decoration:none;">'
-            f'<span style="display:block;font-size:15px;line-height:21px;font-weight:600;'
-            f'color:{_C["brand"]};">{esc(m["title"])}{star}</span>'
-            f'<span style="display:block;font-size:13px;line-height:18px;color:{_C["muted"]};">'
-            f'{esc(m["company"])} · {esc(_short_locations(m["locations"], 1))} · '
-            f'{_age_label(m["age"])}</span></a>')
-
-
-def _preheader(sections, total):
-    """The grey preview line under the subject in the phone inbox."""
-    first = next((items[0] for _, items in sections if items), None)
-    lead = f'{first["company"]} — {first["title"]}' if first else ""
-    more = f" + {total - 1} more" if total > 1 else ""
-    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
-    return f"{lead}{more} · {counts}"
+        bits.append(f"{m['count']} postings")
+    return " · ".join(b for b in bits if b)
 
 
 def render_html(sections, total, boards, cards_per_region=EMAIL_CARDS_PER_REGION,
                 max_bytes=None, notes=()):
-    """Phone-first digest. Returns (html, n_left_out). Top roles per region get
-    full cards, the rest one-liners; past max_bytes the remainder is left for
-    the attached full digest so Gmail never clips the email."""
+    """Plain HTML — headings, numbered lists, links; no CSS or colours, so it
+    reads the same in every mail client. Returns (html, n_left_out); past
+    max_bytes the rest is left to the attached full digest (Gmail clips ~102 KB).
+    cards_per_region is kept for the caller's API; every role is one list item."""
     esc = html.escape
-    summary = "".join(_pill(f"{REGION_FLAGS.get(r, '')} {esc(REGION_LABELS.get(r, r))} {len(items)}")
-                      for r, items in sections)
-    head = (
-        f'<!doctype html><html><head><meta charset="utf-8">'
-        f'<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">'
-        f'</head><body style="margin:0;padding:0;background:{_C["bg"]};">'
-        f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">'
-        f'{esc(_preheader(sections, total))}</div>'
-        f'<div style="max-width:600px;margin:0 auto;padding:20px 14px 28px;font-family:{_FONT};'
-        f'color:{_C["ink"]};">'
-        f'<div style="font-size:26px;line-height:32px;font-weight:800;">{total} new '
-        f'role{"s" if total != 1 else ""}</div>'
-        f'<div style="margin:4px 0 12px;font-size:14px;color:{_C["muted"]};">'
-        f'{datetime.now().strftime("%A %d %b, %H:%M")} · best fit first</div>'
-        f'<div>{summary}</div>')
-    parts, size, left_out = [head], len(head), 0
+    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
+    parts = [f"<html><body><h2>{total} new role{'s' if total != 1 else ''}</h2>"
+             f"<p>{esc(counts)}<br>{datetime.now().strftime('%A %d %b, %H:%M')} · best fit first</p>"]
+    size, left_out = len(parts[0]), 0
     for region, items in sections:
         rel = Path(RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])).name
-        block = [
-            f'<div style="margin:26px 0 12px;padding-top:4px;">'
-            f'<div style="font-size:20px;line-height:26px;font-weight:800;">'
-            f'{REGION_FLAGS.get(region, "")} {esc(REGION_LABELS.get(region, region))} '
-            f'<span style="font-weight:600;color:{_C["muted"]};">· {len(items)}</span></div>'
-            f'<div style="font-size:13px;color:{_C["muted"]};margin-top:2px;">Attach '
-            f'<b style="color:{_C["ink"]};">{esc(rel)}</b></div></div>']
-        lines_open = False
+        head = (f"<h3>{esc(REGION_LABELS.get(region, region))} ({len(items)})</h3>"
+                f"<p>Resume: {esc(rel)}</p><ol>")
+        parts.append(head)
+        size += len(head)
         for i, m in enumerate(items):
-            if i == cards_per_region:
-                block.append(f'<div style="background:{_C["card"]};border:1px solid {_C["line"]};'
-                             f'border-radius:12px;padding:2px 12px;margin:0 0 12px;">')
-                lines_open = True
-            piece = _card_html(m) if i < cards_per_region else _line_html(m)
-            if max_bytes and size + len(piece) > max_bytes:
+            star = " ★ referral" if m.get("referral") else ""
+            skills = (f"<br>Matches: {esc(', '.join(m['why']['skills']))}" if m["why"]["skills"] else "")
+            item = (f'<li><a href="{esc(m["url"], quote=True)}"><b>{esc(m["title"])}</b></a> — '
+                    f'{esc(m["company"])}{star}<br>{esc(_meta_line(m))}{skills}<br><br></li>')
+            if max_bytes and size + len(item) > max_bytes:
                 left_out += len(items) - i
                 break
-            block.append(piece)
-            size += len(piece)
-        if lines_open:
-            block.append("</div>")
-        parts += block
+            parts.append(item)
+            size += len(item)
+        parts.append("</ol>")
     foot = [f"Checked {boards} career boards. Links open the job description, not the apply form."]
     if left_out:
         foot.append(f"{left_out} more roles are in the attached full digest.")
     foot += [esc(n) for n in notes]
-    parts.append(f'<div style="margin-top:22px;font-size:12px;line-height:18px;color:{_C["muted"]};">'
-                 + "<br>".join(foot) + "</div></div></body></html>")
+    parts.append("<hr><p>" + "<br>".join(foot) + "</p></body></html>")
     return "".join(parts), left_out
 
 
@@ -2131,13 +2403,16 @@ def send_email(new_matches, boards=0, notes=()):
 # Main
 # --------------------------------------------------------------------------- #
 
-def _fetch_row(row):
+def _fetch_row(row, first_check=False):
     t0 = time.time()
+    _DETAIL.max_age = BACKFILL_DAYS if first_check else None
     try:
         jobs = fetch_for_row(row)
     except Exception as e:
         print(f"  ✗ {row['company']}: {e}", flush=True)
         return row, [], e
+    finally:
+        _DETAIL.max_age = None
     print(f"  ✓ {row['company']}: {len(jobs)} postings ({time.time() - t0:.0f}s)", flush=True)
     time.sleep(POLITE_DELAY)     # per worker, between boards
     return row, jobs, None
@@ -2153,8 +2428,9 @@ def main():
     # Boards are independent hosts, so fetch them concurrently — sequential
     # took ~10 min once the self-hosted boards (Microsoft pages 10 at a time)
     # joined. Results are still processed in CSV order.
+    known = {k.split(":", 1)[0] for k in seen}
     with ThreadPoolExecutor(FETCH_WORKERS) as pool:
-        results = list(pool.map(_fetch_row, companies))
+        results = list(pool.map(lambda r: _fetch_row(r, r["company"] not in known), companies))
     # A source that errors is named in the email, so a broken fetcher is
     # noticed instead of silently shrinking the digest.
     notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
@@ -2162,9 +2438,12 @@ def main():
 
     for row, jobs, err in results:
         boilerplate = boilerplate_terms(jobs)
+        window = None if row["company"] in known else BACKFILL_DAYS
+        if not err:
+            seen.add(f"{row['company']}:{CHECKED_MARK}")
         for j in jobs:
             company = row["company"]
-            if not matches(j, boilerplate):
+            if not matches(j, boilerplate, window):
                 continue
             key = f"{company}:{j['id']}"
             if key in seen:
