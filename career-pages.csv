@@ -1,7 +1,7 @@
 company,tier,region,careers_url,ats,token,confidence,notes
 AlphaGrep,0-quant,India,https://www.alpha-grep.com/careers/,detect,alphagrep,verify,domain unverified
 Binance,0-quant,Remote,https://www.binance.com/en/careers/job-openings,lever_grouped,https://www.binance.com/bapi/career/jobs-lever/v0/postings/binance?group=department&mode=json,ok,Binance's own proxy of its Lever board; verified 2026-10-06 (316 postings)
-Citadel Securities,0-quant,India/Global,https://www.citadelsecurities.com/careers/open-opportunities/,citadel,www.citadelsecurities.com,ok,Server-rendered cards (page 1 = newest 10; rest via admin-ajax); verified 2026-10-06
+Citadel Securities,0-quant,India/Global,https://www.citadelsecurities.com/careers/open-opportunities/,custom,www.citadelsecurities.com,broken,Works from a home connection but 403s GitHub Actions IPs (no external ATS behind it) - disabled 2026-10-06; fetch_citadel('www.citadelsecurities.com') if run locally
 CoinSwitch,0-quant,India,https://coinswitch.co/in/careers,custom,coinswitch,broken,No public source as of 2026-10-06 (browser network capture): Recruiterflow board renders client-side; no public API found
 D.E. Shaw,0-quant,India,https://www.deshaw.com/careers/choose-your-path,deshaw,www.deshaw.com/careers/choose-your-path,ok,All openings in page HTML; fetch_deshaw(); verified 2026-10-06 (97)
 Graviton Research Capital,0-quant,India,https://boards.greenhouse.io/gravitonresearchcapital,greenhouse,gravitonresearchcapital,ok,Verified 2026-10-06 (19 postings; 14 in India/Canada/EU)
@@ -39,7 +39,7 @@ ServiceNow,1-india-global,India,https://careers.servicenow.com/jobs/,smartrecrui
 Snowflake,1-india-global,India/Canada/EU,https://jobs.ashbyhq.com/snowflake,ashby,snowflake,ok,Verified 2026-10-06 (348 postings; 88 in India/Canada/EU); was broken (moved off Workday)
 Stripe,1-india-global,India/EU/Remote,https://stripe.com/jobs/search,greenhouse,stripe,high,Greenhouse (verified)
 Uber,1-india-global,India/EU/Canada,https://jobs.uber.com/en/,oracle,iaziqy.fa.ocs.oraclecloud.com/UberCareers,ok,"jobs.uber.com runs on Oracle Recruiting Cloud; verified 2026-10-06 (newest-first, 75 in window)"
-VMware,1-india-global,India,https://careers.broadcom.com/,workday,broadcom,broken,Returns 0 postings as of 2026-08-15: folded into Broadcom row
+VMware,1-india-global,India,https://careers.broadcom.com/,workday,broadcom,broken,Folded into Broadcom - covered by the Broadcom row
 Atlan,2-india-startup,India/Remote,https://atlan.com/careers/,ashby,atlan,ok,Verified 2026-08-03
 CRED,2-india-startup,India,https://jobs.lever.co/cred,lever,cred,ok,Verified 2026-10-06 (8 postings; 8 in India/Canada/EU)
 Flipkart,2-india-startup,India,https://www.flipkartcareers.com/,turbohire,flipkart.turbohire.co/4d757ba0-3d57-448a-b82c-238ed87ac90f,ok,TurboHire career page (anonymous token + filteredjobs); verified 2026-10-06 (7 postings)
@@ -49,7 +49,7 @@ Hasura,2-india-startup,India/Remote,https://jobs.gem.com/promptql,gem,promptql,o
 HighRadius,2-india-startup,India,https://boards.greenhouse.io/highradius,greenhouse,highradius,ok,Verified 2026-08-15 (76 postings)
 Krutrim,2-india-startup,India,https://www.olakrutrim.com/careers,custom,krutrim,broken,No public source as of 2026-10-06 (browser network capture): careers site unreachable (connection refused)
 Meesho,2-india-startup,India,https://www.meesho.io/jobs,lever,meesho,med,Lever
-Navi,2-india-startup,India,https://navi.com/careers/jobs,custom,navi,ok,navi.com/api/careers/jobs (TurboHire-backed); fetch_navi(); verified 2026-10-06 (36)
+Navi,2-india-startup,India,https://navi.turbohire.co/,turbohire,navi.turbohire.co/3e818601-0baa-429c-b6f8-4b21903ae0e6,ok,TurboHire API directly - navi.com/api 403s GitHub Actions IPs; verified 2026-10-06 (37 postings)
 Perplexity,2-india-startup,Remote,https://www.perplexity.ai/hub/careers,ashby,perplexity,med,Ashby
 PhonePe,2-india-startup,India,https://www.phonepe.com/careers/job-openings/,smartrecruiters,PHONEPELIMITED,ok,SmartRecruiters company PHONEPELIMITED; verified 2026-10-06 (91 postings)
 Porter,2-india-startup,India,https://jobs.lever.co/porter,lever,porter,ok,Verified 2026-08-15 (29 postings)
@@ -98,7 +98,7 @@ JetBrains,5-eu,Czech/EU,https://boards.greenhouse.io/jetbrains,greenhouse,jetbra
 King,5-eu,Sweden,https://xboxgaming.wd1.myworkdayjobs.com/King_External_Careers,workday,xboxgaming,ok,"Microsoft Gaming Workday, site King_External_Careers; verified 2026-10-06 (26)"
 Klarna,5-eu,Sweden,https://jobs.deel.com/job-boards/klarna,deel,klarna,ok,Hires on Deel's ATS; board JSON-LD + per-posting JobPosting; fetch_deel(); verified 2026-10-06 (100 postings)
 Mistral AI,5-eu,France,https://jobs.ashbyhq.com/mistral.ai,ashby,mistral.ai,ok,Ashby org name is 'mistral.ai' not 'mistral' - public API works with it; verified 2026-10-06 (207 postings)
-Mojang,5-eu,Sweden,https://careers.microsoft.com/,workday,microsoft,broken,Returns 0 postings as of 2026-08-15: Workday host/site not found
+Mojang,5-eu,Sweden,https://careers.microsoft.com/,workday,microsoft,broken,Hires through Microsoft careers - covered by the Microsoft row
 Monzo,5-eu,UK,https://monzo.com/careers/,greenhouse,monzo,med,Greenhouse
 N26,5-eu,Germany,https://n26.com/en/careers,greenhouse,n26,med,Greenhouse
 Palantir,5-eu,UK/Global,https://www.palantir.com/careers/,lever,palantir,high,Lever (verified)
@@ -401,4 +401,4 @@ Sabanci Holding,global,Turkey,https://www.sabanci.com/,custom,sabanciholding,bro
 San Miguel Corporation,global,Philippines,https://www.sanmiguel.com.ph/,custom,sanmiguelcorporation,broken,No public source as of 2026-10-06 (browser network capture): SuccessFactors/ADP portal; Philippines (not a target region)
 Groupe Atlantic,5-eu,France,https://www.groupe-atlantic.com/,custom,groupeatlantic,broken,No public source as of 2026-10-06 (browser network capture): no careers listing found
 D.E. Shaw India,0-quant,India,https://www.deshawindia.com/careers,deshaw,www.deshawindia.com/careers,ok,India hiring site (BLR/GGM/HYD); fetch_deshaw(); verified 2026-10-06 (77 postings)
-Citadel,0-quant,Global,https://www.citadel.com/careers/open-opportunities/,citadel,www.citadel.com,ok,Same markup as Citadel Securities; verified 2026-10-06
+Citadel,0-quant,Global,https://www.citadel.com/careers/open-opportunities/,custom,www.citadel.com,broken,Works from a home connection but 403s GitHub Actions IPs (no external ATS behind it) - disabled 2026-10-06; fetch_citadel('www.citadel.com') if run locally

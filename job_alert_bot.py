@@ -101,6 +101,9 @@ ROLE_EXCLUDE = [
     # _role_excluded() — at Adobe/Nutanix it is a mid-level title, not Staff.
     "staff",
     "qa", "sdet", "data entry", "android", "ios engineer", "ios developer",
+    # never wanted: QA / test / automation roles (owner, 2026-10-06)
+    "quality assurance", "quality engineer", "quality engineering", "qe", "test",
+    "tests", "tester", "testing", "in test", "qa/qc",
     "embedded", "support engineer", "sales engineer", "solutions engineer",
     "advocate", "evangelist", "devrel",
     # chip-making "front end" is wafer processing / RTL, not web UI — Micron's
@@ -152,7 +155,7 @@ STRONG_EVIDENCE_TERMS = [
 SPAM_TITLE_RE = re.compile(r"up to [£$€]|[£$€]\s?\d|\d\s?k\s?(?:tc|\+)|urgent|immediate joiner"
                            r"|🚨|hiring now|walk-?in", re.I)
 # Level-1 titles are entry level: "Software Engineer I", "SDE-1", "SDE I".
-LEVEL_ONE_RE = re.compile(r"\b(?:engineer|developer|sde|mts)[\s-]*(?:i|1)\b(?![-.]?\d)")
+LEVEL_ONE_RE = re.compile(r"\b(?:engineer|developer|sde|mts|technologist)[\s-]*(?:i|1)\b(?![-.]?\d)")
 
 # Function words: "Product Manager" / "Engineering Manager" / "Sales Lead" are
 # out, but "Sr Software Engineer II - Ads Manager (Front End)" (Instacart,
@@ -484,13 +487,25 @@ def _role_title(title):
 def _role_excluded(title):
     """Level/function filter shared by matches() and the detail fetchers."""
     t = title.lower().replace("member of technical staff", "mts")
+    t = re.sub(r"\bweb\s?3\b", "blockchain", t)       # "Web 3 Wallet" is crypto, not web dev
     if _has_token(t, ROLE_EXCLUDE):
         return True
-    if ((_has_token(t, BACKEND_TERMS) or _has_token(t, LANGUAGE_TITLE_TERMS))
-            and not _has_token(t, FRONTEND_TITLE_TERMS)):
+    if _has_token(t, BACKEND_TERMS) and not _has_token(t, FRONTEND_TITLE_TERMS):
+        return True
+    # A backend language in the title needs a real frontend technology beside
+    # it: "Java + React.js" stays, "Java Full Stack Developer" (Philips) goes —
+    # "full stack" alone doesn't make a Java-titled role frontend work.
+    if (_has_token(t, LANGUAGE_TITLE_TERMS)
+            and not _has_token(t, FRONTEND_ONLY_TITLE_TERMS + ["angular", "vue"])):
         return True
     if (_has_token(t, FUNCTION_EXCLUDE)
             and not _has_token(t, ["engineer", "developer"])):
+        return True
+    # "automation" is an automation-engineering role ("Software Engineer II –
+    # System Automation") unless the title is plainly frontend: Celonis' "Sr.
+    # Frontend Software Engineer - Orchestration and Automation" builds UI for
+    # a product called Automation. Test/QA words above stay a hard exclusion.
+    if _has_token(t, ["automation", "automated"]) and not _has_token(t, FRONTEND_ONLY_TITLE_TERMS):
         return True
     # "Senior Software Engineer I" is level 1 of the SENIOR band, not entry level
     if LEVEL_ONE_RE.search(t) and not _has_token(t, ["senior", "sr", "lead"]):
@@ -2018,6 +2033,45 @@ def boilerplate_terms(jobs, share=0.5, min_jobs=10):
                      and sum(1 for d in descs if pat.search(d)) > share * len(descs))
 
 
+# A role whose description says it is backend work, or is a QA/automation job,
+# is out even under a full-stack title (owner, 2026-10-06). Calibrated on the
+# 46k sweep: "this is a backend-focused role" (Spotify), "this role is
+# backend-leaning" (Thomson Reuters), "full stack engineer with a back-end
+# focus" (Adobe), "a strong focus on backend technologies" (Mozilla).
+_BACKEND_FOCUS_RE = re.compile(
+    r"back[\s-]?end[\s-]?(?:focused|heavy|oriented|leaning|centric|focus)"
+    r"|focus(?:ed|ing)? (?:primarily |mainly |mostly )?on (?:the )?back[\s-]?end"
+    r"|primarily (?:a )?back[\s-]?end|(?:strong|deep|stronger) back[\s-]?end (?:focus|orientation)")
+_QA_FOCUS_RE = re.compile(
+    r"test automation (?:framework|engineer|suite)|automation testing|manual testing"
+    r"|quality assurance (?:engineer|role|team)|this (?:is a|role is an?) (?:qa|test|quality)")
+_JAVA_RE = re.compile(r"(?<![a-z0-9])(java|spring(?: boot)?|hibernate|j2ee|jvm|kotlin|scala"
+                      r"|microservices?|kafka|\.net|c#|golang)(?![a-z0-9])")
+_FE_RE = re.compile(r"(?<![a-z0-9])(react(?:\.?js)?|typescript|javascript|next\.?js|angular|vue(?:\.js)?"
+                    r"|css|html|front[\s-]?end|frontend|redux|tailwind|ui)(?![a-z0-9])")
+# Strictly-frontend titles skip the Java-count check: a "Senior Frontend
+# Engineer" post that mentions its Java backend is still a frontend job.
+FRONTEND_ONLY_TITLE_TERMS = ["frontend", "front end", "front-end", "ui", "ui engineer",
+                             "ui developer", "react", "typescript", "javascript", "next.js",
+                             "nextjs", "design system", "design systems", "web developer",
+                             "web engineer"]
+
+
+def off_focus(desc, title=""):
+    """Backend-, Java- or QA-focused despite a matching title? Java-dominant =
+    3+ JVM/backend-stack mentions and at least twice the frontend ones (the 16
+    it caught in the sweep: Mastercard Connect API, Snowflake Product Security,
+    Barclays' Java full-stack...); Databricks/Google full-stack roles, where
+    frontend terms win, stay."""
+    d = _desc_text(desc)
+    if _BACKEND_FOCUS_RE.search(d) or _QA_FOCUS_RE.search(d):
+        return True
+    if _has_token(title, FRONTEND_ONLY_TITLE_TERMS):
+        return False
+    java, fe = len(_JAVA_RE.findall(d)), len(_FE_RE.findall(d))
+    return java >= 3 and java >= 2 * max(fe, 1)
+
+
 def profile_evidence(desc, ignore=frozenset()):
     """Does a description read like frontend/full-stack work? One strong term
     (React, TypeScript, frontend...) or two distinct core terms. Calibrated on
@@ -2142,6 +2196,8 @@ def matches(job, boilerplate=frozenset(), max_age=None):
     # not just its title. No description (SmartRecruiters, some Workday) = keep.
     if (desc and not _has_token(title, EXPLICIT_TITLE_TERMS)
             and not profile_evidence(desc, boilerplate)):
+        return False
+    if desc and off_focus(desc, title):
         return False
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
         return False

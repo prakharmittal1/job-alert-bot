@@ -86,6 +86,23 @@ CASES = [
  ("Senior Software Engineer - SAP ABAP + Retail (all genders)", "Berlin", "", False),
  ("Full Stack Engineer Kotlin & React", "Berlin", "", True),
  ("Senior Software Engineer – Full Stack, Ruby on Rails/Python/React.js", "Bangalore, India", FE, True),
+ # never QA / test / automation roles
+ ("Senior Software Engineer in Test (SET)", "Toronto, Canada", FE, False),
+ ("QA Automation Engineer - Web", "Pune, India", FE, False),
+ ("Frontend Test Automation Engineer", "Berlin", FE, False),
+ ("Software Engineer II – System Automation", "Eindhoven, Netherlands", FE, False),
+ ("Sr. Frontend Software Engineer - Orchestration and Automation", "Munich, Germany", FE, True),
+ ("Software Engineer, Quality Engineering", "London", FE, False),
+ ("Senior Software Engineer", "London", "You will own our test automation framework. React, TypeScript.", False),
+ # backend-focused or Java-dominant descriptions are out, even as full stack
+ ("Senior Full Stack Engineer", "Toronto", "This role is backend-leaning; some React. 5+ years of experience.", False),
+ ("Full Stack Engineer", "Pune, India", "Java, Spring Boot, Hibernate, Kafka and microservices. Some HTML.", False),
+ ("Full Stack Engineer", "Pune, India", "React, TypeScript, CSS and HTML on the front end; Java and Spring behind it.", True),
+ ("Software Technologist I - Java Full Stack Developer", "Bengaluru, India", FE, False),
+ ("Backend Engineer, Java - Web 3 Wallet", "Singapore", FE, False),
+ ("Senior Fullstack Engineer (Java + React.js)", "Bengaluru, India", FE, True),
+ # a frontend title stays even when the post describes the Java backend
+ ("Senior Frontend Engineer", "Dublin", "React UI over Java, Spring Boot, Kafka and microservices.", True),
 ]
 
 

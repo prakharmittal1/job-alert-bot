@@ -45,8 +45,13 @@ Single-file Python + a CSV of targets. Keep it that way.
   `EXPLICIT_TITLE_TERMS` term are decisive (incl. Meta's "Software Engineer,
   Product"); a backend language in the title with no frontend term
   (`LANGUAGE_TITLE_TERMS`: Java, .NET, ABAP…) is out; "sde" is matched as a
-  whole word (`ROLE_TOKEN_KEYWORDS`) because "Dresden" contains it → freshness
-  → experience (only
+  whole word (`ROLE_TOKEN_KEYWORDS`) because "Dresden" contains it. Owner rules
+  (2026-10-06): never QA/test titles; "automation" titles only when plainly
+  frontend; a Java-type language in the title needs React/Angular/UI beside it;
+  "Web 3" is crypto, not web. `off_focus()` then drops descriptions that say
+  backend-focused/leaning, are test-automation jobs, or are Java-dominant (3+
+  JVM-stack mentions, ≥2× the frontend ones; frontend-only titles exempt) →
+  freshness → experience (only
   requirement-shaped year counts, ≤15) → sponsorship (ignored for India) →
   location. `fit_score()` only orders. **Don't hardcode skills** — they load
   from the resume via `load_skills()` against `SKILL_VOCAB`.

@@ -36,13 +36,17 @@ A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
    level-1 ("Software Engineer I", "SDE-1"), staff, principal, architect.
    Manager / designer / sales / support titles are out unless the title is an
    engineering IC role ("Software Engineer – Ads Manager" stays). Backend is out
-   unless the title is also frontend/full-stack.
+   unless the title is also frontend/full-stack. QA / test / quality titles are
+   always out, "automation" ones unless plainly frontend, and a Java/.NET/Go…
+   title needs React/Angular/UI beside it ("Java + React" stays).
 3. **Specialisation** — `SPECIALISATION_EXCLUDE` (ML / data / security / infra /
    GPU…) rejects, except when the title is explicitly frontend ("Frontend
    Infrastructure", "Design Systems Engineer").
 4. **Smart gate for generic titles** — a plain "Software Engineer II" only passes
    when its description reads like frontend work (React / TypeScript / Next.js /
-   frontend, or two other core terms). Explicit frontend titles skip this.
+   frontend, or two other core terms). Explicit frontend titles skip this. Any
+   description that says the role is backend-focused/leaning, is a test-
+   automation job, or is Java-dominant is dropped, full-stack titles included.
 5. **Freshness** — posted within `MAX_AGE_DAYS` (3 days); boards with no date
    (TikTok, Kula, BambooHR) surface once and are deduped after.
 6. **Experience** — rejects asks above `EXP_MAX_YEARS` (7). Only counts real
