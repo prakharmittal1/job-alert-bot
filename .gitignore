@@ -5,6 +5,7 @@ CLAUDE.local.md
 
 # runtime state (regenerated each run)
 seen_jobs.json
+source_health.json
 
 # python
 __pycache__/

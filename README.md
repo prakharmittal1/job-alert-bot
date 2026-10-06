@@ -37,8 +37,11 @@ A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
    Manager / designer / sales / support titles are out unless the title is an
    engineering IC role ("Software Engineer – Ads Manager" stays). Backend is out
    unless the title is also frontend/full-stack. QA / test / quality titles are
-   always out, "automation" ones unless plainly frontend, and a Java/.NET/Go…
-   title needs React/Angular/UI beside it ("Java + React" stays).
+   always out, "automation" ones unless plainly frontend; .NET / C# titles are
+   out; a Java/Go/ABAP… title needs a frontend term beside it (React, Next.js,
+   UI, TypeScript…: "Java + React" stays); Angular/Vue need a React-family term.
+   "Web Developer" always counts; "Software / Application Developer" count when
+   the description matches the skill set.
 3. **Specialisation** — `SPECIALISATION_EXCLUDE` (ML / data / security / infra /
    GPU…) rejects, except when the title is explicitly frontend ("Frontend
    Infrastructure", "Design Systems Engineer").
@@ -46,7 +49,9 @@ A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
    when its description reads like frontend work (React / TypeScript / Next.js /
    frontend, or two other core terms). Explicit frontend titles skip this. Any
    description that says the role is backend-focused/leaning, is a test-
-   automation job, or is Java-dominant is dropped, full-stack titles included.
+   automation job, is Java-dominant, uses Angular/Vue with no React-family
+   framework, or (for full-stack titles) is a .NET/C# job is dropped.
+   AI-assisted development (Claude, Codex, Cursor, Copilot) counts as a skill.
 5. **Freshness** — posted within `MAX_AGE_DAYS` (3 days); boards with no date
    (TikTok, Kula, BambooHR) surface once and are deduped after.
 6. **Experience** — rejects asks above `EXP_MAX_YEARS` (7). Only counts real
@@ -138,6 +143,11 @@ python job_alert_bot.py --dump-skills && git commit -am "update skills" && git p
 
 It runs every 6 hours and force-adds `seen_jobs.json` back so state survives
 between runs.
+
+**Source health** — each run records how many postings every source returned
+(`source_health.json`). A source that used to list postings and suddenly
+returns 0, or a big board that collapses, is named in the email footer — so a
+broken scraper is noticed even when it doesn't error.
 
 ## Known gaps
 - No public source for Revolut, Clio, Zepto (bot walls), Zomato, Media.net,

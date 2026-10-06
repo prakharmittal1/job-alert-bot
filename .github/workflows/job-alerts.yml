@@ -78,5 +78,7 @@ jobs:
           # -f because seen_jobs.json is gitignored for local hygiene; the cloud
           # run still needs it committed or every run re-alerts the whole board.
           git add -f seen_jobs.json
+          # per-source posting counts, so a board that silently drops to 0 is flagged
+          [ -f source_health.json ] && git add -f source_health.json
           git commit -m "update seen jobs [skip ci]" || echo "no changes"
           git push || echo "nothing to push"

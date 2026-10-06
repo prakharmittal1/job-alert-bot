@@ -51,6 +51,13 @@ HERE = Path(__file__).parent
 
 CSV_PATH = HERE / "career-pages.csv"
 SEEN_PATH = HERE / "seen_jobs.json"
+# Per-source posting counts from the last run, so a board that quietly starts
+# returning 0 (a redesign broke its parser) gets named in the email instead of
+# just shrinking the digest. Committed by CI next to seen_jobs.json.
+HEALTH_PATH = HERE / "source_health.json"
+HEALTH_MIN_POSTINGS = 5      # only watch sources that used to list at least this many
+HEALTH_ALERT_DAYS = 7        # stop repeating a zero alert after a week (assume real)
+HEALTH_DROP_RATIO = 0.2      # a fall to <20% of a 20+ board is flagged too
 
 # Point this at your actual resume (.pdf, .txt, or .md). Skills are extracted
 # from it automatically, so matching stays in sync when you update the resume.
@@ -78,6 +85,11 @@ ROLE_KEYWORDS = [
     # mid-level IC title at Adobe/Nutanix/Salesforce/Broadcom ("MTS 2")
     "member of technical staff", "ui developer", "next.js", "nextjs",
     "design system",
+    # the rest of the frontend family (owner: "everything in frontend")
+    "react native", "remix", "svelte", "micro-frontend", "micro frontend",
+    "web platform", "ux engineer",
+    # generic like "software developer" — the smart gate judges the description
+    "application developer", "applications developer",
     # EU boards often post in the local language
     "softwareentwickler", "software-entwickler", "softwareingenieur",
     "développeur", "developpeur", "ingénieur logiciel", "desarrollador",
@@ -149,7 +161,8 @@ EXPLICIT_TITLE_TERMS = FRONTEND_TITLE_TERMS + [
 # "web" in "web services" — those only count in pairs.
 STRONG_EVIDENCE_TERMS = [
     "frontend", "front end", "front-end", "react", "reactjs", "typescript",
-    "next.js", "nextjs",
+    "next.js", "nextjs", "react native", "remix", "svelte", "web components",
+    "micro-frontend", "micro-frontends", "micro frontends",
 ]
 # Agency/spam title tells: "Up to £350k", "🚨 Urgent Hiring", "Immediate Joiner".
 SPAM_TITLE_RE = re.compile(r"up to [£$€]|[£$€]\s?\d|\d\s?k\s?(?:tc|\+)|urgent|immediate joiner"
@@ -182,11 +195,19 @@ CORE_TERMS = {t: CORE_WEIGHT for t in [
     "accessibility", "a11y", "design system", "ssr",
     "full stack", "fullstack", "full-stack", "product engineer",
     "graphql", "apollo federation",
+    "react native", "remix", "svelte", "web components", "micro-frontend",
+    "micro-frontends", "micro frontends",
 ]}
 SUPPORTING_TERMS = {    # true but not differentiating — mild credit only
     "apollo": 2, "node": 2, "node.js": 2, "jest": 1,
     "storybook": 1, "playwright": 1, "cypress": 1, "vite": 1, "webpack": 1,
     "i18n": 1, "seo": 1, "mcp": 2, "rag": 1, "llm": 1, "agentic": 1,
+    "zustand": 2, "react query": 2, "tanstack": 2, "pwa": 2, "webgl": 1,
+    "three.js": 1, "d3": 1, "gatsby": 2, "electron": 1,
+    # AI-assisted development is part of the owner's skill set
+    "claude": 3, "claude code": 3, "codex": 3, "cursor": 3, "copilot": 3,
+    "github copilot": 3, "windsurf": 3, "ai-assisted": 3, "ai assisted": 3,
+    "ai-driven development": 3, "ai-native": 2, "vibe coding": 2,
 }
 TITLE_WEIGHT = 3        # a term in the title counts far more than in the body
 # NOTE: fit_score no longer gates anything — a ROLE_KEYWORDS title always wins
@@ -266,7 +287,7 @@ REGION_KEYWORDS = {
         "coimbatore", "chandigarh", "mohali", "indore", "thiruvananthapuram",
         "trivandrum", "nagpur", "vadodara", "visakhapatnam", "bhubaneswar",
         "karnataka", "telangana", "maharashtra", "tamil nadu", "haryana",
-        "uttar pradesh", "kerala", "gujarat", "west bengal",
+        "uttar pradesh", "kerala", "gujarat", "west bengal", "gandhinagar", "gift city",
     ],
     "canada": [
         "canada", "toronto", "waterloo", "kitchener", "ottawa", "vancouver",
@@ -352,6 +373,9 @@ BASE_SKILLS = [
     "react", "next.js", "nextjs", "typescript", "javascript", "node",
     "graphql", "apollo", "frontend", "design system", "java", "docker",
     "kubernetes", "llm", "ai", "rag",
+    # AI-assisted development (owner, 2026-10-06) — shown in "Matches"
+    "claude", "claude code", "codex", "cursor", "copilot", "github copilot",
+    "windsurf", "ai-assisted", "ai-driven development",
 ]
 SKILL_MIN = 2  # no longer a gate — resume-skill hits are ranking credit in
                # fit_score(). Kept as the knob if you reinstate a hard floor.
@@ -426,6 +450,8 @@ APPLE_MAX_PAGES = 40
 ORACLE_MAX_POSTINGS = 600
 TIKTOK_MAX_POSTINGS = 6000
 DEEL_MAX_POSTINGS = 200
+SEA_MAX_POSTINGS = 2500
+DEUTSCHEBANK_MAX_POSTINGS = 1000
 
 # Workday needs per-company host + site. Add rows here, OR just put the company's
 # *.myworkdayjobs.com careers URL in career-pages.csv and the parser resolves it.
@@ -496,7 +522,11 @@ def _role_excluded(title):
     # it: "Java + React.js" stays, "Java Full Stack Developer" (Philips) goes —
     # "full stack" alone doesn't make a Java-titled role frontend work.
     if (_has_token(t, LANGUAGE_TITLE_TERMS)
-            and not _has_token(t, FRONTEND_ONLY_TITLE_TERMS + ["angular", "vue"])):
+            and not _has_token(t, FRONTEND_ONLY_TITLE_TERMS)):
+        return True
+    if _has_token(t, DOTNET_TERMS):                      # ".Net/React Full Stack" too
+        return True
+    if _ANGULAR_VUE_RE.search(t) and not _REACT_FAMILY_RE.search(t):
         return True
     if (_has_token(t, FUNCTION_EXCLUDE)
             and not _has_token(t, ["engineer", "developer"])):
@@ -1861,6 +1891,101 @@ def fetch_citadel(host):
     return out
 
 
+def fetch_sea(_token=None):
+    """Sea / Shopee careers (ats.workatsea.com): the job list names regions and
+    cities by id, so the site's own meta call supplies the names. No dates —
+    a role shows the first time it's seen."""
+    meta = _bget("https://ats.workatsea.com/ats/api/v1/user/meta/slice/"
+                 "?flags=2147851120&from_career=true").json().get("data") or {}
+    cities = {loc.get("city_id"): f"{loc.get('city_name')}, {loc.get('region_name')}"
+              for loc in meta.get("flat_locations") or []}
+    regions = {loc.get("region_id"): loc.get("region_name") for loc in meta.get("flat_locations") or []}
+    out, offset = [], 0
+    while offset < SEA_MAX_POSTINGS:
+        d = _bget(f"https://ats.workatsea.com/ats/api/v1/user/job/list/?limit=50&offset={offset}"
+                  ).json().get("data") or {}
+        jobs = d.get("job_list") or []
+        for j in jobs:
+            out.append({
+                "id": str(j.get("id")), "title": j.get("job_name", ""),
+                "location": cities.get(j.get("city_id")) or regions.get(j.get("region_id")) or "",
+                "url": f"https://careers.shopee.sg/job-detail/{j.get('id')}",
+                "description": _strip_html(f"{j.get('job_description', '')} {j.get('requirements', '')}"),
+                "posted": None,
+            })
+        offset += len(jobs)
+        if not jobs or offset >= (d.get("total_count") or 0):
+            break
+        time.sleep(0.2)
+    return out
+
+
+def fetch_bending_spoons(_token=None):
+    """jobs.bendingspoons.com ships every open role in its Next.js page data."""
+    page = _bget("https://jobs.bendingspoons.com/", headers=_HTML).text
+    data = json.loads(re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S).group(1))
+    out = []
+    for j in (data.get("props", {}).get("pageProps", {}).get("list") or []):
+        if j.get("status") not in (None, "active") or j.get("isEvent"):
+            continue
+        offices = [o.get("title") for o in j.get("officeLocations") or []]
+        out.append({
+            "id": str(j.get("id")), "title": j.get("jobTitle", ""),
+            "location": _join_locations(offices, "Remote, Europe" if j.get("availableAsRemoteInDefaultCountries") else ""),
+            "url": f"https://jobs.bendingspoons.com/positions/{j.get('id')}",
+            "description": _strip_html(" ".join(filter(None, [j.get("highLevelDescription")] + list(j.get("responsibilities") or [])))),
+            "posted": None,
+        })
+    return out
+
+
+_GERMAN_COUNTRIES = {
+    "indien": "India", "deutschland": "Germany", "vereinigtes königreich": "United Kingdom",
+    "großbritannien": "United Kingdom", "irland": "Ireland", "spanien": "Spain",
+    "frankreich": "France", "italien": "Italy", "polen": "Poland", "rumänien": "Romania",
+    "niederlande": "Netherlands", "belgien": "Belgium", "österreich": "Austria",
+    "schweiz": "Switzerland", "luxemburg": "Luxembourg", "singapur": "Singapore",
+    "vereinigte arabische emirate": "United Arab Emirates", "kanada": "Canada",
+    "australien": "Australia", "hongkong": "Hong Kong", "vereinigte staaten": "United States",
+    "usa": "United States", "tschechien": "Czech Republic", "philippinen": "Philippines",
+    "japan": "Japan", "china": "China", "portugal": "Portugal", "schweden": "Sweden",
+}
+
+
+def fetch_deutschebank(_token=None):
+    """Deutsche Bank's careers search API (api-deutschebank.beesite.de), newest
+    first. It answers with German country names ("Indien"), mapped here."""
+    out, first = [], 1
+    while first <= DEUTSCHEBANK_MAX_POSTINGS:
+        query = {"LanguageCode": "en", "SearchParameters": {
+            "FirstItem": first, "CountItem": 100,
+            "Sort": [{"Criterion": "PublicationStartDate", "Direction": "DESC"}],
+            "MatchedObjectDescriptor": ["PositionID", "PositionTitle", "PositionLocation.CountryName",
+                                        "PositionLocation.CityName", "PublicationStartDate"]},
+            "SearchCriteria": []}
+        res = _bget("https://api-deutschebank.beesite.de/search/",
+                    params={"data": json.dumps(query)}).json().get("SearchResult") or {}
+        items = res.get("SearchResultItems") or []
+        for it in items:
+            m = it.get("MatchedObjectDescriptor") or {}
+            locs = [", ".join(x for x in (loc.get("CityName"),
+                                          _GERMAN_COUNTRIES.get((loc.get("CountryName") or "").lower(),
+                                                                loc.get("CountryName"))) if x)
+                    for loc in m.get("PositionLocation") or []]
+            out.append({
+                "id": str(m.get("PositionID") or it.get("MatchedObjectId")),
+                "title": m.get("PositionTitle", ""), "location": _join_locations(locs),
+                "url": f"https://careers.db.com/professionals/search-roles/#/professional/job/{m.get('PositionID')}",
+                "description": "", "posted": m.get("PublicationStartDate"),
+            })
+        first += len(items)
+        if (not items or first > (res.get("SearchResultCountAll") or 0)
+                or _older_than_cutoff(items[-1].get("MatchedObjectDescriptor", {}).get("PublicationStartDate"))):
+            break
+        time.sleep(0.2)
+    return out
+
+
 def fetch_zerodha(_token=None):
     """careers.zerodha.com/api/jobs — Zerodha's own (rarely non-empty) list."""
     out = []
@@ -1896,7 +2021,9 @@ CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "tiktok": fetch_tiktok, "goldman": fetch_goldman,
                    "meta": fetch_meta, "shopify": fetch_shopify, "sap": fetch_sap,
                    "navi": fetch_navi, "zalando": fetch_zalando,
-                   "optiver": fetch_optiver, "zerodha": fetch_zerodha}
+                   "optiver": fetch_optiver, "zerodha": fetch_zerodha,
+                   "sea": fetch_sea, "bending_spoons": fetch_bending_spoons,
+                   "deutschebank": fetch_deutschebank}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
@@ -2054,7 +2181,16 @@ _FE_RE = re.compile(r"(?<![a-z0-9])(react(?:\.?js)?|typescript|javascript|next\.
 FRONTEND_ONLY_TITLE_TERMS = ["frontend", "front end", "front-end", "ui", "ui engineer",
                              "ui developer", "react", "typescript", "javascript", "next.js",
                              "nextjs", "design system", "design systems", "web developer",
-                             "web engineer"]
+                             "web engineer", "react native", "remix", "gatsby", "svelte",
+                             "reactjs", "react.js", "micro-frontend", "micro frontend"]
+# The React family — what makes an Angular/Vue role acceptable (owner: Angular
+# or Vue alone, with no React-equivalent mentioned, is not a match).
+_REACT_FAMILY_RE = re.compile(r"(?<![a-z0-9])(react(?:\.?js)?|react native|next\.?js|remix"
+                              r"|gatsby|preact)(?![a-z0-9])")
+_ANGULAR_VUE_RE = re.compile(r"(?<![a-z0-9])(angular(?:js)?|vue(?:\.?js)?|nuxt(?:\.?js)?)(?![a-z0-9])")
+# .NET / C# roles are out whatever else they mention (owner).
+DOTNET_TERMS = [".net", "dotnet", "asp.net", "c#", "csharp", "blazor", ".net core"]
+_DOTNET_RE = re.compile(r"(?<![a-z0-9])(\.net(?: core)?|asp\.net|dotnet|c#|csharp|blazor)(?![a-z0-9])")
 
 
 def off_focus(desc, title=""):
@@ -2066,8 +2202,13 @@ def off_focus(desc, title=""):
     d = _desc_text(desc)
     if _BACKEND_FOCUS_RE.search(d) or _QA_FOCUS_RE.search(d):
         return True
+    # an Angular / Vue stack with no React-family framework anywhere in the post
+    if _ANGULAR_VUE_RE.search(d) and not _REACT_FAMILY_RE.search(d):
+        return True
     if _has_token(title, FRONTEND_ONLY_TITLE_TERMS):
         return False
+    if len(_DOTNET_RE.findall(d)) >= 2:                  # a .NET / C# full-stack job
+        return True
     java, fe = len(_JAVA_RE.findall(d)), len(_FE_RE.findall(d))
     return java >= 3 and java >= 2 * max(fe, 1)
 
@@ -2259,6 +2400,50 @@ def load_seen():
 
 def save_seen(seen):
     SEEN_PATH.write_text(json.dumps(sorted(seen)))
+
+
+def load_health():
+    try:
+        return json.loads(HEALTH_PATH.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def check_health(results, health, today=None):
+    """Update per-source counts; return email notes for silent failures: a
+    source that used to list HEALTH_MIN_POSTINGS+ and now lists 0 (for up to
+    HEALTH_ALERT_DAYS), or a big board that collapses. Errors are reported
+    separately, so they don't touch the record."""
+    today = today or datetime.now(timezone.utc).date().isoformat()
+    zeros, drops = [], []
+    for row, jobs, err in results:
+        if err:
+            continue
+        name, n = row["company"], len(jobs)
+        rec = health.get(name) or {}
+        last_good, since = rec.get("nonzero", 0), rec.get("zero_since")
+        if n == 0 and last_good >= HEALTH_MIN_POSTINGS:
+            since = since or today
+            age = (datetime.fromisoformat(today) - datetime.fromisoformat(since)).days
+            if age <= HEALTH_ALERT_DAYS:
+                zeros.append(f"{name} (had {last_good} on {rec.get('nonzero_at', '?')})")
+        elif n:
+            since = None
+            prev = rec.get("count", 0)
+            if prev >= 20 and n < prev * HEALTH_DROP_RATIO:
+                drops.append(f"{name} {prev}→{n}")
+        health[name] = {"count": n, "nonzero": n or last_good,
+                        "nonzero_at": today if n else rec.get("nonzero_at"), "zero_since": since}
+    notes = []
+    if zeros:
+        notes.append("Returned 0 postings but listed some before — possibly broken: " + "; ".join(zeros) + ".")
+    if drops:
+        notes.append("Sharp drop in postings: " + "; ".join(drops) + ".")
+    return notes
+
+
+def save_health(health):
+    HEALTH_PATH.write_text(json.dumps(health, indent=1, sort_keys=True))
 
 
 PRETTY_SKILLS = {
@@ -2491,6 +2676,10 @@ def main():
     # noticed instead of silently shrinking the digest.
     notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
              for row, _, err in results if err]
+    health = load_health()
+    notes += check_health(results, health)
+    for n in notes:
+        print(f"NOTE: {n}", flush=True)
 
     for row, jobs, err in results:
         boilerplate = boilerplate_terms(jobs)
@@ -2517,6 +2706,7 @@ def main():
 
     send_email(new_matches, boards=len(companies), notes=notes)
     save_seen(seen)
+    save_health(health)
     print(f"\nDone. {len(new_matches)} new, {len(seen)} tracked total.")
 
 

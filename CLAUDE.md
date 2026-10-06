@@ -48,9 +48,13 @@ Single-file Python + a CSV of targets. Keep it that way.
   whole word (`ROLE_TOKEN_KEYWORDS`) because "Dresden" contains it. Owner rules
   (2026-10-06): never QA/test titles; "automation" titles only when plainly
   frontend; a Java-type language in the title needs React/Angular/UI beside it;
-  "Web 3" is crypto, not web. `off_focus()` then drops descriptions that say
+  "Web 3" is crypto, not web; .NET / C# titles are out even with React;
+  Angular / Vue titles need a React-family term (React, Next.js, Remix,
+  Gatsby, React Native). `off_focus()` then drops descriptions that say
   backend-focused/leaning, are test-automation jobs, or are Java-dominant (3+
-  JVM-stack mentions, ≥2× the frontend ones; frontend-only titles exempt) →
+  JVM-stack mentions, ≥2× the frontend ones; frontend-only titles exempt),
+  Angular/Vue stacks with no React-family term, and (non-frontend titles)
+  2+ .NET/C# mentions →
   freshness → experience (only
   requirement-shaped year counts, ≤15) → sponsorship (ignored for India) →
   location. `fit_score()` only orders. **Don't hardcode skills** — they load
@@ -72,6 +76,14 @@ Single-file Python + a CSV of targets. Keep it that way.
 - Email: `render_html()` + `render_text()`; `_group_matches()` merges identical
   postings across cities; `explain_match()` gives the "why" line. With SMTP
   unset the bot prints the text and writes `digest_preview.html` (gitignored).
+- AI-assisted development (Claude / Claude Code, Codex, Cursor, Copilot,
+  Windsurf…) is part of the owner's skill set: in `BASE_SKILLS` (shown under
+  "Matches") and `SUPPORTING_TERMS` (fit credit). It never gates a role.
+- Source health (`check_health`, `source_health.json`, committed by CI): a
+  source that listed `HEALTH_MIN_POSTINGS`+ and now returns 0 is named in the
+  email footer for up to `HEALTH_ALERT_DAYS`; a 20+ board falling below 20% is
+  flagged too. Errors are reported separately. This is what catches a parser
+  that a site redesign broke without raising.
 - `PRIORITY_COMPANIES` (referral network) get `REFERRAL_BONUS` and a ★.
   Dedup via `seen_jobs.json` (keys `"Company:jobid"`).
 - Boards are fetched with `FETCH_WORKERS` threads. `_request()` retries 429/503

@@ -101,6 +101,23 @@ CASES = [
  ("Software Technologist I - Java Full Stack Developer", "Bengaluru, India", FE, False),
  ("Backend Engineer, Java - Web 3 Wallet", "Singapore", FE, False),
  ("Senior Fullstack Engineer (Java + React.js)", "Bengaluru, India", FE, True),
+ # Next.js (not just React) counts as the frontend half of a language title
+ ("Java Developer (Next.js)", "Pune, India", FE, True),
+ # .NET / C# roles are out, even with React
+ (".Net/React Full Stack Developer", "Dubai, UAE", FE, False),
+ ("Full Stack Engineer", "London", "C#, .NET Core and Azure behind a React UI. 5+ years of experience.", False),
+ ("Senior Frontend Engineer", "London", "React UI talking to .NET services written in C#.", True),
+ # Angular / Vue with no React-family framework mentioned are out
+ ("Angular Developer", "Bengaluru, India", FE, False),
+ ("Senior Frontend Engineer (Vue.js)", "Amsterdam", FE, False),
+ ("Senior Frontend Engineer", "Amsterdam", "Our stack: Vue 3, Nuxt and TypeScript.", False),
+ ("Senior Frontend Engineer", "Amsterdam", "Experience with React or Angular. TypeScript.", True),
+ ("Senior React Native Engineer", "Toronto", FE, True),
+ # broad developer titles stay; generic ones still need matching skills
+ ("Web Developer", "London", "", True),
+ ("Software Developer", "Toronto", "Build features in React and TypeScript.", True),
+ ("Software Developer", "Toronto", "Java, Spring Boot, Hibernate, Kafka, microservices.", False),
+ ("Applications Developer", "Pune, India", "React, TypeScript and Node.js.", True),
  # a frontend title stays even when the post describes the Java backend
  ("Senior Frontend Engineer", "Dublin", "React UI over Java, Spring Boot, Kafka and microservices.", True),
 ]
@@ -130,6 +147,25 @@ def backfill_cases():
             ("30-day-old role shown on a company's first check", bot.matches(dict(job), max_age=bot.BACKFILL_DAYS))]
 
 
+def health_cases():
+    """A board that listed postings and now lists none must be named; a source
+    that was always empty, or that errored, must not."""
+    health = {"Shopify": {"count": 116, "nonzero": 116, "nonzero_at": "2026-10-05", "zero_since": None},
+              "Zerodha": {"count": 0, "nonzero": 0, "nonzero_at": None, "zero_since": None},
+              "Snap": {"count": 200, "nonzero": 200, "nonzero_at": "2026-10-05", "zero_since": None}}
+    row = lambda n: {"company": n}
+    notes = bot.check_health([(row("Shopify"), [], None), (row("Zerodha"), [], None),
+                              (row("Snap"), [{}] * 12, None), (row("Meta"), [], RuntimeError("x"))],
+                             health, today="2026-10-06")
+    text = " ".join(notes)
+    week_later = bot.check_health([(row("Shopify"), [], None)], health, today="2026-10-20")
+    return [("silent zero is reported", "Shopify (had 116" in text),
+            ("always-empty source is not", "Zerodha" not in text),
+            ("collapse is reported", "Snap 200→12" in text),
+            ("errored source is left to the error note", "Meta" not in text),
+            ("zero alert stops after a week", not week_later)]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -138,7 +174,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
