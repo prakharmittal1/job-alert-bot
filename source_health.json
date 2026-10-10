@@ -48,8 +48,8 @@
   "zero_since": null
  },
  "Adyen": {
-  "count": 238,
-  "nonzero": 238,
+  "count": 239,
+  "nonzero": 239,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -222,8 +222,8 @@
   "zero_since": null
  },
  "Atlassian": {
-  "count": 355,
-  "nonzero": 355,
+  "count": 354,
+  "nonzero": 354,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -264,14 +264,14 @@
   "zero_since": null
  },
  "Binance": {
-  "count": 33,
-  "nonzero": 33,
+  "count": 34,
+  "nonzero": 34,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
  "BlackRock": {
-  "count": 311,
-  "nonzero": 311,
+  "count": 310,
+  "nonzero": 310,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -762,8 +762,8 @@
   "zero_since": null
  },
  "DoorDash": {
-  "count": 464,
-  "nonzero": 464,
+  "count": 463,
+  "nonzero": 463,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -792,8 +792,8 @@
   "zero_since": null
  },
  "Dwelly": {
-  "count": 24,
-  "nonzero": 24,
+  "count": 25,
+  "nonzero": 25,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -876,8 +876,8 @@
   "zero_since": null
  },
  "Expedia": {
-  "count": 163,
-  "nonzero": 163,
+  "count": 162,
+  "nonzero": 162,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1236,14 +1236,14 @@
   "zero_since": null
  },
  "HelloFresh": {
-  "count": 416,
-  "nonzero": 416,
+  "count": 415,
+  "nonzero": 415,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
  "Helsing": {
-  "count": 158,
-  "nonzero": 158,
+  "count": 159,
+  "nonzero": 159,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1518,8 +1518,8 @@
   "zero_since": null
  },
  "LinkedIn": {
-  "count": 5,
-  "nonzero": 5,
+  "count": 7,
+  "nonzero": 7,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1554,8 +1554,8 @@
   "zero_since": null
  },
  "Lyft": {
-  "count": 188,
-  "nonzero": 188,
+  "count": 187,
+  "nonzero": 187,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1650,8 +1650,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 600,
-  "nonzero": 600,
+  "count": 230,
+  "nonzero": 230,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2160,8 +2160,8 @@
   "zero_since": null
  },
  "Rippling": {
-  "count": 610,
-  "nonzero": 610,
+  "count": 611,
+  "nonzero": 611,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2316,8 +2316,8 @@
   "zero_since": null
  },
  "Shield AI": {
-  "count": 613,
-  "nonzero": 613,
+  "count": 616,
+  "nonzero": 616,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2550,8 +2550,8 @@
   "zero_since": null
  },
  "TikTok": {
-  "count": 4272,
-  "nonzero": 4272,
+  "count": 4271,
+  "nonzero": 4271,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
