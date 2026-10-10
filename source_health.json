@@ -60,8 +60,8 @@
   "zero_since": null
  },
  "Agoda": {
-  "count": 319,
-  "nonzero": 319,
+  "count": 318,
+  "nonzero": 318,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -228,8 +228,8 @@
   "zero_since": null
  },
  "Autodesk": {
-  "count": 399,
-  "nonzero": 399,
+  "count": 398,
+  "nonzero": 398,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -870,8 +870,8 @@
   "zero_since": null
  },
  "Etihad Airways": {
-  "count": 97,
-  "nonzero": 97,
+  "count": 94,
+  "nonzero": 94,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1458,8 +1458,8 @@
   "zero_since": null
  },
  "LangChain": {
-  "count": 103,
-  "nonzero": 103,
+  "count": 102,
+  "nonzero": 102,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1518,8 +1518,8 @@
   "zero_since": null
  },
  "LinkedIn": {
-  "count": 7,
-  "nonzero": 7,
+  "count": 5,
+  "nonzero": 5,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1632,8 +1632,8 @@
   "zero_since": null
  },
  "Meta": {
-  "count": 1142,
-  "nonzero": 1142,
+  "count": 1140,
+  "nonzero": 1140,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1650,8 +1650,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 230,
-  "nonzero": 230,
+  "count": 600,
+  "nonzero": 600,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -1758,8 +1758,8 @@
   "zero_since": null
  },
  "Netflix": {
-  "count": 456,
-  "nonzero": 456,
+  "count": 457,
+  "nonzero": 457,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2256,8 +2256,8 @@
   "zero_since": null
  },
  "Scale AI": {
-  "count": 183,
-  "nonzero": 183,
+  "count": 182,
+  "nonzero": 182,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2460,8 +2460,8 @@
   "zero_since": null
  },
  "Swiggy": {
-  "count": 174,
-  "nonzero": 174,
+  "count": 175,
+  "nonzero": 175,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2508,8 +2508,8 @@
   "zero_since": null
  },
  "Telepatia": {
-  "count": 18,
-  "nonzero": 18,
+  "count": 20,
+  "nonzero": 20,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2550,8 +2550,8 @@
   "zero_since": null
  },
  "TikTok": {
-  "count": 4271,
-  "nonzero": 4271,
+  "count": 4272,
+  "nonzero": 4272,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
@@ -2838,14 +2838,14 @@
   "zero_since": null
  },
  "eBay": {
-  "count": 296,
-  "nonzero": 296,
+  "count": 295,
+  "nonzero": 295,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
  "fal": {
-  "count": 43,
-  "nonzero": 43,
+  "count": 44,
+  "nonzero": 44,
   "nonzero_at": "2026-10-10",
   "zero_since": null
  },
