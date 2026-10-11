@@ -150,8 +150,8 @@
   "zero_since": null
  },
  "American Express": {
-  "count": 125,
-  "nonzero": 125,
+  "count": 150,
+  "nonzero": 150,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -222,8 +222,8 @@
   "zero_since": null
  },
  "Atlassian": {
-  "count": 353,
-  "nonzero": 353,
+  "count": 352,
+  "nonzero": 352,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -642,8 +642,8 @@
   "zero_since": null
  },
  "Databricks": {
-  "count": 892,
-  "nonzero": 892,
+  "count": 891,
+  "nonzero": 891,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -816,8 +816,8 @@
   "zero_since": null
  },
  "ElevenLabs": {
-  "count": 125,
-  "nonzero": 125,
+  "count": 124,
+  "nonzero": 124,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -870,14 +870,14 @@
   "zero_since": null
  },
  "Etihad Airways": {
-  "count": 93,
-  "nonzero": 93,
+  "count": 88,
+  "nonzero": 88,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
  "Expedia": {
-  "count": 158,
-  "nonzero": 158,
+  "count": 156,
+  "nonzero": 156,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -900,8 +900,8 @@
   "zero_since": null
  },
  "Figma": {
-  "count": 150,
-  "nonzero": 150,
+  "count": 151,
+  "nonzero": 151,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -1092,8 +1092,8 @@
   "zero_since": null
  },
  "Goldman Sachs": {
-  "count": 200,
-  "nonzero": 200,
+  "count": 150,
+  "nonzero": 150,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -1488,8 +1488,8 @@
   "zero_since": null
  },
  "Lexroom": {
-  "count": 55,
-  "nonzero": 55,
+  "count": 54,
+  "nonzero": 54,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -1518,8 +1518,8 @@
   "zero_since": null
  },
  "LinkedIn": {
-  "count": 4,
-  "nonzero": 4,
+  "count": 3,
+  "nonzero": 3,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -1566,8 +1566,8 @@
   "zero_since": null
  },
  "Majid Al Futtaim": {
-  "count": 220,
-  "nonzero": 220,
+  "count": 221,
+  "nonzero": 221,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -1632,8 +1632,8 @@
   "zero_since": null
  },
  "Meta": {
-  "count": 1139,
-  "nonzero": 1139,
+  "count": 1136,
+  "nonzero": 1136,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -1650,8 +1650,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 130,
-  "nonzero": 130,
+  "count": 470,
+  "nonzero": 470,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -1836,8 +1836,8 @@
   "zero_since": null
  },
  "OpenAI": {
-  "count": 815,
-  "nonzero": 815,
+  "count": 814,
+  "nonzero": 814,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -2094,8 +2094,8 @@
   "zero_since": null
  },
  "Razorpay": {
-  "count": 26,
-  "nonzero": 26,
+  "count": 24,
+  "nonzero": 24,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -2172,8 +2172,8 @@
   "zero_since": null
  },
  "RoboForce": {
-  "count": 16,
-  "nonzero": 16,
+  "count": 17,
+  "nonzero": 17,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -2214,8 +2214,8 @@
   "zero_since": null
  },
  "SAP": {
-  "count": 136,
-  "nonzero": 136,
+  "count": 135,
+  "nonzero": 135,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -2316,8 +2316,8 @@
   "zero_since": null
  },
  "Shield AI": {
-  "count": 616,
-  "nonzero": 616,
+  "count": 617,
+  "nonzero": 617,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -2544,8 +2544,8 @@
   "zero_since": null
  },
  "Thomson Reuters": {
-  "count": 447,
-  "nonzero": 447,
+  "count": 441,
+  "nonzero": 441,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
@@ -2832,8 +2832,8 @@
   "zero_since": null
  },
  "e&": {
-  "count": 8,
-  "nonzero": 8,
+  "count": 7,
+  "nonzero": 7,
   "nonzero_at": "2026-10-11",
   "zero_since": null
  },
