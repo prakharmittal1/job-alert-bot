@@ -162,8 +162,8 @@
   "zero_since": null
  },
  "Anthropic": {
-  "count": 656,
-  "nonzero": 656,
+  "count": 655,
+  "nonzero": 655,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -354,8 +354,8 @@
   "zero_since": null
  },
  "Bybit": {
-  "count": 157,
-  "nonzero": 157,
+  "count": 159,
+  "nonzero": 159,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -594,8 +594,8 @@
   "zero_since": null
  },
  "CrowdStrike": {
-  "count": 356,
-  "nonzero": 356,
+  "count": 357,
+  "nonzero": 357,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -1284,8 +1284,8 @@
   "zero_since": null
  },
  "Hudson River Trading": {
-  "count": 89,
-  "nonzero": 89,
+  "count": 88,
+  "nonzero": 88,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -1518,8 +1518,8 @@
   "zero_since": null
  },
  "LinkedIn": {
-  "count": 4,
-  "nonzero": 4,
+  "count": 3,
+  "nonzero": 3,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -1650,8 +1650,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 520,
-  "nonzero": 520,
+  "count": 600,
+  "nonzero": 600,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -1836,8 +1836,8 @@
   "zero_since": null
  },
  "OpenAI": {
-  "count": 815,
-  "nonzero": 815,
+  "count": 814,
+  "nonzero": 814,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -2094,8 +2094,8 @@
   "zero_since": null
  },
  "Razorpay": {
-  "count": 24,
-  "nonzero": 24,
+  "count": 25,
+  "nonzero": 25,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -2214,8 +2214,8 @@
   "zero_since": null
  },
  "SAP": {
-  "count": 221,
-  "nonzero": 221,
+  "count": 220,
+  "nonzero": 220,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
@@ -2586,8 +2586,8 @@
   "zero_since": null
  },
  "Tutor Intelligence": {
-  "count": 49,
-  "nonzero": 49,
+  "count": 46,
+  "nonzero": 46,
   "nonzero_at": "2026-10-17",
   "zero_since": null
  },
