@@ -48,8 +48,8 @@
   "zero_since": null
  },
  "Adyen": {
-  "count": 249,
-  "nonzero": 249,
+  "count": 247,
+  "nonzero": 247,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -66,8 +66,8 @@
   "zero_since": null
  },
  "Airbnb": {
-  "count": 173,
-  "nonzero": 173,
+  "count": 174,
+  "nonzero": 174,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -270,8 +270,8 @@
   "zero_since": null
  },
  "BlackRock": {
-  "count": 289,
-  "nonzero": 289,
+  "count": 290,
+  "nonzero": 290,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -710,7 +710,7 @@
  "Deriv": {
   "count": 40,
   "nonzero": 40,
-  "nonzero_at": "2026-10-17",
+  "nonzero_at": "2026-10-18",
   "zero_since": null
  },
  "Deutsche Bank": {
@@ -876,8 +876,8 @@
   "zero_since": null
  },
  "Expedia": {
-  "count": 181,
-  "nonzero": 181,
+  "count": 179,
+  "nonzero": 179,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -924,8 +924,8 @@
   "zero_since": null
  },
  "Firmus": {
-  "count": 76,
-  "nonzero": 76,
+  "count": 77,
+  "nonzero": 77,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -1376,7 +1376,7 @@
  "JPMorgan Chase": {
   "count": 600,
   "nonzero": 600,
-  "nonzero_at": "2026-10-17",
+  "nonzero_at": "2026-10-18",
   "zero_since": null
  },
  "Jack & Jill": {
@@ -1836,8 +1836,8 @@
   "zero_since": null
  },
  "OpenAI": {
-  "count": 814,
-  "nonzero": 814,
+  "count": 813,
+  "nonzero": 813,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -2190,8 +2190,8 @@
   "zero_since": null
  },
  "Rolls-Royce": {
-  "count": 499,
-  "nonzero": 499,
+  "count": 498,
+  "nonzero": 498,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -2406,8 +2406,8 @@
   "zero_since": null
  },
  "Stripe": {
-  "count": 732,
-  "nonzero": 732,
+  "count": 731,
+  "nonzero": 731,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -2478,8 +2478,8 @@
   "zero_since": null
  },
  "Tamara": {
-  "count": 40,
-  "nonzero": 40,
+  "count": 41,
+  "nonzero": 41,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -2706,8 +2706,8 @@
   "zero_since": null
  },
  "Wolt": {
-  "count": 209,
-  "nonzero": 209,
+  "count": 210,
+  "nonzero": 210,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
@@ -2718,8 +2718,8 @@
   "zero_since": null
  },
  "Workday": {
-  "count": 388,
-  "nonzero": 388,
+  "count": 387,
+  "nonzero": 387,
   "nonzero_at": "2026-10-18",
   "zero_since": null
  },
