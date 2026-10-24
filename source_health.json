@@ -48,8 +48,8 @@
   "zero_since": null
  },
  "Adyen": {
-  "count": 249,
-  "nonzero": 249,
+  "count": 250,
+  "nonzero": 250,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -60,8 +60,8 @@
   "zero_since": null
  },
  "Agoda": {
-  "count": 317,
-  "nonzero": 317,
+  "count": 316,
+  "nonzero": 316,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -162,8 +162,8 @@
   "zero_since": null
  },
  "Anthropic": {
-  "count": 678,
-  "nonzero": 678,
+  "count": 681,
+  "nonzero": 681,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -222,10 +222,10 @@
   "zero_since": null
  },
  "Atlassian": {
-  "count": 355,
+  "count": 0,
   "nonzero": 355,
   "nonzero_at": "2026-10-24",
-  "zero_since": null
+  "zero_since": "2026-10-24"
  },
  "Autodesk": {
   "count": 192,
@@ -330,8 +330,8 @@
   "zero_since": null
  },
  "Broadcom": {
-  "count": 368,
-  "nonzero": 368,
+  "count": 367,
+  "nonzero": 367,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -642,8 +642,8 @@
   "zero_since": null
  },
  "Databricks": {
-  "count": 895,
-  "nonzero": 895,
+  "count": 896,
+  "nonzero": 896,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -816,8 +816,8 @@
   "zero_since": null
  },
  "ElevenLabs": {
-  "count": 161,
-  "nonzero": 161,
+  "count": 159,
+  "nonzero": 159,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -876,8 +876,8 @@
   "zero_since": null
  },
  "Expedia": {
-  "count": 168,
-  "nonzero": 168,
+  "count": 167,
+  "nonzero": 167,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1242,8 +1242,8 @@
   "zero_since": null
  },
  "Helsing": {
-  "count": 159,
-  "nonzero": 159,
+  "count": 160,
+  "nonzero": 160,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1494,8 +1494,8 @@
   "zero_since": null
  },
  "Lexroom": {
-  "count": 59,
-  "nonzero": 59,
+  "count": 60,
+  "nonzero": 60,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1524,8 +1524,8 @@
   "zero_since": null
  },
  "LinkedIn": {
-  "count": 7,
-  "nonzero": 7,
+  "count": 6,
+  "nonzero": 6,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1638,8 +1638,8 @@
   "zero_since": null
  },
  "Meta": {
-  "count": 1281,
-  "nonzero": 1281,
+  "count": 1283,
+  "nonzero": 1283,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1656,8 +1656,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 600,
-  "nonzero": 600,
+  "count": 370,
+  "nonzero": 370,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1818,8 +1818,8 @@
   "zero_since": null
  },
  "Nutanix": {
-  "count": 270,
-  "nonzero": 270,
+  "count": 271,
+  "nonzero": 271,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1860,8 +1860,8 @@
   "zero_since": null
  },
  "Oracle": {
-  "count": 300,
-  "nonzero": 300,
+  "count": 325,
+  "nonzero": 325,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2196,14 +2196,14 @@
   "zero_since": null
  },
  "Rolls-Royce": {
-  "count": 557,
-  "nonzero": 557,
+  "count": 554,
+  "nonzero": 554,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
  "Rubrik": {
-  "count": 150,
-  "nonzero": 150,
+  "count": 149,
+  "nonzero": 149,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2352,8 +2352,8 @@
   "zero_since": null
  },
  "Snowflake": {
-  "count": 354,
-  "nonzero": 354,
+  "count": 355,
+  "nonzero": 355,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2466,8 +2466,8 @@
   "zero_since": null
  },
  "Swiggy": {
-  "count": 201,
-  "nonzero": 201,
+  "count": 203,
+  "nonzero": 203,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2484,8 +2484,8 @@
   "zero_since": null
  },
  "Tamara": {
-  "count": 46,
-  "nonzero": 46,
+  "count": 45,
+  "nonzero": 45,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2550,8 +2550,8 @@
   "zero_since": null
  },
  "Thomson Reuters": {
-  "count": 486,
-  "nonzero": 486,
+  "count": 484,
+  "nonzero": 484,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2724,8 +2724,8 @@
   "zero_since": null
  },
  "Workday": {
-  "count": 389,
-  "nonzero": 389,
+  "count": 385,
+  "nonzero": 385,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
