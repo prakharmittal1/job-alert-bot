@@ -38,7 +38,13 @@ Single-file Python + a CSV of targets. Keep it that way.
   v4 jobdetails with the public `X-API-Key: jobboerse-jobsuche`; zeitarbeit
   and pav excluded). Canada: Job Bank with `fglo=1` = "accepts candidates
   without a Canadian work permit" (`fetch_jobbank`, HTML; `fskl=101010/101020`
-  are LMIA requested/approved). Sweden: Platsbanken via the open JobTech
+  are LMIA requested/approved; searched Canada-wide by tech NOC codes
+  `noc:21230,...` plus keywords — the whole internationally-open tech pool is
+  only ~60 postings, mostly junior/analyst). Tier `4-canada-lmia` rows are
+  employers from ESDC's quarterly Positive LMIA Employers List (open.canada.ca,
+  tech NOCs 2121x-2123x, 2025Q3-2026Q1) whose own ATS board resolved and lists
+  Canada roles; consultancies, banks and government were filtered out.
+  Refresh from the next quarter's list the same way. Sweden: Platsbanken via the open JobTech
   JobSearch API (`fetch_jobtech`). Finland: Työmarkkinatori search POST +
   `/api/jobposting-new/v1/public/jobpostings/{id}` (`fetch_tyomarkkinatori`).
   Germany/Sweden/Finland have no sponsor-licence flag to filter on — any
