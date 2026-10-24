@@ -2,23 +2,29 @@
 # Skill tokens extracted from the resume; no personal detail. Safe to commit.
 a11y
 accessibility
-agentic
-ai
+agent skills
+ai sdk
+ai-assisted
 apollo
 apollo federation
 aws
+ci/cd
+claude code
+code-splitting
 core web vitals
 css
+css3
+cursor
 design system
 django
 docker
 frontend
-gcp
 gemini
-github actions
+github copilot
 grafana
 graphql
 html
+html5
 i18n
 java
 javascript
@@ -26,26 +32,33 @@ jest
 kubernetes
 langchain
 llm
+llm pipeline
 mcp
+mcp server
+mcp servers
 microservices
 mongodb
 next.js
 nextjs
 node
 node.js
+oauth
 observability
 ollama
-pgvector
 postgresql
-prompt
 python
 rag
 react
-react testing library
-rest
+screen readers
 seo
 splunk
 sql
 tailwind
+tailwind css
+tanstack
+tanstack query
 typescript
+vercel ai sdk
+wcag
 web vitals
+windsurf

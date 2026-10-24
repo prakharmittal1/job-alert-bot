@@ -1,481 +1,361 @@
-company,tier,region,careers_url,ats,token,confidence,notes
-AlphaGrep,0-quant,India,https://www.alpha-grep.com/careers/,detect,alphagrep,verify,domain unverified
-Binance,0-quant,Remote,https://www.binance.com/en/careers/job-openings,lever_grouped,https://www.binance.com/bapi/career/jobs-lever/v0/postings/binance?group=department&mode=json,ok,Binance's own proxy of its Lever board; verified 2026-10-06 (316 postings)
-Citadel Securities,0-quant,India/Global,https://www.citadelsecurities.com/careers/open-opportunities/,custom,www.citadelsecurities.com,broken,Works from a home connection but 403s GitHub Actions IPs (no external ATS behind it) - disabled 2026-10-06; fetch_citadel('www.citadelsecurities.com') if run locally
-CoinSwitch,0-quant,India,https://coinswitch.co/in/careers,custom,coinswitch,broken,No public source as of 2026-10-06 (browser network capture): Recruiterflow board renders client-side; no public API found
-D.E. Shaw,0-quant,India,https://www.deshaw.com/careers/choose-your-path,deshaw,www.deshaw.com/careers/choose-your-path,ok,All openings in page HTML; fetch_deshaw(); verified 2026-10-06 (97)
-Graviton Research Capital,0-quant,India,https://boards.greenhouse.io/gravitonresearchcapital,greenhouse,gravitonresearchcapital,ok,Verified 2026-10-06 (19 postings; 14 in India/Canada/EU)
-Jane Street,0-quant,EU,https://boards.greenhouse.io/janestreet,greenhouse,janestreet,ok,Verified 2026-10-06 (231 postings; 60 in India/Canada/EU)
-NK Securities,0-quant,India,https://www.nksecurities.com/careers,custom,nksecurities,broken,No public source as of 2026-10-06 (browser network capture): careers page 404s
-Optiver,0-quant,India/EU,https://www.optiver.com/join-us/jobs/,custom,optiver,ok,schema.org ItemList on the jobs page (newest 16); fetch_optiver(); verified 2026-10-06
-Quadeye,0-quant,India,https://www.quadeye.com/jobs,zoho_recruit,https://www.quadeye.com/api/zoho-recruit/job-openings,ok,Quadeye's proxy of its Zoho Recruit openings; verified 2026-10-06 (25)
-Tower Research Capital,0-quant,India/Canada/EU,https://boards.greenhouse.io/towerresearchcapital,greenhouse,towerresearchcapital,ok,Verified 2026-10-06 (91 postings; 28 in India/Canada/EU)
-Adobe,1-india-global,India,https://adobe.wd5.myworkdayjobs.com/en-US/external_experienced,workday,adobe,ok,Verified 2026-08-15 (784 postings)
-Airbnb,1-india-global,India/Canada/EU,https://boards.greenhouse.io/airbnb,greenhouse,airbnb,ok,Verified 2026-10-06 (150 postings; 27 in India/Canada/EU)
-Akamai,1-india-global,India,https://jobs.akamai.com/en/sites/CX_1,oracle,fa-extu-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,ok,Oracle Recruiting Cloud; verified 2026-10-06
-Amazon,1-india-global,India/Canada/EU,https://www.amazon.jobs/en/search,custom,amazon,high,Custom board (amazon.jobs)
-American Express,1-india-global,India,https://aexp.eightfold.ai/careers,oracle,egug.fa.us2.oraclecloud.com/CX_1,ok,Oracle Recruiting Cloud (CX_1); fetch_oracle_hcm(); verified 2026-10-06 (439 postings)
-Apple,1-india-global,India,https://jobs.apple.com/en-us/search,custom,apple,ok,jobs.apple.com search API with page-issued CSRF token; Software & Services team only; fetch_apple(); verified 2026-10-06
-Arista Networks,1-india-global,India,https://www.arista.com/en/careers,smartrecruiters,AristaNetworks,ok,SmartRecruiters company AristaNetworks; verified 2026-10-06 (239 postings)
-Atlassian,1-india-global,India/EU,https://www.atlassian.com/company/careers/all-jobs,custom,atlassian,ok,Public JSON listings endpoint; fetch_atlassian()
-Autodesk,1-india-global,India/Canada/EU,https://autodesk.wd1.myworkdayjobs.com/Ext,workday,autodesk,ok,Verified 2026-10-06 (378 postings; 116 in India/Canada/EU); was broken
-BlackRock,1-india-global,India,https://blackrock.wd1.myworkdayjobs.com/en-US/Blackrock_Professional,workday,blackrock,ok,Verified 2026-08-15 (280 postings)
-Broadcom,1-india-global,India/Global,https://broadcom.wd1.myworkdayjobs.com/en-US/External_Career,workday,broadcom,ok,Verified 2026-08-09 (355 postings); referral network
-Confluent,1-india-global,India/Remote,https://careers.confluent.io/jobs,ashby,confluent,ok,Verified 2026-08-03
-Databricks,1-india-global,India/EU,https://www.databricks.com/company/careers/open-positions,greenhouse,databricks,high,Greenhouse (verified)
-Fidelity,1-india-global,India/EU,https://fmr.wd1.myworkdayjobs.com/FidelityCareers,workday,fmr,ok,Verified 2026-10-06 (600 postings; 24 in India/Canada/EU); was custom
-Goldman Sachs,1-india-global,India,https://higher.gs.com/results,custom,goldman,ok,higher.gs.com public GraphQL; fetch_goldman(); verified 2026-10-06 (706 postings)
-Google,1-india-global,India/Canada/EU/APAC,https://www.google.com/about/careers/applications/jobs/results/,custom,google,ok,"Google's public all-jobs XML feed (~3,100 roles); fetch_google(); verified 2026-10-06"
-Intuit,1-india-global,India,https://jobs.intuit.com/search-jobs,radancy,jobs.intuit.com,ok,Radancy/TalentBrew search AJAX + per-job JSON-LD; fetch_radancy(); verified 2026-10-06 (579 postings)
-LinkedIn,1-india-global,India/Canada/EU,https://www.linkedin.com/company/linkedin/jobs/,linkedin,1337,ok,LinkedIn's own openings via the guest search filtered to company id 1337; referral network; verified 2026-10-06
-Meta,1-india-global,India/EU,https://www.metacareers.com/jobsearch/,custom,meta,ok,metacareers.com GraphQL (CareersJobSearchResultsV2DataQuery) + job-page JSON-LD; fetch_meta(); verified 2026-10-06 (1090 postings)
-Microsoft,1-india-global,India/Canada/EU,https://apply.careers.microsoft.com/careers,custom,microsoft,ok,Eightfold PCSX API (apply.careers.microsoft.com); newest-first paging to the fresh window; fetch_microsoft(); verified 2026-10-06
-MongoDB,1-india-global,India/Remote,https://www.mongodb.com/company/careers/teams/engineering,greenhouse,mongodb,med,Greenhouse
-NVIDIA,1-india-global,India/Global,https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite,workday,nvidia,high,Workday (verified)
-Nutanix,1-india-global,India/Global,https://careers.nutanix.com/en/jobs/,custom,nutanix,ok,Indeed-style XML feed at /jobs/xml/?rss=true; fetch_nutanix(); referral network
-Rubrik,1-india-global,India/EU,https://boards.greenhouse.io/rubrik,greenhouse,rubrik,ok,Verified 2026-10-06 (129 postings; 50 in India/Canada/EU)
-Salesforce,1-india-global,India,https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site,workday,salesforce,ok,Verified 2026-08-15 (1514 postings) via Workday wd12
-ServiceNow,1-india-global,India,https://careers.servicenow.com/jobs/,smartrecruiters,servicenow,med,SmartRecruiters
-Snowflake,1-india-global,India/Canada/EU,https://jobs.ashbyhq.com/snowflake,ashby,snowflake,ok,Verified 2026-10-06 (348 postings; 88 in India/Canada/EU); was broken (moved off Workday)
-Stripe,1-india-global,India/EU/Remote,https://stripe.com/jobs/search,greenhouse,stripe,high,Greenhouse (verified)
-Uber,1-india-global,India/EU/Canada,https://jobs.uber.com/en/,oracle,iaziqy.fa.ocs.oraclecloud.com/UberCareers,ok,"jobs.uber.com runs on Oracle Recruiting Cloud; verified 2026-10-06 (newest-first, 75 in window)"
-VMware,1-india-global,India,https://careers.broadcom.com/,workday,broadcom,broken,Folded into Broadcom - covered by the Broadcom row
-Atlan,2-india-startup,India/Remote,https://atlan.com/careers/,ashby,atlan,ok,Verified 2026-08-03
-CRED,2-india-startup,India,https://jobs.lever.co/cred,lever,cred,ok,Verified 2026-10-06 (8 postings; 8 in India/Canada/EU)
-Flipkart,2-india-startup,India,https://www.flipkartcareers.com/,turbohire,flipkart.turbohire.co/4d757ba0-3d57-448a-b82c-238ed87ac90f,ok,TurboHire career page (anonymous token + filteredjobs); verified 2026-10-06 (7 postings)
-Freshworks,2-india-startup,India,https://jobs.smartrecruiters.com/freshworks,smartrecruiters,freshworks,ok,Verified 2026-08-15 (10 postings)
-Groww,2-india-startup,India,https://groww.in/careers,greenhouse,groww,ok,Verified 2026-08-03 (EU greenhouse shard)
-Hasura,2-india-startup,India/Remote,https://jobs.gem.com/promptql,gem,promptql,ok,Rebranded PromptQL; Gem job board API; fetch_gem(); verified 2026-10-06 (5 postings)
-HighRadius,2-india-startup,India,https://boards.greenhouse.io/highradius,greenhouse,highradius,ok,Verified 2026-08-15 (76 postings)
-Krutrim,2-india-startup,India,https://www.olakrutrim.com/careers,custom,krutrim,broken,No public source as of 2026-10-06 (browser network capture): careers site unreachable (connection refused)
-Meesho,2-india-startup,India,https://www.meesho.io/jobs,lever,meesho,med,Lever
-Navi,2-india-startup,India,https://navi.turbohire.co/,turbohire,navi.turbohire.co/3e818601-0baa-429c-b6f8-4b21903ae0e6,ok,TurboHire API directly - navi.com/api 403s GitHub Actions IPs; verified 2026-10-06 (37 postings)
-Perplexity,2-india-startup,Remote,https://www.perplexity.ai/hub/careers,ashby,perplexity,med,Ashby
-PhonePe,2-india-startup,India,https://www.phonepe.com/careers/job-openings/,smartrecruiters,PHONEPELIMITED,ok,SmartRecruiters company PHONEPELIMITED; verified 2026-10-06 (91 postings)
-Porter,2-india-startup,India,https://jobs.lever.co/porter,lever,porter,ok,Verified 2026-08-15 (29 postings)
-Postman,2-india-startup,India/EU,https://postman.wd108.myworkdayjobs.com/Careers,workday,postman,ok,Verified 2026-10-06 (34 postings; 11 in India/Canada/EU); greenhouse/postman 404s
-Razorpay,2-india-startup,India,https://razorpay.com/jobs/jobs-listing/,greenhouse,razorpaysoftwareprivatelimited,ok,Verified 2026-08-03
-Rippling,2-india-startup,India,https://ats.rippling.com/rippling/jobs,rippling,rippling,ok,Rippling ATS public board API; fetch_rippling(); verified 2026-10-06 (656 postings)
-Sarvam AI,2-india-startup,India,https://jobs.ashbyhq.com/sarvam,ashby,sarvam,ok,Verified 2026-10-06 (59 postings; 59 in India/Canada/EU)
-Swiggy,2-india-startup,India,https://jobs.smartrecruiters.com/swiggy,smartrecruiters,swiggy,ok,Verified 2026-10-06 (170 postings; 88 in India/Canada/EU); was darwinbox
-Zepto,2-india-startup,India,https://www.zeptonow.com/careers,custom,zepto,broken,No public source as of 2026-10-06 (browser network capture): Darwinbox jobs API sits behind a Cloudflare bot check (403 to scripts)
-Zerodha,2-india-startup,India,https://careers.zerodha.com/,custom,zerodha,ok,careers.zerodha.com/api/jobs (0 openings on 2026-10-06); fetch_zerodha()
-Zeta,2-india-startup,India,https://jobs.lever.co/zeta,lever,zeta,ok,Verified 2026-08-15 (22 postings)
-Zoho,2-india-startup,India,https://careers.zohocorp.com/,zoho_recruit,careers.zohocorp.com,ok,Zoho Recruit public Job_Openings JSON; verified 2026-10-06
-slice,2-india-startup,India,https://boards.greenhouse.io/slice,greenhouse,slice,ok,Verified 2026-08-15 (43 postings)
-Adyen,3-netherlands,Netherlands,https://careers.adyen.com/vacancies,greenhouse,adyen,med,Greenhouse
-Booking.com,3-netherlands,Netherlands,https://jobs.booking.com/booking/jobs,jibe,jobs.booking.com/booking,ok,iCIMS Jibe /api/jobs; verified 2026-10-06 (146 postings)
-Miro,3-netherlands,Netherlands,https://miro.com/careers/vacancies/,ashby,miro,ok,Verified 2026-08-03
-eBay,3-netherlands,Netherlands,https://ebay.wd5.myworkdayjobs.com/apply,workday,ebay,ok,Verified 2026-10-06 (291 postings); site slug is 'apply'
-1Password,4-canada,Canada/Remote,https://1password.com/careers/all-jobs/,ashby,1password,ok,Verified 2026-08-03
-Benevity,4-canada,Canada,https://jobs.ashbyhq.com/benevity,ashby,benevity,ok,Verified 2026-08-15 (13 postings)
-Clio,4-canada,Canada,https://www.clio.com/about/careers/,custom,clio,broken,No public source as of 2026-10-06 (browser network capture): careers pages behind a Cloudflare bot check
-Cohere,4-canada,Canada/Remote,https://cohere.com/careers,ashby,cohere,med,Ashby (AI lab)
-Faire,4-canada,Canada/Remote,https://boards.greenhouse.io/faire,greenhouse,faire,ok,Verified 2026-08-15 (67 postings)
-Hootsuite,4-canada,Canada,https://boards.greenhouse.io/hootsuite,greenhouse,hootsuite,ok,Verified 2026-08-15 (23 postings)
-Hopper,4-canada,Canada,https://www.hopper.com/careers,ashby,hopper,ok,Verified 2026-08-03
-Jane Software,4-canada,Canada,https://jobs.ashbyhq.com/jane,ashby,jane,ok,Verified 2026-08-15 (26 postings)
-Lightspeed,4-canada,Canada,https://jobs.ashbyhq.com/lightspeed,ashby,lightspeed,ok,Verified 2026-08-15 (5); migrated SmartRecruiters->Ashby
-Shopify,4-canada,Canada/Remote,https://www.shopify.com/careers,custom,shopify,ok,Remix turbo-stream embedded in the careers page; fetch_shopify(); verified 2026-10-06 (116 postings)
-Thinkific,4-canada,Canada,https://jobs.ashbyhq.com/thinkific,ashby,thinkific,ok,Verified 2026-08-15 (3 postings)
-Wattpad,4-canada,Canada,https://jobs.lever.co/wattpad,lever,wattpad,ok,Verified 2026-08-15 (27 postings)
-Wealthsimple,4-canada,Canada,https://jobs.ashbyhq.com/wealthsimple,ashby,wealthsimple,ok,Verified 2026-08-15 (39); migrated Lever->Ashby
-Aircall,5-eu,France,https://jobs.lever.co/aircall,lever,aircall,ok,Verified 2026-08-15 (77 postings)
-Algolia,5-eu,France,https://boards.greenhouse.io/algolia,greenhouse,algolia,ok,Verified 2026-08-15 (34 postings)
-Back Market,5-eu,France,https://jobs.ashbyhq.com/backmarket,ashby,backmarket,ok,Verified 2026-08-15 (16 postings)
-Celonis,5-eu,Germany,https://www.celonis.com/careers/jobs/,greenhouse,celonis,med,Greenhouse
-Contentful,5-eu,Germany,https://boards.greenhouse.io/contentful,greenhouse,contentful,ok,Verified 2026-08-15 (26 postings)
-Criteo,5-eu,France,https://criteo.wd3.myworkdayjobs.com/Criteo_Career_Site,workday,criteo,ok,Workday (list has no dates; detail call supplies them); verified 2026-10-06 (71)
-Datadog,5-eu,France/Remote,https://careers.datadoghq.com/all-jobs/,greenhouse,datadog,med,Greenhouse
-DeepMind,5-eu,UK,https://boards.greenhouse.io/deepmind,custom,deepmind,ok,Greenhouse board 404s; roles come from Google's feed (employer=DeepMind); fetch_deepmind(); verified 2026-10-06
-Delivery Hero,5-eu,Germany/UAE,https://careers.deliveryhero.com/global/en/search-results,smartrecruiters,deliveryhero,ok,"SmartRecruiters; includes talabat and Instashop (Dubai) roles; verified 2026-10-06 (977 postings, newest first; 48 UAE)"
-Doctolib,5-eu,France,https://boards.greenhouse.io/doctolib,greenhouse,doctolib,ok,Verified 2026-08-15 (137); was smartrecruiters
-GetYourGuide,5-eu,Germany,https://boards.greenhouse.io/getyourguide,greenhouse,getyourguide,ok,Verified 2026-08-15 (55 postings)
-Grafana Labs,5-eu,EU/Remote,https://boards.greenhouse.io/grafanalabs,greenhouse,grafanalabs,ok,Verified 2026-08-15 (148 postings)
-HelloFresh,5-eu,Germany,https://boards.greenhouse.io/hellofresh,greenhouse,hellofresh,ok,Verified 2026-08-15 (372 postings)
-HubSpot,5-eu,Ireland,https://www.hubspot.com/careers/jobs,greenhouse,hubspotjobs,ok,"Verified 2026-08-15 (141); token was 'hubspot'. 2026-10-06: board 404s and hubspot.com's own careers GraphQL also answers 'Job not found' (site-side outage or ATS move) - left active so it recovers; re-capture wtcfns.hubspot.com/careers/graphql if it persists"
-JetBrains,5-eu,Czech/EU,https://boards.greenhouse.io/jetbrains,greenhouse,jetbrains,ok,Verified 2026-08-15 (88 postings)
-King,5-eu,Sweden,https://xboxgaming.wd1.myworkdayjobs.com/King_External_Careers,workday,xboxgaming,ok,"Microsoft Gaming Workday, site King_External_Careers; verified 2026-10-06 (26)"
-Klarna,5-eu,Sweden,https://jobs.deel.com/job-boards/klarna,deel,klarna,ok,Hires on Deel's ATS; board JSON-LD + per-posting JobPosting; fetch_deel(); verified 2026-10-06 (100 postings)
-Mistral AI,5-eu,France,https://jobs.ashbyhq.com/mistral.ai,ashby,mistral.ai,ok,Ashby org name is 'mistral.ai' not 'mistral' - public API works with it; verified 2026-10-06 (207 postings)
-Mojang,5-eu,Sweden,https://careers.microsoft.com/,workday,microsoft,broken,Hires through Microsoft careers - covered by the Microsoft row
-Monzo,5-eu,UK,https://monzo.com/careers/,greenhouse,monzo,med,Greenhouse
-N26,5-eu,Germany,https://n26.com/en/careers,greenhouse,n26,med,Greenhouse
-Palantir,5-eu,UK/Global,https://www.palantir.com/careers/,lever,palantir,high,Lever (verified)
-Personio,5-eu,Germany,https://www.personio.com/careers/,personio,personio,med,Personio (own ATS)
-Pipedrive,5-eu,Estonia,https://jobs.lever.co/pipedrive,lever,pipedrive,ok,Verified 2026-08-15 (16 postings)
-PostHog,5-eu,Remote/UK,https://jobs.ashbyhq.com/posthog,ashby,posthog,ok,Verified 2026-08-15 (11 postings)
-Qonto,5-eu,France,https://jobs.lever.co/qonto,lever,qonto,ok,Verified 2026-08-15 (29 postings)
-Remote.com,5-eu,Remote/EU,https://boards.greenhouse.io/remotecom,custom,remotecom,broken,No public source as of 2026-10-06 (browser network capture): no public job feed for its own roles found
-Revolut,5-eu,UK,https://www.revolut.com/careers/,custom,revolut,broken,"No public source as of 2026-10-06 (browser network capture): careers site bot-protected (403 on sitemaps, no job API calls observed)"
-SAP,5-eu,Germany,https://jobs.sap.com/en/jobs/,custom,sap,ok,"jobs.sap.com embeds results JSON in HTML (12/page, newest first); fetch_sap(); verified 2026-10-06 (77)"
-Sentry,5-eu,EU/Remote,https://jobs.ashbyhq.com/sentry,ashby,sentry,ok,Verified 2026-08-15 (46 postings)
-Sonar,5-eu,Switzerland,https://jobs.lever.co/sonarsource,lever,sonarsource,ok,Verified 2026-08-15 (122 postings)
-Spotify,5-eu,Sweden,https://jobs.lever.co/spotify,lever,spotify,ok,Verified 2026-08-15 (103 postings); was custom
-Supabase,5-eu,Remote,https://jobs.ashbyhq.com/supabase,ashby,supabase,ok,Verified 2026-08-15 (54 postings)
-Trivago,5-eu,Germany,https://boards.greenhouse.io/trivago,greenhouse,trivago,ok,Verified 2026-08-15 (10 postings)
-Typeform,5-eu,Spain,https://boards.greenhouse.io/typeform,greenhouse,typeform,ok,Verified 2026-08-15 (12 postings)
-Wolt,5-eu,Finland,https://boards.greenhouse.io/wolt,greenhouse,wolt,ok,Verified 2026-08-15 (239 postings)
-Workday,5-eu,Ireland/Global,https://workday.wd5.myworkdayjobs.com/en-US/Workday,workday,workday,ok,Verified 2026-08-09 (333 postings); referral network
-Zalando,5-eu,Germany,https://jobs.zalando.com/en/jobs,custom,zalando,ok,"Server-rendered job cards, 15/page; fetch_zalando(); no dates; verified 2026-10-06 (171)"
-Canva,global,Remote,https://www.lifeatcanva.com/en/jobs/,smartrecruiters,canva,ok,Verified 2026-08-03
-Cloudflare,global,India/Remote,https://www.cloudflare.com/careers/jobs/,greenhouse,cloudflare,med,Greenhouse
-Coinbase,global,India/Canada/EU,https://boards.greenhouse.io/coinbase,greenhouse,coinbase,ok,Verified 2026-10-06 (226 postings; 24 in India/Canada/EU)
-Discord,global,Remote,https://discord.com/careers,greenhouse,discord,med,Greenhouse
-DoorDash,global,Global,https://careersatdoordash.com/,greenhouse,doordashusa,ok,Greenhouse board 'doordashusa'; verified 2026-10-06 (459 postings)
-Elastic,global,Remote,https://www.elastic.co/careers/,greenhouse,elastic,med,Greenhouse
-Figma,global,Global/Remote,https://www.figma.com/careers/,greenhouse,figma,ok,Verified 2026-08-03
-Framer,global,Remote,https://www.framer.com/careers/,custom,framer,broken,No public source as of 2026-10-06 (browser network capture): job list not exposed in page data
-GitHub,global,Remote,https://www.github.careers/careers-home/jobs,jibe,www.github.careers,ok,iCIMS Jibe /api/jobs; verified 2026-10-06 (70 postings)
-GitLab,global,Remote,https://about.gitlab.com/jobs/all-jobs/,greenhouse,gitlab,med,Greenhouse
-HashiCorp,global,Remote,https://www.hashicorp.com/en/careers/open-positions,custom,hashicorp,broken,No public source as of 2026-10-06 (browser network capture): folded into IBM careers; 0 HashiCorp-tagged roles
-Hugging Face,global,Remote,https://apply.workable.com/huggingface/,workable,huggingface,med,Workable
-Instacart,global,Remote,https://instacart.careers/current-openings/,greenhouse,instacart,verify,Greenhouse
-Linear,global,Remote,https://linear.app/careers,ashby,linear,med,Ashby
-Netflix,global,Global,https://explore.jobs.netflix.net/careers,custom,netflix,ok,Eightfold API; fetch_netflix(); verified 2026-08-15 (496 postings)
-Notion,global,Remote,https://www.notion.so/careers,ashby,notion,ok,Verified 2026-08-03
-Pinterest,global,Global,https://www.pinterestcareers.com/jobs/,greenhouse,pinterest,ok,Greenhouse board 'pinterest'; verified 2026-10-06 (174 postings)
-Reddit,global,Remote,https://www.redditinc.com/careers,greenhouse,reddit,med,Greenhouse
-Snap,global,Global,https://snapchat.wd1.myworkdayjobs.com/snap,workday,snapchat,ok,Workday site 'snap'; verified 2026-10-06 (200 postings)
-TikTok,global,India/Global,https://lifeattiktok.com/search,custom,tiktok,ok,lifeattiktok.com public search API (no posted date - dedupe via seen_jobs); fetch_tiktok(); verified 2026-10-06 (4283 postings)
-Twilio,global,India/Remote,https://www.twilio.com/en-us/company/jobs,greenhouse,twilio,med,Greenhouse
-Vercel,global,Remote,https://vercel.com/careers,greenhouse,vercel,med,Greenhouse/Ashby - detect
-CrowdStrike,1-india-global,India/Canada/EU,https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers,workday,crowdstrike,ok,Verified 2026-10-06 (364 postings; 101 in India/Canada/EU)
-QuillBot,2-india-startup,India,https://boards.greenhouse.io/quillbot,greenhouse,quillbot,ok,Verified 2026-10-06 (2 postings; 2 in India/Canada/EU)
-Tekion,2-india-startup,India/Canada/EU,https://jobs.ashbyhq.com/tekion,ashby,tekion,ok,Verified 2026-10-06 (100 postings; 73 in India/Canada/EU)
-Buffer,global,US,https://jobs.ashbyhq.com/buffer,ashby,buffer,ok,Verified 2026-10-06 (1 postings; 0 in India/Canada/EU); fully remote
-BrowserStack,2-india-startup,India/EU,https://browserstack.wd3.myworkdayjobs.com/External,workday,browserstack,ok,Verified 2026-10-06 (31 postings; 30 in India/Canada/EU)
-Sprinklr,1-india-global,India/EU,https://sprinklr.wd1.myworkdayjobs.com/careers,workday,sprinklr,ok,Verified 2026-10-06 (71 postings; 23 in India/Canada/EU)
-Abacus Insights,global,India,https://boards.greenhouse.io/abacusinsights,greenhouse,abacusinsights,ok,Verified 2026-10-06 (13 postings; 2 in India/Canada/EU); RSU list
-Apollo.io,global,India/Canada/EU,https://boards.greenhouse.io/apolloio,greenhouse,apolloio,ok,Verified 2026-10-06 (48 postings; 16 in India/Canada/EU); RSU list
-Clipboard Health,global,Canada,https://jobs.ashbyhq.com/clipboard,ashby,clipboard,ok,Verified 2026-10-06 (37 postings; 7 in India/Canada/EU); RSU list; remote
-Appfire,global,India/Canada/EU,https://boards.greenhouse.io/appfire,greenhouse,appfire,ok,Verified 2026-10-06 (17 postings; 11 in India/Canada/EU); RSU list
-Input Output (IOG),global,US,https://apply.workable.com/io-global,workable,io-global,ok,Verified 2026-10-06 (4 postings; 0 in India/Canada/EU); RSU list; found via careers-page link
-Boldly,global,EU,https://boards.greenhouse.io/boldly,greenhouse,boldly,ok,Verified 2026-10-06 (3 postings; 3 in India/Canada/EU); RSU list
-Glean,1-india-global,India/EU,https://boards.greenhouse.io/gleanwork,greenhouse,gleanwork,ok,Verified 2026-10-06 (130 postings; 27 in India/Canada/EU); RSU list
-Okta,1-india-global,India/Canada/EU,https://boards.greenhouse.io/okta,greenhouse,okta,ok,Verified 2026-10-06 (365 postings; 221 in India/Canada/EU); RSU list
-Semrush,global,EU,https://semrush.wd5.myworkdayjobs.com/SemrushCareers,workday,semrush,ok,Verified 2026-10-06 (22 postings; 4 in India/Canada/EU); RSU list
-Sony,global,Canada/EU,https://sonyglobal.wd1.myworkdayjobs.com/SonyGlobalCareers,workday,sonyglobal,ok,Verified 2026-10-06 (110 postings; 3 in India/Canada/EU)
-Nintendo,global,US,https://boards.greenhouse.io/nintendo,greenhouse,nintendo,ok,Verified 2026-10-06 (54 postings; 0 in India/Canada/EU); Nintendo of America board
-Airbus,global,India/Canada/EU,https://ag.wd3.myworkdayjobs.com/Airbus,workday,ag,ok,Verified 2026-10-06 (600 postings; 119 in India/Canada/EU)
-Cisco,1-india-global,India/Canada/EU,https://cisco.wd5.myworkdayjobs.com/Cisco_Careers,workday,cisco,ok,Verified 2026-10-06 (600 postings; 164 in India/Canada/EU)
-Rolls-Royce,global,India/Canada/EU,https://rollsroyce.wd3.myworkdayjobs.com/Professional,workday,rollsroyce,ok,Verified 2026-10-06 (477 postings; 87 in India/Canada/EU)
-Samsung,global,India/Canada/EU,https://sec.wd3.myworkdayjobs.com/Samsung_Careers,workday,sec,ok,Verified 2026-10-06 (600 postings; 72 in India/Canada/EU)
-Docusign,1-india-global,India/EU,https://careers.docusign.com/careers-home/jobs,jibe,careers.docusign.com,ok,iCIMS Jibe /api/jobs; fetch_jibe(); verified 2026-10-06 (257 postings)
-CleverTap,2-india-startup,India,https://clevertap.com/careers/,kula,https://clevertap.com/careers/,ok,"Kula ATS; token read from careers page JS each run; fetch_kula(); verified 2026-10-06 (13 postings, no dates)"
-Directi,2-india-startup,India,https://careers.directi.com/,custom,directi,broken,No public source as of 2026-10-06 (browser network capture): Lever board 'directi' has no postings (404)
-Dream11,2-india-startup,India,https://www.dreamsports.group/careers,custom,dream11,broken,No public source as of 2026-10-06 (browser network capture): Dream Sports careers page links to no public board
-PayPal,1-india-global,India/EU,https://paypal.wd1.myworkdayjobs.com/Jobs,workday,paypal,ok,Verified 2026-10-06 (293 postings)
-Target,1-india-global,India,https://target.wd5.myworkdayjobs.com/targetcareers,workday,target,ok,Verified 2026-10-06 (2000 postings); large Bengaluru tech centre
-Visa,1-india-global,India/EU,https://visa.wd5.myworkdayjobs.com/visa,workday,visa,ok,Verified 2026-10-06 (770 postings)
-Morgan Stanley,1-india-global,India/EU,https://ms.wd5.myworkdayjobs.com/External,workday,ms,ok,Verified 2026-10-06 (1341 postings)
-Intel,global,India/EU,https://intel.wd1.myworkdayjobs.com/External,workday,intel,ok,Verified 2026-10-06 (605 postings)
-Micron,global,India,https://micron.wd1.myworkdayjobs.com/External,workday,micron,ok,Verified 2026-10-06 (3107 postings)
-HP,global,India/EU,https://hp.wd5.myworkdayjobs.com/ExternalCareerSite,workday,hp,ok,Verified 2026-10-06 (913 postings)
-Thomson Reuters,1-india-global,India/Canada/EU,https://thomsonreuters.wd5.myworkdayjobs.com/External_Career_Site,workday,thomsonreuters,ok,Verified 2026-10-06 (437 postings)
-Expedia,global,India/EU,https://expedia.wd108.myworkdayjobs.com/Search,workday,expedia,ok,Verified 2026-10-06 (151 postings)
-Zendesk,global,India/EU,https://zendesk.wd1.myworkdayjobs.com/zendesk,workday,zendesk,ok,Verified 2026-10-06 (127 postings)
-Gartner,1-india-global,India,https://gartner.wd5.myworkdayjobs.com/Ext,workday,gartner,ok,Verified 2026-10-06 (749 postings)
-Mastercard,1-india-global,India/EU,https://mastercard.wd1.myworkdayjobs.com/CorporateCareers,workday,mastercard,ok,Verified 2026-10-06 (1033 postings)
-Barclays,1-india-global,India/EU,https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays,workday,barclays,ok,Verified 2026-10-06 (770 postings)
-HPE,global,India/EU,https://hpe.wd5.myworkdayjobs.com/Jobsathpe,workday,hpe,ok,Verified 2026-10-06 (1434 postings)
-Palo Alto Networks,global,India/EU,https://paloaltonetworks.wd5.myworkdayjobs.com/panwexternalcareers,workday,paloaltonetworks,ok,Verified 2026-10-06 (1510 postings)
-Nike,global,India/EU,https://nike.wd1.myworkdayjobs.com/nke,workday,nike,ok,Verified 2026-10-06 (821 postings)
-Philips,global,India/EU,https://philips.wd3.myworkdayjobs.com/jobs-and-careers,workday,philips,ok,Verified 2026-10-06 (840 postings)
-A-Alpha Bio,6-ai-startup,US,https://boards.greenhouse.io/aalphabio,greenhouse,aalphabio,ok,Verified 2026-10-05 (2 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Abridge,6-ai-startup,US,https://jobs.ashbyhq.com/abridge,ashby,abridge,ok,Verified 2026-10-05 (48 postings; 0 in India/Canada/EU); Healthcare AI; Strong fit (product engineering)
-Achira,6-ai-startup,US,https://jobs.ashbyhq.com/achira,ashby,achira,ok,"Verified 2026-10-05 (7 postings; 0 in India/Canada/EU); Materials, chemistry & quantum"
-Adarga,6-ai-startup,EU/US,https://adarga.recruitee.com,recruitee,adarga,ok,Verified 2026-10-06 (3 postings); Defense & govtech; UK company
-Agility Robotics,6-ai-startup,US,https://boards.greenhouse.io/agilityrobotics,greenhouse,agilityrobotics,ok,Verified 2026-10-05 (78 postings; 0 in India/Canada/EU); Robotics & embodied AI
-AILY LABS,6-ai-startup,EU,https://ailylabs.jobs.personio.com,personio,ailylabs,ok,Verified 2026-10-06 (27 postings; 17 in India/Canada/EU); AI agents & applications; found via careers-page link
-Akido,6-ai-startup,Canada,https://boards.greenhouse.io/akidolabs,greenhouse,akidolabs,ok,Verified 2026-10-06 (23 postings; 5 in India/Canada/EU); Healthcare AI; found via careers-page link
-Albert Invent,6-ai-startup,,https://ats.rippling.com/albert-invent-corp/jobs,rippling,albert-invent-corp,ok,Verified 2026-10-06; Materials; found via careers-page link
-Allen Control Systems,6-ai-startup,US,https://boards.greenhouse.io/allencontrolsystems,greenhouse,allencontrolsystems,ok,Verified 2026-10-05 (68 postings; 0 in India/Canada/EU); Defense & govtech
-Ambience Healthcare,6-ai-startup,US,https://jobs.ashbyhq.com/ambiencehealthcare,ashby,ambiencehealthcare,ok,Verified 2026-10-05 (19 postings; 0 in India/Canada/EU); Healthcare AI; Strong fit (product engineering)
-Andromeda,6-ai-startup,US,https://jobs.ashbyhq.com/andromeda,ashby,andromeda,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); AI compute & chips
-Apptronik,6-ai-startup,US,https://boards.greenhouse.io/apptronik,greenhouse,apptronik,ok,Verified 2026-10-05 (80 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Artisight,6-ai-startup,India,https://boards.greenhouse.io/artisight,greenhouse,artisight,ok,Verified 2026-10-05 (5 postings; 2 in India/Canada/EU); Healthcare AI
-Assort Health,6-ai-startup,US,https://jobs.ashbyhq.com/assorthealth,ashby,assorthealth,ok,Verified 2026-10-05 (27 postings; 0 in India/Canada/EU); Healthcare AI
-Avelios Medical,6-ai-startup,EU,https://jobs.ashbyhq.com/avelios-medical,ashby,avelios-medical,ok,Verified 2026-10-05 (52 postings; 52 in India/Canada/EU); Healthcare AI
-Blitzy,6-ai-startup,India/EU,https://jobs.ashbyhq.com/blitzy,ashby,blitzy,ok,Verified 2026-10-05 (27 postings; 4 in India/Canada/EU); AI dev tools & infra
-Blooming Health,6-ai-startup,US,https://jobs.ashbyhq.com/blooming-health,ashby,blooming-health,ok,Verified 2026-10-05 (4 postings; 0 in India/Canada/EU); Healthcare AI
-Bobyard,6-ai-startup,EU,https://jobs.ashbyhq.com/bobyard,ashby,bobyard,ok,Verified 2026-10-05 (39 postings; 2 in India/Canada/EU); AI agents & applications
-bolt.new,6-ai-startup,US,https://boards.greenhouse.io/stackblitz,greenhouse,stackblitz,ok,Verified 2026-10-05 (7 postings; all Remote); AI dev tools & infra; posts under parent StackBlitz; Strong fit (frontend + AI)
-Bowery Valuation,6-ai-startup,,https://ats.rippling.com/bowery-valuation/jobs,rippling,bowery-valuation,ok,Verified 2026-10-06; Proptech; found via careers-page link
-Built,6-ai-startup,US,https://boards.greenhouse.io/getbuilt,greenhouse,getbuilt,ok,Verified 2026-10-05 (15 postings; 0 in India/Canada/EU); Proptech
-Cantina Labs,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/cantina,ashby,cantina,ok,Verified 2026-10-05 (18 postings; 6 in India/Canada/EU); Consumer & creative AI
-Cellular Intelligence,6-ai-startup,US,https://jobs.ashbyhq.com/cellular-intelligence,ashby,cellular-intelligence,ok,Verified 2026-10-05 (3 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Cera,6-ai-startup,Canada/EU,https://jobs.smartrecruiters.com/ceracare,smartrecruiters,ceracare,ok,Verified 2026-10-05 (600 postings; 9 in India/Canada/EU); Healthcare AI
-Chai Discovery,6-ai-startup,US,https://jobs.ashbyhq.com/chaidiscovery,ashby,chaidiscovery,ok,Verified 2026-10-05 (19 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Character.ai,6-ai-startup,US,https://jobs.ashbyhq.com/character,ashby,character,ok,Verified 2026-10-05 (13 postings; 0 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-Clearview AI,6-ai-startup,US,https://clearview.pinpointhq.com,pinpoint,clearview,ok,Verified 2026-10-06 (12 postings); Defense & govtech
-Cleo,6-ai-startup,EU,https://jobs.ashbyhq.com/cleo-2,ashby,cleo-2,ok,Verified 2026-10-06 (17 postings; 16 in India/Canada/EU); Consumer & creative AI; found via careers-page link (greenhouse/cleo is a different company)
-Code Metal AI,6-ai-startup,US,https://jobs.ashbyhq.com/code-metal,ashby,code-metal,ok,Verified 2026-10-06 (33 postings; 0 in India/Canada/EU); AI dev tools & infra; found via careers-page link
-CodeRabbit,6-ai-startup,India/EU,https://jobs.ashbyhq.com/coderabbit,ashby,coderabbit,ok,Verified 2026-10-05 (37 postings; 3 in India/Canada/EU); AI dev tools & infra; Strong fit; India team (verify)
-Cognition,6-ai-startup,India/EU,https://jobs.ashbyhq.com/cognition,ashby,cognition,ok,Verified 2026-10-05 (101 postings; 15 in India/Canada/EU); AI dev tools & infra
-Cohere Health,6-ai-startup,India,https://boards.greenhouse.io/coherehealth,greenhouse,coherehealth,ok,Verified 2026-10-05 (74 postings; 42 in India/Canada/EU); Healthcare AI; Strong fit (product engineering)
-ConcertAI,6-ai-startup,US,https://boards.greenhouse.io/concertai,greenhouse,concertai,ok,Verified 2026-10-05 (13 postings; 0 in India/Canada/EU); Healthcare AI
-Conversion,6-ai-startup,US,https://jobs.ashbyhq.com/conversion,ashby,conversion,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); AI agents & applications
-Cotality,6-ai-startup,EU,https://cotality.wd115.myworkdayjobs.com/Global,workday,cotality,ok,Verified 2026-10-06 (30 postings; 1 in India/Canada/EU); Proptech; formerly CoreLogic
-Counsel Health,6-ai-startup,US,https://jobs.ashbyhq.com/counsel,ashby,counsel,ok,Verified 2026-10-05 (14 postings; 0 in India/Canada/EU); Consumer & creative AI
-Coworker.ai,6-ai-startup,US,https://jobs.ashbyhq.com/Coworker,ashby,Coworker,ok,Verified 2026-10-06 (6 postings; 0 in India/Canada/EU); AI dev tools & infra; found via careers-page link
-Cradle,6-ai-startup,EU,https://jobs.ashbyhq.com/cradlebio,ashby,cradlebio,ok,Verified 2026-10-05 (8 postings; 2 in India/Canada/EU); AI drug discovery & biotech
-CrewAI,6-ai-startup,US,https://apply.workable.com/crewai,workable,crewai,ok,Verified 2026-10-05 (6 postings; locations blank - pass the remote gate); AI dev tools & infra; Strong fit (frontend + AI)
-CuspAI,6-ai-startup,EU,https://jobs.ashbyhq.com/cuspai,ashby,cuspai,ok,"Verified 2026-10-05 (15 postings; 8 in India/Canada/EU); Materials, chemistry & quantum"
-CX2,6-ai-startup,US,https://jobs.lever.co/cx2,lever,cx2,ok,Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); Defense & govtech
-d-Matrix,6-ai-startup,India,https://jobs.ashbyhq.com/d-matrix,ashby,d-matrix,ok,Verified 2026-10-05 (33 postings; 1 in India/Canada/EU); AI compute & chips; Chip company; Bengaluru team (verify)
-David AI,6-ai-startup,US,https://jobs.ashbyhq.com/david-ai,ashby,david-ai,ok,Verified 2026-10-05 (14 postings; 0 in India/Canada/EU); AI agents & applications
-Dealpath,6-ai-startup,US,https://boards.greenhouse.io/dealpath,greenhouse,dealpath,ok,Verified 2026-10-05 (14 postings; 0 in India/Canada/EU); Proptech
-Decagon,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/decagon,ashby,decagon,ok,Verified 2026-10-05 (146 postings; 27 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
-Deep Genomics,6-ai-startup,Canada,https://jobs.lever.co/deepgenomics,lever,deepgenomics,ok,Verified 2026-10-05 (3 postings; 1 in India/Canada/EU); AI drug discovery & biotech
-DeepJudge,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/deepjudge,ashby,deepjudge,ok,Verified 2026-10-05 (22 postings; 15 in India/Canada/EU); AI agents & applications
-Digs,6-ai-startup,Canada,https://boards.greenhouse.io/digs,greenhouse,digs,ok,Verified 2026-10-05 (2 postings; 2 in India/Canada/EU); Proptech
-Doctronic,6-ai-startup,US,https://jobs.ashbyhq.com/doctronic,ashby,doctronic,ok,Verified 2026-10-05 (20 postings; 0 in India/Canada/EU); Healthcare AI
-Domino Data Lab,6-ai-startup,India/EU,https://boards.greenhouse.io/dominodatalab,greenhouse,dominodatalab,ok,Verified 2026-10-05 (22 postings; 8 in India/Canada/EU); AI dev tools & infra
-Dust,6-ai-startup,EU,https://jobs.ashbyhq.com/dust,ashby,dust,ok,Verified 2026-10-05 (23 postings; 14 in India/Canada/EU); AI dev tools & infra; Historically remote-friendly
-Dwelly,6-ai-startup,EU,https://boards.greenhouse.io/dwelly,greenhouse,dwelly,ok,Verified 2026-10-05 (24 postings; 16 in India/Canada/EU); Proptech
-Dyna Robotics,6-ai-startup,US,https://jobs.ashbyhq.com/dyna-robotics,ashby,dyna-robotics,ok,Verified 2026-10-05 (24 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Edra,6-ai-startup,EU,https://jobs.ashbyhq.com/edra,ashby,edra,ok,Verified 2026-10-05 (21 postings; 8 in India/Canada/EU); AI agents & applications
-ElevenLabs,6-ai-startup,India/Canada/EU,https://jobs.ashbyhq.com/elevenlabs,ashby,elevenlabs,ok,Verified 2026-10-05 (165 postings; 78 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-Ema,6-ai-startup,India/Canada/EU,https://jobs.ashbyhq.com/ema,ashby,ema,ok,Verified 2026-10-05 (41 postings; 27 in India/Canada/EU); AI agents & applications; India team (verify)
-Engitix Therapeutics,6-ai-startup,EU,https://engitix-limited.jobs.personio.com,personio,engitix-limited,ok,Verified 2026-10-06 (4 postings; 4 in India/Canada/EU); AI drug discovery & biotech; found via careers-page link
-Enter,6-ai-startup,US,https://jobs.ashbyhq.com/enter-ai,ashby,enter-ai,ok,Verified 2026-10-06 (18 postings; 0 in India/Canada/EU); AI agents & applications; Brazil-based; found via careers-page link
-Entrata,6-ai-startup,India/Canada,https://jobs.lever.co/entrata,lever,entrata,ok,Verified 2026-10-05 (26 postings; 5 in India/Canada/EU); Proptech; Pune office
-Etched,6-ai-startup,US,https://jobs.ashbyhq.com/etched,ashby,etched,ok,Verified 2026-10-05 (108 postings; 0 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles
-Factory,6-ai-startup,EU,https://jobs.ashbyhq.com/factory,ashby,factory,ok,Verified 2026-10-05 (52 postings; 1 in India/Canada/EU); AI dev tools & infra
-fal,6-ai-startup,US,https://jobs.ashbyhq.com/fal-ai,ashby,fal-ai,ok,Verified 2026-10-06 (39 postings; 0 in India/Canada/EU); AI dev tools & infra; found via careers-page link
-Figure,6-ai-startup,US,https://boards.greenhouse.io/figure,greenhouse,figure,ok,Verified 2026-10-05 (18 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Findigs,6-ai-startup,US,https://jobs.lever.co/findigs,lever,findigs,ok,Verified 2026-10-05 (4 postings; 0 in India/Canada/EU); Proptech
-Fireworks AI,6-ai-startup,EU,https://jobs.ashbyhq.com/fireworks,ashby,fireworks,ok,Verified 2026-10-05 (84 postings; 8 in India/Canada/EU); AI dev tools & infra
-Firmus,6-ai-startup,US,https://boards.greenhouse.io/firmus,greenhouse,firmus,ok,Verified 2026-10-05 (64 postings; 0 in India/Canada/EU); AI compute & chips
-FlexAI,6-ai-startup,,https://ats.rippling.com/flexai/jobs,rippling,flexai,ok,Verified 2026-10-06; AI dev tools & infra; found via careers-page link
-Florence Healthcare,6-ai-startup,US,https://boards.greenhouse.io/florencehealthcare,greenhouse,florencehealthcare,ok,Verified 2026-10-05 (3 postings; 0 in India/Canada/EU); Healthcare AI; Strong fit (product engineering)
-FlowX.AI,6-ai-startup,US,https://apply.workable.com/flowxai,workable,flowxai,ok,Verified 2026-10-06 (21 postings; 0 in India/Canada/EU); AI agents & applications; found via careers-page link
-Foundation,6-ai-startup,,https://ats.rippling.com/foundation-robotics/jobs,rippling,foundation-robotics,ok,Verified 2026-10-06; Robotics & embodied AI; found via careers-page link
-Foundation Alloy,6-ai-startup,,https://ats.rippling.com/foundation-alloy/jobs,rippling,foundation-alloy,ok,Verified 2026-10-06; Materials; found via careers-page link
-Fractile,6-ai-startup,EU,https://boards.greenhouse.io/fractile,greenhouse,fractile,ok,Verified 2026-10-05 (37 postings; 18 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles
-Freehand,6-ai-startup,India,https://jobs.ashbyhq.com/freehand,ashby,freehand,ok,Verified 2026-10-05 (9 postings; 1 in India/Canada/EU); AI agents & applications
-FuriosaAI,6-ai-startup,US,https://boards.greenhouse.io/furiosaai,greenhouse,furiosaai,ok,Verified 2026-10-05 (48 postings; 0 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles
-FurtherAI,6-ai-startup,India,https://jobs.ashbyhq.com/furtherai,ashby,furtherai,ok,Verified 2026-10-05 (11 postings; 1 in India/Canada/EU); AI dev tools & infra
-Gamma,6-ai-startup,US,https://jobs.ashbyhq.com/gamma,ashby,gamma,ok,Verified 2026-10-05 (25 postings; 0 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-GATC Health,6-ai-startup,US,https://jobs.lever.co/gatchealth,lever,gatchealth,ok,Verified 2026-10-05 (1 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Gather AI,6-ai-startup,India,https://boards.greenhouse.io/gatherai,greenhouse,gatherai,ok,Verified 2026-10-05 (10 postings; 4 in India/Canada/EU); Robotics & embodied AI
-Generalist,6-ai-startup,US,https://jobs.ashbyhq.com/generalist,ashby,generalist,ok,Verified 2026-10-05 (23 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Giga,6-ai-startup,EU,https://jobs.ashbyhq.com/gigaml,ashby,gigaml,ok,Verified 2026-10-06 (32 postings; 1 in India/Canada/EU); AI agents & applications; found via careers-page link
-Gimlet Labs,6-ai-startup,US,https://jobs.ashbyhq.com/gimlet,ashby,gimlet,ok,Verified 2026-10-05 (14 postings; 0 in India/Canada/EU); AI dev tools & infra
-Goodlord,6-ai-startup,EU,https://jobs.ashbyhq.com/goodlord,ashby,goodlord,ok,Verified 2026-10-05 (13 postings; 7 in India/Canada/EU); Proptech
-GovDash,6-ai-startup,US,https://jobs.ashbyhq.com/govdash,ashby,govdash,ok,Verified 2026-10-05 (3 postings; 0 in India/Canada/EU); Defense & govtech
-GovWell,6-ai-startup,US,https://jobs.ashbyhq.com/govwell,ashby,govwell,ok,Verified 2026-10-05 (15 postings; 0 in India/Canada/EU); Defense & govtech
-Granola,6-ai-startup,EU,https://jobs.ashbyhq.com/granola,ashby,granola,ok,Verified 2026-10-05 (19 postings; 12 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-Greptile,6-ai-startup,US,https://jobs.ashbyhq.com/greptile,ashby,greptile,ok,Verified 2026-10-05 (17 postings; 0 in India/Canada/EU); AI dev tools & infra
-Guidehealth,6-ai-startup,US,https://jobs.smartrecruiters.com/guidehealth,smartrecruiters,guidehealth,ok,Verified 2026-10-05 (55 postings; 0 in India/Canada/EU); Healthcare AI
-Guild.ai,6-ai-startup,US,https://jobs.ashbyhq.com/guild,ashby,guild,ok,Verified 2026-10-06 (1 postings; 0 in India/Canada/EU); AI dev tools & infra; found via careers-page link
-Gumloop,6-ai-startup,US,https://jobs.ashbyhq.com/gumloop,ashby,gumloop,ok,Verified 2026-10-05 (11 postings; 0 in India/Canada/EU); AI agents & applications
-HappyRobot,6-ai-startup,EU,https://jobs.ashbyhq.com/happyrobot.ai,ashby,happyrobot.ai,ok,Verified 2026-10-06 (74 postings; 21 in India/Canada/EU); AI agents & applications; found via careers-page link
-Hark,6-ai-startup,US,https://boards.greenhouse.io/hark,greenhouse,hark,ok,Verified 2026-10-05 (47 postings; 0 in India/Canada/EU); AI agents & applications
-Healthie,6-ai-startup,US,https://boards.greenhouse.io/healthie,greenhouse,healthie,ok,Verified 2026-10-05 (20 postings; 0 in India/Canada/EU); Healthcare AI; Strong fit (product engineering)
-Helsing,6-ai-startup,EU,https://boards.greenhouse.io/helsing,greenhouse,helsing,ok,Verified 2026-10-05 (167 postings; 150 in India/Canada/EU); Defense & govtech
-HeyGen,6-ai-startup,Canada/EU,https://boards.greenhouse.io/heygen,greenhouse,heygen,ok,Verified 2026-10-05 (22 postings; 14 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-Higharc,6-ai-startup,US,https://jobs.ashbyhq.com/higharc,ashby,higharc,ok,Verified 2026-10-05 (17 postings; 0 in India/Canada/EU); Proptech
-Home365,6-ai-startup,US,https://home365.bamboohr.com/careers,bamboohr,home365,ok,Verified 2026-10-06 (12 postings); Proptech
-Humanoid,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/humanoid,ashby,humanoid,ok,Verified 2026-10-05 (104 postings; 84 in India/Canada/EU); Robotics & embodied AI
-Iambic,6-ai-startup,US,https://jobs.ashbyhq.com/iambic-therapeutics,ashby,iambic-therapeutics,ok,Verified 2026-10-06 (32 postings; 0 in India/Canada/EU); AI drug discovery & biotech; found via careers-page link
-Inferact,6-ai-startup,US,https://jobs.ashbyhq.com/inferact,ashby,inferact,ok,Verified 2026-10-05 (32 postings; 0 in India/Canada/EU); AI dev tools & infra
-Inkitt,6-ai-startup,US,https://jobs.lever.co/inkitt,lever,inkitt,ok,Verified 2026-10-05 (11 postings; 0 in India/Canada/EU); Consumer & creative AI
-InstaLILY AI,6-ai-startup,Canada/EU,https://boards.greenhouse.io/instalilyai,greenhouse,instalilyai,ok,Verified 2026-10-05 (22 postings; 4 in India/Canada/EU); AI agents & applications
-Isomorphic Labs,6-ai-startup,EU,https://boards.greenhouse.io/isomorphiclabs,greenhouse,isomorphiclabs,ok,Verified 2026-10-05 (30 postings; 15 in India/Canada/EU); AI drug discovery & biotech
-Jack & Jill,6-ai-startup,EU,https://jobs.ashbyhq.com/jack-jill-external-ats,ashby,jack-jill-external-ats,ok,Verified 2026-10-06 (9 postings; 7 in India/Canada/EU); Consumer & creative AI; found via careers-page link
-Knox Systems,6-ai-startup,US,https://jobs.ashbyhq.com/knox-systems,ashby,knox-systems,ok,Verified 2026-10-05 (14 postings; 0 in India/Canada/EU); Defense & govtech
-KoBold Metals,6-ai-startup,EU,https://boards.greenhouse.io/koboldmetals,greenhouse,koboldmetals,ok,"Verified 2026-10-05 (33 postings; 4 in India/Canada/EU); Materials, chemistry & quantum"
-Krea,6-ai-startup,US,https://jobs.ashbyhq.com/krea,ashby,krea,ok,Verified 2026-10-05 (12 postings; 0 in India/Canada/EU); Consumer & creative AI
-Lambda,6-ai-startup,India,https://jobs.ashbyhq.com/lambda,ashby,lambda,ok,Verified 2026-10-05 (90 postings; 2 in India/Canada/EU); AI compute & chips
-LangChain,6-ai-startup,EU,https://jobs.ashbyhq.com/langchain,ashby,langchain,ok,Verified 2026-10-05 (103 postings; 13 in India/Canada/EU); AI dev tools & infra; Strong fit (frontend + AI)
-LatchBio,6-ai-startup,US,https://jobs.ashbyhq.com/latchbio,ashby,latchbio,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); AI agents & applications
-Latent Labs,6-ai-startup,EU,https://jobs.ashbyhq.com/latentlabs,ashby,latentlabs,ok,Verified 2026-10-05 (9 postings; 5 in India/Canada/EU); AI drug discovery & biotech
-Layer Health,6-ai-startup,US,https://boards.greenhouse.io/layerhealth,greenhouse,layerhealth,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); Healthcare AI
-Lexroom,6-ai-startup,EU,https://jobs.ashbyhq.com/lexroom,ashby,lexroom,ok,Verified 2026-10-05 (43 postings; 38 in India/Canada/EU); AI agents & applications
-Lightning AI,6-ai-startup,EU,https://boards.greenhouse.io/lightningai,greenhouse,lightningai,ok,Verified 2026-10-05 (54 postings; 12 in India/Canada/EU); AI dev tools & infra
-Lila Sciences,6-ai-startup,EU,https://boards.greenhouse.io/lilasciences,greenhouse,lilasciences,ok,"Verified 2026-10-05 (107 postings; 4 in India/Canada/EU); Materials, chemistry & quantum"
-Loora,6-ai-startup,US,https://jobs.ashbyhq.com/loora,ashby,loora,ok,Verified 2026-10-05 (7 postings; 0 in India/Canada/EU); Consumer & creative AI
-Lovable,6-ai-startup,EU,https://jobs.ashbyhq.com/lovable,ashby,lovable,ok,Verified 2026-10-05 (77 postings; 63 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-Luma,6-ai-startup,EU,https://jobs.ashbyhq.com/lumaai,ashby,lumaai,ok,Verified 2026-10-06 (29 postings; 6 in India/Canada/EU); Consumer & creative AI; found via careers-page link
-Luminai,6-ai-startup,US,https://jobs.ashbyhq.com/luminai,ashby,luminai,ok,Verified 2026-10-05 (15 postings; 0 in India/Canada/EU); Healthcare AI
-Macroscope,6-ai-startup,US,https://jobs.ashbyhq.com/macroscope,ashby,macroscope,ok,Verified 2026-10-05 (9 postings; 0 in India/Canada/EU); AI dev tools & infra
-Manifold Bio,6-ai-startup,US,https://boards.greenhouse.io/manifoldbio,greenhouse,manifoldbio,ok,Verified 2026-10-05 (7 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Mark43,6-ai-startup,India/Canada/EU,https://boards.greenhouse.io/mark43,greenhouse,mark43,ok,Verified 2026-10-05 (31 postings; 13 in India/Canada/EU); Defense & govtech
-MatX,6-ai-startup,US,https://jobs.ashbyhq.com/matx,ashby,matx,ok,Verified 2026-10-05 (46 postings; 0 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles
-Maven Robotics,6-ai-startup,US,https://boards.greenhouse.io/mavenrobotics,greenhouse,mavenrobotics,ok,Verified 2026-10-05 (18 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Mercor,6-ai-startup,EU,https://jobs.ashbyhq.com/mercor,ashby,mercor,ok,Verified 2026-10-05 (114 postings; 2 in India/Canada/EU); AI agents & applications; Good fit (LLM products)
-Metaphore Biotechnologies,6-ai-startup,US,https://boards.greenhouse.io/metaphore,greenhouse,metaphore,ok,Verified 2026-10-06 (2 postings; 0 in India/Canada/EU); AI drug discovery & biotech; found via careers-page link
-Modal,6-ai-startup,EU,https://jobs.ashbyhq.com/modal,ashby,modal,ok,Verified 2026-10-05 (38 postings; 6 in India/Canada/EU); AI compute & chips; Developer-experience focused
-Mozilla,6-ai-startup,Canada/EU,https://boards.greenhouse.io/mozilla,greenhouse,mozilla,ok,Verified 2026-10-05 (90 postings; 50 in India/Canada/EU); AI dev tools & infra; token is Mozilla Corp's board - mozilla.ai itself has no public ATS
-Nabla,6-ai-startup,EU,https://jobs.ashbyhq.com/nabla,ashby,nabla,ok,Verified 2026-10-05 (17 postings; 9 in India/Canada/EU); Healthcare AI; Not the same as Nabla Bio
-Nabla Bio,6-ai-startup,US,https://jobs.gem.com/nabla-bio,gem,nabla-bio,ok,Verified 2026-10-06 (3 postings); AI drug discovery & biotech
-Netic,6-ai-startup,US,https://jobs.ashbyhq.com/netic,ashby,netic,ok,Verified 2026-10-05 (28 postings; 0 in India/Canada/EU); AI agents & applications
-Netlify,6-ai-startup,US,https://boards.greenhouse.io/netlify,greenhouse,netlify,ok,Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); AI dev tools & infra; Strong fit; historically remote-friendly
-NexGen Cloud,6-ai-startup,Canada/EU,https://boards.greenhouse.io/nexgencloud,greenhouse,nexgencloud,ok,Verified 2026-10-05 (11 postings; 11 in India/Canada/EU); AI compute & chips
-NOETIK,6-ai-startup,US,https://boards.greenhouse.io/noetik,greenhouse,noetik,ok,Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Nomagic,6-ai-startup,EU,https://jobs.lever.co/Nomagic,lever,Nomagic,ok,Verified 2026-10-06 (9 postings; 8 in India/Canada/EU); Robotics & embodied AI; found via careers-page link
-Norm Law,6-ai-startup,EU,https://jobs.ashbyhq.com/normlaw,ashby,normlaw,ok,Verified 2026-10-05 (13 postings; 1 in India/Canada/EU); AI agents & applications
-OpenArt AI,6-ai-startup,US,https://jobs.ashbyhq.com/openart,ashby,openart,ok,Verified 2026-10-05 (28 postings; 0 in India/Canada/EU); Consumer & creative AI
-Orbital,6-ai-startup,EU,https://jobs.ashbyhq.com/orbital,ashby,orbital,ok,Verified 2026-10-05 (18 postings; 8 in India/Canada/EU); Proptech; Property-law tech; not Orbital Materials
-Orbital Materials,6-ai-startup,EU,https://jobs.ashbyhq.com/orbitalindustries,ashby,orbitalindustries,ok,"Verified 2026-10-05 (7 postings; 5 in India/Canada/EU); Materials, chemistry & quantum"
-OTI Lumionics,6-ai-startup,US,https://jobs.lever.co/otilumionics,lever,otilumionics,ok,"Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); Materials, chemistry & quantum"
-Paradigm Health,6-ai-startup,India,https://jobs.lever.co/paradigm-health,lever,paradigm-health,ok,Verified 2026-10-05 (8 postings; 8 in India/Canada/EU); Healthcare AI
-Parallel Web Systems,6-ai-startup,US,https://jobs.ashbyhq.com/parallel,ashby,parallel,ok,Verified 2026-10-05 (25 postings; 0 in India/Canada/EU); AI agents & applications
-Parasail,6-ai-startup,EU,https://jobs.ashbyhq.com/parasail,ashby,parasail,ok,Verified 2026-10-05 (10 postings; 2 in India/Canada/EU); AI compute & chips
-Parloa,6-ai-startup,EU,https://boards.greenhouse.io/parloa,greenhouse,parloa,ok,Verified 2026-10-05 (50 postings; 28 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
-Pearl Health,6-ai-startup,US,https://jobs.ashbyhq.com/pearlhealth,ashby,pearlhealth,ok,Verified 2026-10-05 (4 postings; 0 in India/Canada/EU); Healthcare AI
-Periodic Labs,6-ai-startup,Canada,https://jobs.ashbyhq.com/periodic-labs,ashby,periodic-labs,ok,"Verified 2026-10-05 (32 postings; 2 in India/Canada/EU); Materials, chemistry & quantum"
-Physical Intelligence,6-ai-startup,US,https://jobs.ashbyhq.com/physicalintelligence,ashby,physicalintelligence,ok,Verified 2026-10-05 (35 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Positron AI,6-ai-startup,,https://ats.rippling.com/positron/jobs,rippling,positron,ok,Verified 2026-10-06; AI compute & chips; found via careers-page link
-Praktika.ai,6-ai-startup,EU,https://praktika.teamtailor.com/jobs,teamtailor,praktika,ok,Verified 2026-10-06 (3 postings); Consumer & creative AI
-Probook,6-ai-startup,US,https://jobs.ashbyhq.com/probook,ashby,probook,ok,Verified 2026-10-05 (11 postings; 0 in India/Canada/EU); AI agents & applications
-Profluent,6-ai-startup,US,https://boards.greenhouse.io/profluent,greenhouse,profluent,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Prosper AI,6-ai-startup,EU,https://jobs.ashbyhq.com/prosper-ai,ashby,prosper-ai,ok,Verified 2026-10-05 (12 postings; 5 in India/Canada/EU); AI agents & applications
-Radical Numerics,6-ai-startup,US,https://jobs.ashbyhq.com/radical-numerics,ashby,radical-numerics,ok,Verified 2026-10-05 (19 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-RapidSOS,6-ai-startup,US,https://boards.greenhouse.io/rapidsos,greenhouse,rapidsos,ok,Verified 2026-10-05 (7 postings; 0 in India/Canada/EU); Defense & govtech
-Recraft,6-ai-startup,EU,https://jobs.ashbyhq.com/recraft,ashby,recraft,ok,Verified 2026-10-05 (6 postings; 2 in India/Canada/EU); Consumer & creative AI
-Reflection,6-ai-startup,EU,https://jobs.ashbyhq.com/reflectionai,ashby,reflectionai,ok,Verified 2026-10-05 (48 postings; 1 in India/Canada/EU); AI agents & applications
-Rentable,6-ai-startup,US,https://boards.greenhouse.io/apartmentiq,greenhouse,apartmentiq,ok,Verified 2026-10-06 (11 postings; 0 in India/Canada/EU); Proptech; found via careers-page link
-Replit,6-ai-startup,EU,https://jobs.ashbyhq.com/replit,ashby,replit,ok,Verified 2026-10-05 (71 postings; 2 in India/Canada/EU); AI dev tools & infra; Strong fit (frontend + AI)
-Rhoda AI,6-ai-startup,EU,https://jobs.ashbyhq.com/rhoda-ai,ashby,rhoda-ai,ok,Verified 2026-10-05 (46 postings; 3 in India/Canada/EU); Robotics & embodied AI
-RoboForce,6-ai-startup,US,https://boards.greenhouse.io/roboforce,greenhouse,roboforce,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Rogo,6-ai-startup,EU,https://jobs.ashbyhq.com/rogo,ashby,rogo,ok,Verified 2026-10-05 (85 postings; 19 in India/Canada/EU); AI agents & applications; Good fit (LLM products)
-Rune Technologies,6-ai-startup,US,https://jobs.ashbyhq.com/runetech,ashby,runetech,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); Defense & govtech
-Runpod,6-ai-startup,EU,https://jobs.ashbyhq.com/runpod,ashby,runpod,ok,Verified 2026-10-05 (26 postings; 3 in India/Canada/EU); AI dev tools & infra
-SandboxAQ,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/sandboxaq,ashby,sandboxaq,ok,"Verified 2026-10-05 (27 postings; 5 in India/Canada/EU); Materials, chemistry & quantum"
-Scale AI,6-ai-startup,India/Canada/EU,https://boards.greenhouse.io/scaleai,greenhouse,scaleai,ok,Verified 2026-10-05 (192 postings; 36 in India/Canada/EU); Defense & govtech; More likely to have non-cleared or remote roles
-Scout AI,6-ai-startup,US,https://boards.greenhouse.io/scoutai,greenhouse,scoutai,ok,Verified 2026-10-05 (28 postings; 0 in India/Canada/EU); Defense & govtech; Also appeared in a robotics post
-Seekr,6-ai-startup,US,https://boards.greenhouse.io/seekr,greenhouse,seekr,ok,Verified 2026-10-05 (24 postings; 0 in India/Canada/EU); Defense & govtech
-Sereact,6-ai-startup,EU,https://jobs.ashbyhq.com/sereact,ashby,sereact,ok,Verified 2026-10-05 (38 postings; 8 in India/Canada/EU); Robotics & embodied AI
-Serval,6-ai-startup,EU,https://jobs.ashbyhq.com/serval,ashby,serval,ok,Verified 2026-10-05 (57 postings; 5 in India/Canada/EU); AI agents & applications; Good fit (LLM products)
-Sesame,6-ai-startup,US,https://jobs.ashbyhq.com/sesame,ashby,sesame,ok,Verified 2026-10-05 (26 postings; 0 in India/Canada/EU); Consumer & creative AI
-Shield AI,6-ai-startup,India/EU,https://jobs.lever.co/shieldai,lever,shieldai,ok,Verified 2026-10-05 (596 postings; 54 in India/Canada/EU); Defense & govtech; Most roles typically need US citizenship/clearance
-Sierra,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/sierra,ashby,sierra,ok,Verified 2026-10-05 (193 postings; 61 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
-SirenOpt,6-ai-startup,US,https://boards.greenhouse.io/sirenopt,greenhouse,sirenopt,ok,"Verified 2026-10-05 (10 postings; 0 in India/Canada/EU); Materials, chemistry & quantum"
-Snyk,6-ai-startup,EU,https://jobs.ashbyhq.com/snyk,ashby,snyk,ok,Verified 2026-10-05 (16 postings; 5 in India/Canada/EU); AI dev tools & infra; Historically remote-friendly
-Speak,6-ai-startup,US,https://jobs.ashbyhq.com/speak,ashby,speak,ok,Verified 2026-10-05 (35 postings; 0 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-State Affairs,6-ai-startup,US,https://boards.greenhouse.io/stateaffairs,greenhouse,stateaffairs,ok,Verified 2026-10-05 (8 postings; 0 in India/Canada/EU); Defense & govtech
-Striveworks,6-ai-startup,US,https://boards.greenhouse.io/striveworks,greenhouse,striveworks,ok,Verified 2026-10-05 (29 postings; 0 in India/Canada/EU); Defense & govtech
-Sunday,6-ai-startup,US,https://jobs.ashbyhq.com/sunday,ashby,sunday,ok,Verified 2026-10-05 (24 postings; 0 in India/Canada/EU); Consumer & creative AI
-Suno,6-ai-startup,EU,https://jobs.ashbyhq.com/suno,ashby,suno,ok,Verified 2026-10-05 (66 postings; 1 in India/Canada/EU); Consumer & creative AI
-Superluminal Medicines,6-ai-startup,US,https://boards.greenhouse.io/superluminalrx,greenhouse,superluminalrx,ok,Verified 2026-10-05 (6 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-Superpower,6-ai-startup,US,https://jobs.ashbyhq.com/superpower,ashby,superpower,ok,Verified 2026-10-05 (28 postings; 0 in India/Canada/EU); Consumer & creative AI
-Tandem Health,6-ai-startup,EU,https://jobs.ashbyhq.com/tandem-health,ashby,tandem-health,ok,Verified 2026-10-05 (60 postings; 50 in India/Canada/EU); Healthcare AI
-Telepatia,6-ai-startup,US,https://jobs.ashbyhq.com/telepatia,ashby,telepatia,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); Healthcare AI
-Tensordyne,6-ai-startup,EU,https://boards.greenhouse.io/tensordyne,greenhouse,tensordyne,ok,Verified 2026-10-05 (20 postings; 1 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles
-TensorWave,6-ai-startup,US,https://jobs.ashbyhq.com/tensorwave,ashby,tensorwave,ok,Verified 2026-10-05 (54 postings; 0 in India/Canada/EU); AI compute & chips
-Terray Therapeutics,6-ai-startup,,https://ats.rippling.com/terraytx/jobs,rippling,terraytx,ok,Verified 2026-10-06; AI drug discovery & biotech; found via careers-page link
-Tessera Labs,6-ai-startup,US,https://jobs.ashbyhq.com/tessera-labs,ashby,tessera-labs,ok,Verified 2026-10-05 (20 postings; 0 in India/Canada/EU); AI agents & applications
-Town,6-ai-startup,US,https://jobs.ashbyhq.com/town,ashby,town,ok,Verified 2026-10-05 (19 postings; 0 in India/Canada/EU); Consumer & creative AI; Another post lists town.ai/careers; try both
-TRM Labs,6-ai-startup,India/Canada/EU,https://jobs.ashbyhq.com/trm-labs,ashby,trm-labs,ok,Verified 2026-10-05 (110 postings; 9 in India/Canada/EU); Defense & govtech; More likely to have non-cleared or remote roles
-TurbineOne,6-ai-startup,US,https://boards.greenhouse.io/turbineone,greenhouse,turbineone,ok,Verified 2026-10-05 (6 postings; 0 in India/Canada/EU); Defense & govtech; Most roles typically need US citizenship/clearance
-Tutor Intelligence,6-ai-startup,US,https://jobs.lever.co/tutorintelligence,lever,tutorintelligence,ok,Verified 2026-10-05 (42 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Vannevar Labs,6-ai-startup,US,https://boards.greenhouse.io/vannevarlabs,greenhouse,vannevarlabs,ok,Verified 2026-10-05 (29 postings; 0 in India/Canada/EU); Defense & govtech; Most roles typically need US citizenship/clearance
-Vapi,6-ai-startup,US,https://jobs.ashbyhq.com/vapi,ashby,vapi,ok,Verified 2026-10-05 (26 postings; 0 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
-Viktor,6-ai-startup,EU,https://jobs.ashbyhq.com/viktor,ashby,viktor,ok,Verified 2026-10-05 (26 postings; 25 in India/Canada/EU); AI agents & applications
-Virtualitics,6-ai-startup,US,https://jobs.lever.co/virtualitics,lever,virtualitics,ok,Verified 2026-10-05 (33 postings; 0 in India/Canada/EU); Defense & govtech
-Volta,6-ai-startup,EU,https://jobs.ashbyhq.com/volta,ashby,volta,ok,Verified 2026-10-05 (50 postings; 26 in India/Canada/EU); AI compute & chips
-VTS,6-ai-startup,Canada,https://boards.greenhouse.io/vts,greenhouse,vts,ok,Verified 2026-10-05 (18 postings; 1 in India/Canada/EU); Proptech
-Waabi,6-ai-startup,Canada,https://jobs.lever.co/waabi,lever,waabi,ok,Verified 2026-10-05 (92 postings; 40 in India/Canada/EU); Robotics & embodied AI
-Walden Robotics,6-ai-startup,,https://ats.rippling.com/walden-robotics/jobs,rippling,walden-robotics,ok,Verified 2026-10-06; Robotics & embodied AI; found via careers-page link
-Warp,6-ai-startup,US,https://boards.greenhouse.io/warp,greenhouse,warp,ok,Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); AI agents & applications; Freight/logistics; not the Warp terminal
-webAI,6-ai-startup,US,https://jobs.ashbyhq.com/webai,ashby,webai,ok,Verified 2026-10-05 (20 postings; 0 in India/Canada/EU); AI agents & applications
-Wispr Flow,6-ai-startup,US,https://jobs.ashbyhq.com/wispr-flow,ashby,wispr-flow,ok,Verified 2026-10-05 (29 postings; 0 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
-Wonderful,6-ai-startup,EU,https://jobs.ashbyhq.com/wonderful,ashby,wonderful,ok,Verified 2026-10-05 (121 postings; 44 in India/Canada/EU); AI agents & applications; Good fit (LLM products)
-Xaira Therapeutics,6-ai-startup,US,https://boards.greenhouse.io/xairatherapeutics,greenhouse,xairatherapeutics,ok,Verified 2026-10-05 (26 postings; 0 in India/Canada/EU); AI drug discovery & biotech
-XDOF,6-ai-startup,US,https://jobs.ashbyhq.com/xdof,ashby,xdof,ok,Verified 2026-10-05 (20 postings; 0 in India/Canada/EU); Robotics & embodied AI
-Zefir,6-ai-startup,EU,https://jobs.ashbyhq.com/zefir,ashby,zefir,ok,Verified 2026-10-05 (11 postings; 11 in India/Canada/EU); Proptech
-Bloomberg,1-india-global,EU/Canada,https://bloomberg.avature.net/careers,avature_rss,bloomberg.avature.net/careers,ok,Avature RSS feed (main site is bot-walled); newest 20; verified 2026-10-06
-Media.net,2-india-startup,India,https://careers.media.net/,custom,medianet,broken,No public source as of 2026-10-06 (browser network capture): careers site lists no openings (email applications)
-Deel,global,Remote,https://www.deel.com/careers/,custom,deel,broken,No public source as of 2026-10-06 (browser network capture): Deel's own openings aren't exposed publicly
-Zomato,2-india-startup,India,https://www.zomato.com/careers,custom,zomato,broken,No public source as of 2026-10-06 (browser network capture): eternal.com/careers lists no openings
-Delta Air Lines,global,US,https://www.delta.com/careers,custom,deltaairlines,broken,No public source as of 2026-10-06 (browser network capture): Avature site behind AWS WAF
-Costco,global,US/Canada,https://careers.costco.com/,jibe,careers.costco.com,ok,iCIMS Jibe /api/jobs; verified 2026-10-06
-Marriott International,global,Global,https://careers.marriott.com/,oracle,ejwl.fa.us2.oraclecloud.com/CX,ok,Oracle Recruiting Cloud site CX; verified 2026-10-06
-Lockheed Martin,global,US,https://www.lockheedmartinjobs.com/,custom,lockheedmartin,broken,No public source as of 2026-10-06 (browser network capture): Eightfold API refuses (403/404); US-citizenship roles anyway
-Rolex,global,Switzerland,https://www.rolex.com/careers,custom,rolex,broken,No public source as of 2026-10-06 (browser network capture): jobs.rolex.com does not resolve
-Nedbank,global,South Africa,https://www.nedbank.co.za/,custom,nedbank,broken,No public source as of 2026-10-06 (browser network capture): legacy SuccessFactors portal; South Africa (not a target region)
-Sabanci Holding,global,Turkey,https://www.sabanci.com/,custom,sabanciholding,broken,No public source as of 2026-10-06 (browser network capture): site resets connections; Turkey (not a target region)
-San Miguel Corporation,global,Philippines,https://www.sanmiguel.com.ph/,custom,sanmiguelcorporation,broken,No public source as of 2026-10-06 (browser network capture): SuccessFactors/ADP portal; Philippines (not a target region)
-Groupe Atlantic,5-eu,France,https://www.groupe-atlantic.com/,custom,groupeatlantic,broken,No public source as of 2026-10-06 (browser network capture): no careers listing found
-D.E. Shaw India,0-quant,India,https://www.deshawindia.com/careers,deshaw,www.deshawindia.com/careers,ok,India hiring site (BLR/GGM/HYD); fetch_deshaw(); verified 2026-10-06 (77 postings)
-Citadel,0-quant,Global,https://www.citadel.com/careers/open-opportunities/,custom,www.citadel.com,broken,Works from a home connection but 403s GitHub Actions IPs (no external ATS behind it) - disabled 2026-10-06; fetch_citadel('www.citadel.com') if run locally
-OpenAI,7-premium,India/Canada/EU/APAC/UAE,https://jobs.ashbyhq.com/openai,ashby,openai,ok,Prestige / top-pay add; verified 2026-10-06 (823 postings; 148 in target regions)
-Anthropic,7-premium,India/Canada/EU/APAC,https://boards.greenhouse.io/anthropic,greenhouse,anthropic,ok,Prestige / top-pay add; verified 2026-10-06 (643 postings; 110 in target regions)
-Cursor (Anysphere),7-premium,India/EU/APAC,https://jobs.ashbyhq.com/cursor,ashby,cursor,ok,Prestige / top-pay add; verified 2026-10-06 (132 postings; 38 in target regions)
-Harvey,7-premium,India/Canada/EU/APAC,https://jobs.ashbyhq.com/harvey,ashby,harvey,ok,Prestige / top-pay add; verified 2026-10-06 (325 postings; 86 in target regions)
-Plaid,7-premium,EU,https://jobs.ashbyhq.com/plaid,ashby,plaid,ok,Prestige / top-pay add; verified 2026-10-06 (120 postings; 3 in target regions)
-Brex,7-premium,Canada,https://boards.greenhouse.io/brex,greenhouse,brex,ok,Prestige / top-pay add; verified 2026-10-06 (284 postings; 156 in target regions)
-Ramp,7-premium,Canada/EU,https://jobs.ashbyhq.com/ramp,ashby,ramp,ok,Prestige / top-pay add; verified 2026-10-06 (159 postings; 34 in target regions)
-Robinhood,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/robinhood,greenhouse,robinhood,ok,Prestige / top-pay add; verified 2026-10-06 (156 postings; 53 in target regions)
-Airtable,7-premium,EU,https://boards.greenhouse.io/airtable,greenhouse,airtable,ok,Prestige / top-pay add; verified 2026-10-06 (4 postings; 1 in target regions)
-Asana,7-premium,Canada/EU,https://boards.greenhouse.io/asana,greenhouse,asana,ok,Prestige / top-pay add; verified 2026-10-06 (102 postings; 40 in target regions)
-Dropbox,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/dropbox,greenhouse,dropbox,ok,Prestige / top-pay add; verified 2026-10-06 (40 postings; 35 in target regions)
-Duolingo,7-premium,EU,https://boards.greenhouse.io/duolingo,greenhouse,duolingo,ok,Prestige / top-pay add; verified 2026-10-06 (60 postings; 3 in target regions)
-Hudson River Trading,0-quant,India/EU/APAC,https://boards.greenhouse.io/wehrtyou,greenhouse,wehrtyou,ok,Prestige / top-pay add; verified 2026-10-06 (87 postings; 51 in target regions)
-Jump Trading,0-quant,India/EU/APAC,https://boards.greenhouse.io/jumptrading,greenhouse,jumptrading,ok,Prestige / top-pay add; verified 2026-10-06 (109 postings; 76 in target regions)
-IMC Trading,0-quant,India/EU/APAC,https://boards.greenhouse.io/imc,greenhouse,imc,ok,Prestige / top-pay add; verified 2026-10-06 (170 postings; 113 in target regions)
-DRW,0-quant,Canada/EU/APAC,https://boards.greenhouse.io/drweng,greenhouse,drweng,ok,Prestige / top-pay add; verified 2026-10-06 (171 postings; 89 in target regions)
-Akuna Capital,0-quant,EU/APAC,https://boards.greenhouse.io/akunacapital,greenhouse,akunacapital,ok,Prestige / top-pay add; verified 2026-10-06 (41 postings; 7 in target regions)
-Squarepoint,0-quant,India/Canada/EU/APAC,https://boards.greenhouse.io/squarepointcapital,greenhouse,squarepointcapital,ok,Prestige / top-pay add; verified 2026-10-06 (88 postings; 86 in target regions)
-WorldQuant,0-quant,India/EU/APAC,https://boards.greenhouse.io/worldquant,greenhouse,worldquant,ok,Prestige / top-pay add; verified 2026-10-06 (96 postings; 41 in target regions)
-Point72,0-quant,India/EU/APAC,https://boards.greenhouse.io/point72,greenhouse,point72,ok,Prestige / top-pay add; verified 2026-10-06 (214 postings; 102 in target regions)
-Flow Traders,0-quant,EU/APAC,https://boards.greenhouse.io/flowtraders,greenhouse,flowtraders,ok,Prestige / top-pay add; verified 2026-10-06 (45 postings; 34 in target regions)
-Grab,7-premium,India/EU/APAC,https://jobs.smartrecruiters.com/grab,smartrecruiters,grab,ok,Prestige / top-pay add; verified 2026-10-06 (457 postings; 125 in target regions)
-Agoda,7-premium,India/APAC,https://boards.greenhouse.io/agoda,greenhouse,agoda,ok,Prestige / top-pay add; verified 2026-10-06 (296 postings; 20 in target regions)
-Xero,7-premium,Canada/EU/APAC,https://jobs.ashbyhq.com/xero,ashby,xero,ok,Prestige / top-pay add; verified 2026-10-06 (115 postings; 84 in target regions)
-Block,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/block,greenhouse,block,ok,Prestige / top-pay add; verified 2026-10-06 (230 postings; 69 in target regions)
-Zscaler,7-premium,India/Canada/EU/APAC/UAE,https://boards.greenhouse.io/zscaler,greenhouse,zscaler,ok,Prestige / top-pay add; verified 2026-10-06 (367 postings; 164 in target regions)
-Mollie,7-premium,EU,https://jobs.ashbyhq.com/mollie,ashby,mollie,ok,Prestige / top-pay add; verified 2026-10-06 (43 postings; 43 in target regions)
-Pleo,7-premium,EU,https://jobs.ashbyhq.com/pleo,ashby,pleo,ok,Prestige / top-pay add; verified 2026-10-06 (31 postings; 31 in target regions)
-Supercell,7-premium,EU,https://jobs.ashbyhq.com/supercell,ashby,supercell,ok,Prestige / top-pay add; verified 2026-10-06 (31 postings; 26 in target regions)
-Epic Games,7-premium,Canada/EU,https://boards.greenhouse.io/epicgames,greenhouse,epicgames,ok,Prestige / top-pay add; verified 2026-10-06 (145 postings; 46 in target regions)
-Riot Games,7-premium,EU/APAC,https://boards.greenhouse.io/riotgames,greenhouse,riotgames,ok,Prestige / top-pay add; verified 2026-10-06 (169 postings; 38 in target regions)
-Ripple,7-premium,Canada/EU/APAC/UAE,https://boards.greenhouse.io/ripple,greenhouse,ripple,ok,Prestige / top-pay add; verified 2026-10-06 (129 postings; 44 in target regions)
-InMobi,7-premium,India/EU/UAE,https://boards.greenhouse.io/inmobi,greenhouse,inmobi,ok,Prestige / top-pay add; verified 2026-10-06 (70 postings; 39 in target regions)
-Gusto,7-premium,Canada,https://boards.greenhouse.io/gusto,greenhouse,gusto,ok,Prestige / top-pay add; verified 2026-10-06 (95 postings; 7 in target regions)
-Toast,7-premium,India/Canada/EU/APAC,https://boards.greenhouse.io/toast,greenhouse,toast,ok,Prestige / top-pay add; verified 2026-10-06 (324 postings; 74 in target regions)
-Lyft,7-premium,Canada,https://boards.greenhouse.io/lyft,greenhouse,lyft,ok,Prestige / top-pay add; verified 2026-10-06 (189 postings; 84 in target regions)
-xAI,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/xai,greenhouse,xai,ok,Prestige / top-pay add; verified 2026-10-06 (302 postings; 21 in target regions)
-JPMorgan Chase,0-quant,India/Canada/EU/APAC/UAE,https://careers.jpmorgan.com/,oracle,jpmc.fa.oraclecloud.com/CX_1001,ok,Prestige / top-pay add; verified 2026-10-06 (600 postings; 168 in target regions)
-Oracle,7-premium,EU/APAC,https://careers.oracle.com/,oracle,eeho.fa.us2.oraclecloud.com/CX_45001,ok,Prestige / top-pay add; verified 2026-10-06 (100 postings; 10 in target regions)
-Qualcomm,7-premium,India/Canada/EU/APAC,https://careers.qualcomm.com/careers,eightfold_pcsx,careers.qualcomm.com/qualcomm.com,ok,Prestige / top-pay add; verified 2026-10-06 (120 postings; 45 in target regions)
-Susquehanna (SIG),0-quant,India/EU/APAC,https://careers.sig.com/jobs,jibe,careers.sig.com,ok,Prestige / top-pay add; verified 2026-10-06 (263 postings; 116 in target regions)
-Chainalysis,7-premium,India/Canada/EU/APAC,https://jobs.ashbyhq.com/chainalysis-careers,ashby,chainalysis-careers,ok,Prestige / top-pay add; verified 2026-10-06 (50 postings; 17 in target regions)
-Sea (Shopee),7-premium,APAC,https://careers.shopee.sg/jobs,custom,sea,ok,Prestige / top-pay add; verified 2026-10-06 (2500 postings; 419 in target regions)
-Bending Spoons,7-premium,EU,https://jobs.bendingspoons.com/,custom,bending_spoons,ok,Prestige / top-pay add; verified 2026-10-06 (47 postings; 42 in target regions)
-Deutsche Bank,0-quant,India/EU/APAC/UAE,https://careers.db.com/professionals/search-roles/,custom,deutschebank,ok,Prestige / top-pay add; verified 2026-10-06 (100 postings; 69 in target regions)
-Careem,8-uae,UAE,https://jobs.careem.com/,greenhouse,careem,ok,"Greenhouse board behind jobs.careem.com; verified 2026-10-06 (16 postings, 8 UAE)"
-Tabby,8-uae,UAE,https://tabby.ai/careers,pinpoint,tabby,ok,Pinpoint board linked from tabby.ai/careers; verified 2026-10-06 (58 postings)
-Property Finder,8-uae,UAE,https://www.propertyfinder.com/careers/,teamtailor,propertyfinder,ok,"Teamtailor; verified 2026-10-06 (30 postings, 14 UAE)"
-"dubizzle Group (Bayut, dubizzle)",8-uae,UAE,https://www.dubizzlegroup.com/careers/,workable,bayutdubizzle,ok,"Workable account named in the careers page's apply mailto; verified 2026-10-06 (51 postings, 35 UAE)"
-Bybit,8-uae,UAE,https://www.bybit.com/en/promo/global/careers/,greenhouse,bybit,ok,"Greenhouse; Dubai HQ; verified 2026-10-06 (159 postings, 45 UAE)"
-OKX,8-uae,UAE,https://www.okx.com/join-us,greenhouse,okx,ok,"Greenhouse; verified 2026-10-06 (332 postings: 238 AU/SG/HK, 9 UAE)"
-Crypto.com,8-uae,UAE,https://crypto.com/careers,lever,crypto,ok,"Lever; verified 2026-10-06 (80 postings, descriptions name Crypto.com)"
-Tamara,8-uae,UAE,https://tamara.co/careers,greenhouse,tamara,ok,"Greenhouse; verified 2026-10-06 (32 postings, 13 UAE; Saudi roles filtered by location)"
-Ziina,8-uae,UAE,https://ziina.com/careers,ashby,ziina,ok,"Ashby; verified 2026-10-06 (15 postings, all Dubai)"
-Stake,8-uae,UAE,https://hellostake.com/careers,teamtailor,getstake,ok,Teamtailor; Dubai proptech; verified 2026-10-06 (2 postings)
-Lean Technologies,8-uae,UAE,https://www.leantech.me/careers,ashby,leantech,ok,Ashby; verified 2026-10-06 (3 postings)
-Chalhoub Group,8-uae,UAE,https://www.chalhoubgroup.com/careers,teamtailor,chalhoubgroup,ok,"Teamtailor; verified 2026-10-06 (100 postings, 52 UAE, 7 India)"
-Aldar,8-uae,UAE,https://www.aldar.com/en/careers,lever,aldar,ok,"Lever; verified 2026-10-06 (51 postings, all UAE)"
-G42,8-uae,UAE,https://careers.g42.ai/global/en,phenom,careers.g42.ai/global/en,ok,"Phenom site (G42 group incl. Inception42, AIQ, CPX); fetch_phenom(); verified 2026-10-06 (48 postings, 44 UAE)"
-Technology Innovation Institute (TII),8-uae,UAE,https://careers.tii.ae/us/en,phenom,careers.tii.ae/us/en,ok,Phenom site; fetch_phenom(); verified 2026-10-06 (16 postings)
-Majid Al Futtaim,8-uae,UAE,https://careers.majidalfuttaim.com/global/en,phenom,careers.majidalfuttaim.com/global/en,ok,"Phenom site; fetch_phenom(); verified 2026-10-06 (222 postings, 100 UAE)"
-Presight,8-uae,UAE,https://careers.presight.ai/,oracle,iaambv.fa.ocs.oraclecloud.com/CX_1,ok,G42 group's Oracle Recruiting Cloud; verified 2026-10-06 (1 posting)
-Huspy,8-uae,UAE,https://huspy.com/careers,revolut_people,huspy,ok,"Revolut People ATS; fetch_revolut_people(); verified 2026-10-06 (33 postings, 17 UAE)"
-Deriv,8-uae,UAE,https://join.deriv.careers/,custom,deriv,ok,"Own API join.deriv.careers/api/job-openings; fetch_deriv(); verified 2026-10-06 (40 postings, 12 UAE; no dates)"
-Emirates Group,8-uae,UAE,https://www.emiratesgroupcareers.com/search-and-apply/,custom,emirates,ok,Own API emiratesgroupcareers.com/api/v1/jobs (Avature behind it; its RSS feed is oldest-first); fetch_emirates(); verified 2026-10-06 (108 postings)
-Emirates NBD,8-uae,UAE,https://www.emiratesnbd.com/en/careers,oracle,fa-evlo-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,ok,Oracle Recruiting Cloud; verified 2026-10-06
-Mashreq,8-uae,UAE,https://www.mashreq.com/en/uae/about-us/careers/careers-portal,oracle,hcld.fa.em2.oraclecloud.com/CX_1,ok,Oracle Recruiting Cloud; verified 2026-10-06 (UAE + India)
-First Abu Dhabi Bank,8-uae,UAE,https://www.bankfab.com/en-ae/about-fab/careers,oracle,ehjd.fa.em2.oraclecloud.com/fabCareers,ok,Oracle Recruiting Cloud; verified 2026-10-06
-DP World,8-uae,UAE,https://www.dpworld.com/en/careers,oracle,ehpv.fa.em2.oraclecloud.com/CX_1,ok,"Oracle Recruiting Cloud; verified 2026-10-06 (global: UAE, India, EU)"
-du,8-uae,UAE,https://www.du.ae/about-us/careers,oracle,fa-ewnx-saasfaprod1.fa.ocs.oraclecloud.com/CX_1001,ok,Oracle Recruiting Cloud; many UAE-nationals-only roles (filtered); verified 2026-10-06
-e&,8-uae,UAE,https://careers.etisalat.ae/en/index.html,oracle,iaayey.fa.ocs.oraclecloud26.com/CX_1,ok,Oracle Recruiting Cloud (oraclecloud26.com host); verified 2026-10-06
-Etihad Airways,8-uae,UAE,https://careers.etihad.com/,smartrecruiters,EtihadAirways5,ok,"SmartRecruiters; verified 2026-10-06 (90 postings, 49 UAE)"
-noon,8-uae,UAE,https://www.noon.com/uae-en/careers/,custom,noon,broken,No public source as of 2026-10-06: careers page only links to LinkedIn jobs (owner rule: no LinkedIn); smartrecruiters/noonacademy is a different company
-Kitopi,8-uae,UAE,https://www.kitopi.com/careers,custom,kitopi,broken,Careers page links jobs.lever.co/kitopi but the board 404s as of 2026-10-06
-Wio Bank,8-uae,UAE,https://wio.io/careers,custom,wio,broken,No public source as of 2026-10-06 (browser network capture): no job list or ATS link on the page
-Qashio,8-uae,UAE,https://qashio.teamtailor.com/jobs,teamtailor,qashio,ok,"Teamtailor; Dubai fintech; verified 2026-10-06 (16 postings, 15 UAE)"
-Fresha,5-eu,UK/EU/UAE,https://jobs.lever.co/fresha,lever,fresha,ok,"Lever; verified 2026-10-06 (153 postings: 83 EU/UK, 2 UAE; 3 frontend matches)"
+company,tier,region,careers_url,ats,token,pay_tier,confidence,notes
+AlphaGrep,0-quant,India,https://www.alpha-grep.com/careers/,detect,alphagrep,top,verify,domain unverified
+Citadel Securities,0-quant,India/Global,https://www.citadelsecurities.com/careers/open-opportunities/,custom,www.citadelsecurities.com,top,broken,Works from a home connection but 403s GitHub Actions IPs (no external ATS behind it) - disabled 2026-10-06; fetch_citadel('www.citadelsecurities.com') if run locally
+CoinSwitch,0-quant,India,https://coinswitch.co/in/careers,custom,coinswitch,mid,broken,No public source as of 2026-10-06 (browser network capture): Recruiterflow board renders client-side; no public API found
+Graviton Research Capital,0-quant,India,https://boards.greenhouse.io/gravitonresearchcapital,greenhouse,gravitonresearchcapital,top,ok,Verified 2026-10-06 (19 postings; 14 in India/Canada/EU)
+NK Securities,0-quant,India,https://www.nksecurities.com/careers,custom,nksecurities,top,broken,No public source as of 2026-10-06 (browser network capture): careers page 404s
+Quadeye,0-quant,India,https://www.quadeye.com/jobs,zoho_recruit,https://www.quadeye.com/api/zoho-recruit/job-openings,top,ok,Quadeye's proxy of its Zoho Recruit openings; verified 2026-10-06 (25)
+Tower Research Capital,0-quant,India/Canada/EU,https://boards.greenhouse.io/towerresearchcapital,greenhouse,towerresearchcapital,top,ok,Verified 2026-10-06 (91 postings; 28 in India/Canada/EU)
+Adobe,1-india-global,India,https://adobe.wd5.myworkdayjobs.com/en-US/external_experienced,workday,adobe,high,ok,Verified 2026-08-15 (784 postings)
+Airbnb,1-india-global,India/Canada/EU,https://boards.greenhouse.io/airbnb,greenhouse,airbnb,top,ok,Verified 2026-10-06 (150 postings; 27 in India/Canada/EU)
+Akamai,1-india-global,India,https://jobs.akamai.com/en/sites/CX_1,oracle,fa-extu-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,mid,ok,Oracle Recruiting Cloud; verified 2026-10-06
+Amazon,1-india-global,India/Canada/EU,https://www.amazon.jobs/en/search,custom,amazon,top,high,Custom board (amazon.jobs)
+American Express,1-india-global,India,https://aexp.eightfold.ai/careers,oracle,egug.fa.us2.oraclecloud.com/CX_1,low,ok,Oracle Recruiting Cloud (CX_1); fetch_oracle_hcm(); verified 2026-10-06 (439 postings)
+Apple,1-india-global,India,https://jobs.apple.com/en-us/search,custom,apple,top,ok,jobs.apple.com search API with page-issued CSRF token; Software & Services team only; fetch_apple(); verified 2026-10-06
+Arista Networks,1-india-global,India,https://www.arista.com/en/careers,smartrecruiters,AristaNetworks,top,ok,SmartRecruiters company AristaNetworks; verified 2026-10-06 (239 postings)
+Atlassian,1-india-global,India/EU,https://www.atlassian.com/company/careers/all-jobs,custom,atlassian,top,ok,Public JSON listings endpoint; fetch_atlassian()
+Autodesk,1-india-global,India/Canada/EU,https://autodesk.wd1.myworkdayjobs.com/Ext,workday,autodesk,high,ok,Verified 2026-10-06 (378 postings; 116 in India/Canada/EU); was broken
+BlackRock,1-india-global,India,https://blackrock.wd1.myworkdayjobs.com/en-US/Blackrock_Professional,workday,blackrock,low,ok,Verified 2026-08-15 (280 postings)
+Broadcom,1-india-global,India/Global,https://broadcom.wd1.myworkdayjobs.com/en-US/External_Career,workday,broadcom,top,ok,"Verified 2026-10-24 (367 postings, incl. VMware). Titles are 'Staff Software Engineer' / 'Senior Engineer' / 'R&D Engineer Software 5' - generic, judged by the smart gate. Strong referral"
+Confluent,1-india-global,India/Remote,https://careers.confluent.io/jobs,ashby,confluent,top,broken,Ashby and Greenhouse boards empty on 2026-10-24 (IBM acquisition); re-check its new careers site
+Databricks,1-india-global,India/EU,https://www.databricks.com/company/careers/open-positions,greenhouse,databricks,top,high,Greenhouse (verified)
+Fidelity,1-india-global,India/EU,https://fmr.wd1.myworkdayjobs.com/FidelityCareers,workday,fmr,low,ok,Verified 2026-10-06 (600 postings; 24 in India/Canada/EU); was custom
+Goldman Sachs,1-india-global,India,https://higher.gs.com/results,custom,goldman,low,ok,higher.gs.com public GraphQL; fetch_goldman(); verified 2026-10-06 (706 postings)
+Google,1-india-global,India/Canada/EU/APAC,https://www.google.com/about/careers/applications/jobs/results/,custom,google,top,ok,"Google's public all-jobs XML feed (~3,100 roles); fetch_google(); verified 2026-10-06"
+Intuit,1-india-global,India,https://jobs.intuit.com/search-jobs,radancy,jobs.intuit.com,top,ok,Radancy/TalentBrew search AJAX + per-job JSON-LD; fetch_radancy(); verified 2026-10-06 (579 postings)
+LinkedIn,1-india-global,India/Canada/EU,https://www.linkedin.com/company/linkedin/jobs/,linkedin,1337,top,ok,LinkedIn's own openings via the guest search filtered to company id 1337; referral network; verified 2026-10-06
+Meta,1-india-global,India/EU,https://www.metacareers.com/jobsearch/,custom,meta,top,ok,metacareers.com GraphQL (CareersJobSearchResultsV2DataQuery) + job-page JSON-LD; fetch_meta(); verified 2026-10-06 (1090 postings)
+Microsoft,1-india-global,India/Canada/EU,https://apply.careers.microsoft.com/careers,custom,microsoft,top,ok,Eightfold PCSX API (apply.careers.microsoft.com); newest-first paging to the fresh window; fetch_microsoft(); verified 2026-10-06
+MongoDB,1-india-global,India/Remote,https://www.mongodb.com/company/careers/teams/engineering,greenhouse,mongodb,high,med,Greenhouse
+NVIDIA,1-india-global,India/Global,https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite,workday,nvidia,top,ok,"Workday; 2,000+ postings so fetch_workday filters by its country facet (India/Canada/Germany/Sweden/Finland) - verified 2026-10-24 (306 eligible). Strong referral"
+Nutanix,1-india-global,India/Global,https://careers.nutanix.com/en/jobs/,custom,nutanix,high,ok,Indeed-style XML feed at /jobs/xml/?rss=true; fetch_nutanix(); referral network
+Rubrik,1-india-global,India/EU,https://boards.greenhouse.io/rubrik,greenhouse,rubrik,top,ok,Verified 2026-10-06 (129 postings; 50 in India/Canada/EU)
+Salesforce,1-india-global,India,https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site,workday,salesforce,top,ok,Verified 2026-08-15 (1514 postings) via Workday wd12
+ServiceNow,1-india-global,India,https://careers.servicenow.com/jobs/,smartrecruiters,servicenow,high,med,SmartRecruiters
+Snowflake,1-india-global,India/Canada/EU,https://jobs.ashbyhq.com/snowflake,ashby,snowflake,top,ok,Verified 2026-10-06 (348 postings; 88 in India/Canada/EU); was broken (moved off Workday)
+Stripe,1-india-global,India/EU/Remote,https://stripe.com/jobs/search,greenhouse,stripe,top,high,Greenhouse (verified)
+Uber,1-india-global,India/EU/Canada,https://jobs.uber.com/en/,oracle,iaziqy.fa.ocs.oraclecloud.com/UberCareers,top,ok,"jobs.uber.com runs on Oracle Recruiting Cloud; verified 2026-10-06 (newest-first, 75 in window)"
+VMware,1-india-global,India,https://careers.broadcom.com/,workday,broadcom,top,broken,Folded into Broadcom - covered by the Broadcom row
+Atlan,2-india-startup,India/Remote,https://atlan.com/careers/,ashby,atlan,high,ok,Verified 2026-08-03
+CRED,2-india-startup,India,https://jobs.lever.co/cred,lever,cred,high,ok,Verified 2026-10-06 (8 postings; 8 in India/Canada/EU)
+Flipkart,2-india-startup,India,https://www.flipkartcareers.com/,turbohire,flipkart.turbohire.co/4d757ba0-3d57-448a-b82c-238ed87ac90f,high,ok,TurboHire career page (anonymous token + filteredjobs); verified 2026-10-06 (7 postings)
+Freshworks,2-india-startup,India,https://jobs.smartrecruiters.com/freshworks,smartrecruiters,freshworks,high,ok,Verified 2026-08-15 (10 postings)
+Groww,2-india-startup,India,https://groww.in/careers,greenhouse,groww,high,ok,Verified 2026-08-03 (EU greenhouse shard)
+Hasura,2-india-startup,India/Remote,https://jobs.gem.com/promptql,gem,promptql,high,ok,Rebranded PromptQL; Gem job board API; fetch_gem(); verified 2026-10-06 (5 postings)
+HighRadius,2-india-startup,India,https://boards.greenhouse.io/highradius,greenhouse,highradius,mid,ok,Verified 2026-08-15 (76 postings)
+Krutrim,2-india-startup,India,https://www.olakrutrim.com/careers,custom,krutrim,high,broken,No public source as of 2026-10-06 (browser network capture): careers site unreachable (connection refused)
+Meesho,2-india-startup,India,https://www.meesho.io/jobs,lever,meesho,high,med,Lever
+Navi,2-india-startup,India,https://navi.turbohire.co/,turbohire,navi.turbohire.co/3e818601-0baa-429c-b6f8-4b21903ae0e6,high,ok,TurboHire API directly - navi.com/api 403s GitHub Actions IPs; verified 2026-10-06 (37 postings)
+Perplexity,2-india-startup,Remote,https://www.perplexity.ai/hub/careers,ashby,perplexity,top,med,Ashby
+PhonePe,2-india-startup,India,https://www.phonepe.com/careers/job-openings/,smartrecruiters,PHONEPELIMITED,high,ok,SmartRecruiters company PHONEPELIMITED; verified 2026-10-06 (91 postings)
+Postman,2-india-startup,India/EU,https://postman.wd108.myworkdayjobs.com/Careers,workday,postman,high,ok,Verified 2026-10-06 (34 postings; 11 in India/Canada/EU); greenhouse/postman 404s
+Razorpay,2-india-startup,India,https://razorpay.com/jobs/jobs-listing/,greenhouse,razorpaysoftwareprivatelimited,high,ok,Verified 2026-08-03
+Rippling,2-india-startup,India,https://ats.rippling.com/rippling/jobs,rippling,rippling,top,ok,Rippling ATS public board API; fetch_rippling(); verified 2026-10-06 (656 postings)
+Sarvam AI,2-india-startup,India,https://jobs.ashbyhq.com/sarvam,ashby,sarvam,high,ok,Verified 2026-10-06 (59 postings; 59 in India/Canada/EU)
+Swiggy,2-india-startup,India,https://jobs.smartrecruiters.com/swiggy,smartrecruiters,swiggy,high,ok,Verified 2026-10-06 (170 postings; 88 in India/Canada/EU); was darwinbox
+Zepto,2-india-startup,India,https://www.zeptonow.com/careers,custom,zepto,high,broken,No public source as of 2026-10-06 (browser network capture): Darwinbox jobs API sits behind a Cloudflare bot check (403 to scripts)
+Zeta,2-india-startup,India,https://jobs.lever.co/zeta,lever,zeta,high,ok,Verified 2026-08-15 (22 postings)
+slice,2-india-startup,India,https://boards.greenhouse.io/slice,greenhouse,slice,high,ok,Verified 2026-08-15 (43 postings)
+Adyen,3-netherlands,Netherlands,https://careers.adyen.com/vacancies,greenhouse,adyen,top,med,Greenhouse
+Booking.com,3-netherlands,Netherlands,https://jobs.booking.com/booking/jobs,jibe,jobs.booking.com/booking,top,ok,iCIMS Jibe /api/jobs; verified 2026-10-06 (146 postings)
+Miro,3-netherlands,Netherlands,https://miro.com/careers/vacancies/,ashby,miro,high,ok,Verified 2026-08-03
+eBay,3-netherlands,Netherlands,https://ebay.wd5.myworkdayjobs.com/apply,workday,ebay,mid,ok,Verified 2026-10-06 (291 postings); site slug is 'apply'
+1Password,4-canada,Canada/Remote,https://1password.com/careers/all-jobs/,ashby,1password,high,ok,Verified 2026-08-03
+Benevity,4-canada,Canada,https://jobs.ashbyhq.com/benevity,ashby,benevity,mid,ok,Verified 2026-08-15 (13 postings)
+Clio,4-canada,Canada,https://www.clio.com/about/careers/,custom,clio,high,broken,No public source as of 2026-10-06 (browser network capture): careers pages behind a Cloudflare bot check
+Cohere,4-canada,Canada/Remote,https://cohere.com/careers,ashby,cohere,top,med,Ashby (AI lab)
+Faire,4-canada,Canada/Remote,https://boards.greenhouse.io/faire,greenhouse,faire,high,ok,Verified 2026-08-15 (67 postings)
+Hootsuite,4-canada,Canada,https://boards.greenhouse.io/hootsuite,greenhouse,hootsuite,mid,ok,Verified 2026-08-15 (23 postings)
+Hopper,4-canada,Canada,https://www.hopper.com/careers,ashby,hopper,high,ok,Verified 2026-08-03
+Jane Software,4-canada,Canada,https://jobs.ashbyhq.com/jane,ashby,jane,mid,ok,Verified 2026-08-15 (26 postings)
+Lightspeed,4-canada,Canada,https://jobs.ashbyhq.com/lightspeed,custom,,mid,broken,"Ashby 'lightspeed' is Lightspeed Systems (Illinois), not Lightspeed Commerce (Montreal); no public board found 2026-10-24"
+Shopify,4-canada,Canada/Remote,https://www.shopify.com/careers,custom,shopify,top,ok,Remix turbo-stream embedded in the careers page; fetch_shopify(); verified 2026-10-06 (116 postings)
+Thinkific,4-canada,Canada,https://jobs.ashbyhq.com/thinkific,ashby,thinkific,mid,ok,Verified 2026-08-15 (3 postings)
+Wattpad,4-canada,Canada,https://jobs.lever.co/wattpad,lever,wattpad,mid,ok,Verified 2026-08-15 (27 postings)
+Wealthsimple,4-canada,Canada,https://jobs.ashbyhq.com/wealthsimple,ashby,wealthsimple,high,ok,Verified 2026-08-15 (39); migrated Lever->Ashby
+Aircall,5-eu,France,https://jobs.lever.co/aircall,lever,aircall,high,ok,Verified 2026-08-15 (77 postings)
+Algolia,5-eu,France,https://boards.greenhouse.io/algolia,greenhouse,algolia,high,ok,Verified 2026-08-15 (34 postings)
+Celonis,5-eu,Germany,https://www.celonis.com/careers/jobs/,greenhouse,celonis,high,med,Greenhouse
+Contentful,5-eu,Germany,https://boards.greenhouse.io/contentful,greenhouse,contentful,high,ok,Verified 2026-08-15 (26 postings)
+Datadog,5-eu,France/Remote,https://careers.datadoghq.com/all-jobs/,greenhouse,datadog,top,med,Greenhouse
+DeepMind,5-eu,UK,https://boards.greenhouse.io/deepmind,custom,deepmind,top,ok,Greenhouse board 404s; roles come from Google's feed (employer=DeepMind); fetch_deepmind(); verified 2026-10-06
+Delivery Hero,5-eu,Germany/UAE,https://careers.deliveryhero.com/global/en/search-results,smartrecruiters,deliveryhero,high,ok,"SmartRecruiters; includes talabat and Instashop (Dubai) roles; verified 2026-10-06 (977 postings, newest first; 48 UAE)"
+Doctolib,5-eu,France,https://boards.greenhouse.io/doctolib,greenhouse,doctolib,high,ok,Verified 2026-08-15 (137); was smartrecruiters
+GetYourGuide,5-eu,Germany,https://boards.greenhouse.io/getyourguide,greenhouse,getyourguide,high,ok,Verified 2026-08-15 (55 postings)
+Grafana Labs,5-eu,EU/Remote,https://boards.greenhouse.io/grafanalabs,greenhouse,grafanalabs,high,ok,Verified 2026-08-15 (148 postings)
+HelloFresh,5-eu,Germany,https://boards.greenhouse.io/hellofresh,greenhouse,hellofresh,mid,ok,Verified 2026-08-15 (372 postings)
+HubSpot,5-eu,Ireland,https://www.hubspot.com/careers/jobs,greenhouse,hubspotjobs,high,ok,Verified 2026-08-15 (141); token was 'hubspot'. 2026-10-06: board 404s and hubspot.com's own careers GraphQL also answers 'Job not found' (site-side outage or ATS move) - left active so it recovers; re-capture wtcfns.hubspot.com/careers/graphql if it persists
+JetBrains,5-eu,Czech/EU,https://boards.greenhouse.io/jetbrains,greenhouse,jetbrains,high,ok,Verified 2026-08-15 (88 postings)
+King,5-eu,Sweden,https://xboxgaming.wd1.myworkdayjobs.com/King_External_Careers,workday,xboxgaming,high,ok,"Microsoft Gaming Workday, site King_External_Careers; verified 2026-10-06 (26)"
+Klarna,5-eu,Sweden,https://jobs.deel.com/job-boards/klarna,deel,klarna,high,ok,Hires on Deel's ATS; board JSON-LD + per-posting JobPosting; fetch_deel(); verified 2026-10-06 (100 postings)
+Mistral AI,5-eu,France,https://jobs.ashbyhq.com/mistral.ai,ashby,mistral.ai,top,ok,Ashby org name is 'mistral.ai' not 'mistral' - public API works with it; verified 2026-10-06 (207 postings)
+Mojang,5-eu,Sweden,https://careers.microsoft.com/,workday,microsoft,high,broken,Hires through Microsoft careers - covered by the Microsoft row
+N26,5-eu,Germany,https://n26.com/en/careers,greenhouse,n26,high,med,Greenhouse
+Palantir,5-eu,UK/Global,https://www.palantir.com/careers/,lever,palantir,top,high,Lever (verified)
+Personio,5-eu,Germany,https://www.personio.com/careers/,personio,personio,high,med,Personio (own ATS)
+Pipedrive,5-eu,Estonia,https://jobs.lever.co/pipedrive,lever,pipedrive,high,ok,Verified 2026-08-15 (16 postings)
+PostHog,5-eu,Remote/UK,https://jobs.ashbyhq.com/posthog,ashby,posthog,high,ok,Verified 2026-08-15 (11 postings)
+Remote.com,5-eu,Remote/EU,https://boards.greenhouse.io/remotecom,custom,remotecom,high,broken,No public source as of 2026-10-06 (browser network capture): no public job feed for its own roles found
+SAP,5-eu,Germany,https://jobs.sap.com/en/jobs/,custom,sap,mid,ok,"jobs.sap.com embeds results JSON in HTML (12/page, newest first); fetch_sap(); verified 2026-10-06 (77)"
+Sentry,5-eu,EU/Remote,https://jobs.ashbyhq.com/sentry,ashby,sentry,high,ok,Verified 2026-08-15 (46 postings)
+Spotify,5-eu,Sweden,https://jobs.lever.co/spotify,lever,spotify,top,ok,Verified 2026-08-15 (103 postings); was custom
+Supabase,5-eu,Remote,https://jobs.ashbyhq.com/supabase,ashby,supabase,high,ok,Verified 2026-08-15 (54 postings)
+Trivago,5-eu,Germany,https://boards.greenhouse.io/trivago,greenhouse,trivago,mid,ok,Verified 2026-08-15 (10 postings)
+Typeform,5-eu,Spain,https://boards.greenhouse.io/typeform,greenhouse,typeform,mid,ok,Verified 2026-08-15 (12 postings)
+Wolt,5-eu,Finland,https://boards.greenhouse.io/wolt,greenhouse,wolt,high,ok,Verified 2026-08-15 (239 postings); DoorDash company (Helsinki/Berlin/Stockholm)
+Workday,5-eu,Ireland/Global,https://workday.wd5.myworkdayjobs.com/en-US/Workday,workday,workday,high,ok,Verified 2026-08-09 (333 postings); referral network
+Zalando,5-eu,Germany,https://jobs.zalando.com/en/jobs,custom,zalando,high,ok,"Server-rendered job cards, 15/page; fetch_zalando(); no dates; verified 2026-10-06 (171)"
+Canva,global,Remote,https://www.lifeatcanva.com/en/jobs/,smartrecruiters,canva,top,ok,Verified 2026-08-03
+Cloudflare,global,India/Remote,https://www.cloudflare.com/careers/jobs/,greenhouse,cloudflare,top,med,Greenhouse
+Coinbase,global,India/Canada/EU,https://boards.greenhouse.io/coinbase,greenhouse,coinbase,top,ok,Verified 2026-10-06 (226 postings; 24 in India/Canada/EU)
+DoorDash,global,India/Canada/Global,https://careersatdoordash.com/,greenhouse,doordashusa|doordashcanada|doordashindia,top,ok,"Three Greenhouse boards: doordashusa (US), doordashcanada (Toronto/Vancouver), doordashindia (Pune/Hyderabad) - the Canada and India boards were missed until 2026-10-24; verified 2026-10-24 (459+41+17 postings). Strong referral"
+Elastic,global,Remote,https://www.elastic.co/careers/,greenhouse,elastic,high,med,Greenhouse
+Figma,global,Global/Remote,https://www.figma.com/careers/,greenhouse,figma,top,ok,Verified 2026-08-03
+Framer,global,Remote,https://www.framer.com/careers/,custom,framer,high,broken,No public source as of 2026-10-06 (browser network capture): job list not exposed in page data
+GitHub,global,Remote,https://www.github.careers/careers-home/jobs,jibe,www.github.careers,top,ok,iCIMS Jibe /api/jobs; verified 2026-10-06 (70 postings)
+GitLab,global,Remote,https://about.gitlab.com/jobs/all-jobs/,greenhouse,gitlab,high,med,Greenhouse
+HashiCorp,global,Remote,https://www.hashicorp.com/en/careers/open-positions,custom,hashicorp,high,broken,No public source as of 2026-10-06 (browser network capture): folded into IBM careers; 0 HashiCorp-tagged roles
+Instacart,global,Remote,https://instacart.careers/current-openings/,greenhouse,instacart,top,verify,Greenhouse
+Linear,global,Remote,https://linear.app/careers,ashby,linear,top,med,Ashby
+Netflix,global,Global,https://explore.jobs.netflix.net/careers,custom,netflix,top,ok,Eightfold API; fetch_netflix(); verified 2026-08-15 (496 postings)
+Notion,global,Remote,https://www.notion.so/careers,ashby,notion,top,ok,Verified 2026-08-03
+Pinterest,global,Global,https://www.pinterestcareers.com/jobs/,greenhouse,pinterest,top,ok,Greenhouse board 'pinterest'; verified 2026-10-06 (174 postings)
+Reddit,global,Remote,https://www.redditinc.com/careers,greenhouse,reddit,top,med,Greenhouse
+Snap,global,Global,https://snapchat.wd1.myworkdayjobs.com/snap,workday,snapchat,top,ok,Workday site 'snap'; verified 2026-10-06 (200 postings)
+TikTok,global,India/Global,https://lifeattiktok.com/search,custom,tiktok,top,ok,lifeattiktok.com public search API (no posted date - dedupe via seen_jobs); fetch_tiktok(); verified 2026-10-06 (4283 postings)
+Twilio,global,India/Remote,https://www.twilio.com/en-us/company/jobs,greenhouse,twilio,high,med,Greenhouse
+Vercel,global,Remote,https://vercel.com/careers,greenhouse,vercel,top,med,Greenhouse/Ashby - detect
+CrowdStrike,1-india-global,India/Canada/EU,https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers,workday,crowdstrike,high,ok,Verified 2026-10-06 (364 postings; 101 in India/Canada/EU)
+Tekion,2-india-startup,India/Canada/EU,https://jobs.ashbyhq.com/tekion,ashby,tekion,high,ok,Verified 2026-10-06 (100 postings; 73 in India/Canada/EU)
+BrowserStack,2-india-startup,India/EU,https://browserstack.wd3.myworkdayjobs.com/External,workday,browserstack,high,ok,Verified 2026-10-06 (31 postings; 30 in India/Canada/EU)
+Apollo.io,global,India/Canada/EU,https://boards.greenhouse.io/apolloio,greenhouse,apolloio,high,ok,Verified 2026-10-06 (48 postings; 16 in India/Canada/EU); RSU list
+Clipboard Health,global,Canada,https://jobs.ashbyhq.com/clipboard,ashby,clipboard,high,ok,Verified 2026-10-06 (37 postings; 7 in India/Canada/EU); RSU list; remote
+Appfire,global,India/Canada/EU,https://boards.greenhouse.io/appfire,greenhouse,appfire,mid,ok,Verified 2026-10-06 (17 postings; 11 in India/Canada/EU); RSU list
+Glean,1-india-global,India/EU,https://boards.greenhouse.io/gleanwork,greenhouse,gleanwork,top,ok,Verified 2026-10-06 (130 postings; 27 in India/Canada/EU); RSU list
+Okta,1-india-global,India/Canada/EU,https://boards.greenhouse.io/okta,greenhouse,okta,high,ok,Verified 2026-10-06 (365 postings; 221 in India/Canada/EU); RSU list
+Sony,global,Canada/EU,https://sonyglobal.wd1.myworkdayjobs.com/SonyGlobalCareers,workday,sonyglobal,mid,ok,Verified 2026-10-06 (110 postings; 3 in India/Canada/EU)
+Airbus,global,India/Canada/EU,https://ag.wd3.myworkdayjobs.com/Airbus,workday,ag,low,ok,Verified 2026-10-06 (600 postings; 119 in India/Canada/EU)
+Cisco,1-india-global,India/Canada/EU,https://cisco.wd5.myworkdayjobs.com/Cisco_Careers,workday,cisco,high,ok,Verified 2026-10-06 (600 postings; 164 in India/Canada/EU)
+Rolls-Royce,global,India/Canada/EU,https://rollsroyce.wd3.myworkdayjobs.com/Professional,workday,rollsroyce,low,ok,Verified 2026-10-06 (477 postings; 87 in India/Canada/EU)
+Samsung,global,India/Canada/EU,https://sec.wd3.myworkdayjobs.com/Samsung_Careers,workday,sec,low,ok,Verified 2026-10-06 (600 postings; 72 in India/Canada/EU)
+Docusign,1-india-global,India/EU,https://careers.docusign.com/careers-home/jobs,jibe,careers.docusign.com,high,ok,iCIMS Jibe /api/jobs; fetch_jibe(); verified 2026-10-06 (257 postings)
+Directi,2-india-startup,India,https://careers.directi.com/,custom,directi,high,broken,No public source as of 2026-10-06 (browser network capture): Lever board 'directi' has no postings (404)
+Dream11,2-india-startup,India,https://www.dreamsports.group/careers,custom,dream11,high,broken,No public source as of 2026-10-06 (browser network capture): Dream Sports careers page links to no public board
+PayPal,1-india-global,India/EU,https://paypal.wd1.myworkdayjobs.com/Jobs,workday,paypal,high,ok,Verified 2026-10-06 (293 postings)
+Visa,1-india-global,India/EU,https://visa.wd5.myworkdayjobs.com/visa,workday,visa,mid,ok,Verified 2026-10-06 (770 postings)
+Morgan Stanley,1-india-global,India/EU,https://ms.wd5.myworkdayjobs.com/External,workday,ms,low,ok,Verified 2026-10-06 (1341 postings)
+Intel,global,India/EU,https://intel.wd1.myworkdayjobs.com/External,workday,intel,mid,ok,Verified 2026-10-06 (605 postings)
+HP,global,India/EU,https://hp.wd5.myworkdayjobs.com/ExternalCareerSite,workday,hp,mid,ok,Verified 2026-10-06 (913 postings)
+Thomson Reuters,1-india-global,India/Canada/EU,https://thomsonreuters.wd5.myworkdayjobs.com/External_Career_Site,workday,thomsonreuters,mid,ok,Verified 2026-10-06 (437 postings)
+Expedia,global,India/EU,https://expedia.wd108.myworkdayjobs.com/Search,workday,expedia,high,ok,Verified 2026-10-06 (151 postings)
+Zendesk,global,India/EU,https://zendesk.wd1.myworkdayjobs.com/zendesk,workday,zendesk,high,ok,Verified 2026-10-06 (127 postings)
+Gartner,1-india-global,India,https://gartner.wd5.myworkdayjobs.com/Ext,workday,gartner,low,ok,Verified 2026-10-06 (749 postings)
+Mastercard,1-india-global,India/EU,https://mastercard.wd1.myworkdayjobs.com/CorporateCareers,workday,mastercard,low,ok,Verified 2026-10-06 (1033 postings)
+Barclays,1-india-global,India/EU,https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays,workday,barclays,low,ok,Verified 2026-10-06 (770 postings)
+HPE,global,India/EU,https://hpe.wd5.myworkdayjobs.com/Jobsathpe,workday,hpe,mid,ok,Verified 2026-10-06 (1434 postings)
+Palo Alto Networks,global,India/EU,https://paloaltonetworks.wd5.myworkdayjobs.com/panwexternalcareers,workday,paloaltonetworks,top,ok,Verified 2026-10-06 (1510 postings)
+Nike,global,India/EU,https://nike.wd1.myworkdayjobs.com/nke,workday,nike,mid,ok,Verified 2026-10-06 (821 postings)
+Philips,global,India/EU,https://philips.wd3.myworkdayjobs.com/jobs-and-careers,workday,philips,low,ok,Verified 2026-10-06 (840 postings)
+Akido,6-ai-startup,Canada,https://boards.greenhouse.io/akidolabs,greenhouse,akidolabs,high,ok,Verified 2026-10-06 (23 postings; 5 in India/Canada/EU); Healthcare AI; found via careers-page link
+Albert Invent,6-ai-startup,,https://ats.rippling.com/albert-invent-corp/jobs,rippling,albert-invent-corp,high,ok,Verified 2026-10-06; Materials; found via careers-page link
+Andromeda,6-ai-startup,US,https://jobs.ashbyhq.com/andromeda,ashby,andromeda,high,ok,Verified 2026-10-05 (16 postings; 0 in India/Canada/EU); AI compute & chips
+Avelios Medical,6-ai-startup,EU,https://jobs.ashbyhq.com/avelios-medical,ashby,avelios-medical,high,ok,Verified 2026-10-05 (52 postings; 52 in India/Canada/EU); Healthcare AI
+Blitzy,6-ai-startup,India/EU,https://jobs.ashbyhq.com/blitzy,ashby,blitzy,high,ok,Verified 2026-10-05 (27 postings; 4 in India/Canada/EU); AI dev tools & infra
+Cantina Labs,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/cantina,ashby,cantina,high,ok,Verified 2026-10-05 (18 postings; 6 in India/Canada/EU); Consumer & creative AI
+Cera,6-ai-startup,Canada/EU,https://jobs.smartrecruiters.com/ceracare,smartrecruiters,ceracare,high,ok,Verified 2026-10-05 (600 postings; 9 in India/Canada/EU); Healthcare AI
+CodeRabbit,6-ai-startup,India/EU,https://jobs.ashbyhq.com/coderabbit,ashby,coderabbit,high,ok,Verified 2026-10-05 (37 postings; 3 in India/Canada/EU); AI dev tools & infra; Strong fit; India team (verify)
+Cognition,6-ai-startup,India/EU,https://jobs.ashbyhq.com/cognition,ashby,cognition,high,ok,Verified 2026-10-05 (101 postings; 15 in India/Canada/EU); AI dev tools & infra
+Cohere Health,6-ai-startup,India,https://boards.greenhouse.io/coherehealth,greenhouse,coherehealth,high,ok,Verified 2026-10-05 (74 postings; 42 in India/Canada/EU); Healthcare AI; Strong fit (product engineering)
+ConcertAI,6-ai-startup,US,https://boards.greenhouse.io/concertai,greenhouse,concertai,high,ok,Verified 2026-10-05 (13 postings; 0 in India/Canada/EU); Healthcare AI
+Cotality,6-ai-startup,EU,https://cotality.wd115.myworkdayjobs.com/Global,workday,cotality,high,ok,Verified 2026-10-06 (30 postings; 1 in India/Canada/EU); Proptech; formerly CoreLogic
+CuspAI,6-ai-startup,EU,https://jobs.ashbyhq.com/cuspai,ashby,cuspai,high,ok,"Verified 2026-10-05 (15 postings; 8 in India/Canada/EU); Materials, chemistry & quantum"
+d-Matrix,6-ai-startup,India,https://jobs.ashbyhq.com/d-matrix,ashby,d-matrix,high,ok,Verified 2026-10-05 (33 postings; 1 in India/Canada/EU); AI compute & chips; Chip company; Bengaluru team (verify)
+Decagon,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/decagon,ashby,decagon,high,ok,Verified 2026-10-05 (146 postings; 27 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
+Deep Genomics,6-ai-startup,Canada,https://jobs.lever.co/deepgenomics,lever,deepgenomics,high,ok,Verified 2026-10-05 (3 postings; 1 in India/Canada/EU); AI drug discovery & biotech
+DeepJudge,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/deepjudge,ashby,deepjudge,high,ok,Verified 2026-10-05 (22 postings; 15 in India/Canada/EU); AI agents & applications
+Digs,6-ai-startup,Canada,https://boards.greenhouse.io/digs,greenhouse,digs,high,ok,Verified 2026-10-05 (2 postings; 2 in India/Canada/EU); Proptech
+Domino Data Lab,6-ai-startup,India/EU,https://boards.greenhouse.io/dominodatalab,greenhouse,dominodatalab,high,ok,Verified 2026-10-05 (22 postings; 8 in India/Canada/EU); AI dev tools & infra
+ElevenLabs,6-ai-startup,India/Canada/EU,https://jobs.ashbyhq.com/elevenlabs,ashby,elevenlabs,high,ok,Verified 2026-10-05 (165 postings; 78 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
+Ema,6-ai-startup,India/Canada/EU,https://jobs.ashbyhq.com/ema,ashby,ema,high,ok,Verified 2026-10-05 (41 postings; 27 in India/Canada/EU); AI agents & applications; India team (verify)
+Entrata,6-ai-startup,India/Canada,https://jobs.lever.co/entrata,lever,entrata,high,ok,Verified 2026-10-05 (26 postings; 5 in India/Canada/EU); Proptech; Pune office
+fal,6-ai-startup,US,https://jobs.ashbyhq.com/fal-ai,ashby,fal-ai,high,ok,Verified 2026-10-06 (39 postings; 0 in India/Canada/EU); AI dev tools & infra; found via careers-page link
+FlexAI,6-ai-startup,,https://ats.rippling.com/flexai/jobs,rippling,flexai,high,ok,Verified 2026-10-06; AI dev tools & infra; found via careers-page link
+Freehand,6-ai-startup,India,https://jobs.ashbyhq.com/freehand,ashby,freehand,high,ok,Verified 2026-10-05 (9 postings; 1 in India/Canada/EU); AI agents & applications
+Gather AI,6-ai-startup,India,https://boards.greenhouse.io/gatherai,greenhouse,gatherai,high,ok,Verified 2026-10-05 (10 postings; 4 in India/Canada/EU); Robotics & embodied AI
+Giga,6-ai-startup,EU,https://jobs.ashbyhq.com/gigaml,ashby,gigaml,high,ok,Verified 2026-10-06 (32 postings; 1 in India/Canada/EU); AI agents & applications; found via careers-page link
+Gumloop,6-ai-startup,US,https://jobs.ashbyhq.com/gumloop,ashby,gumloop,high,ok,Verified 2026-10-05 (11 postings; 0 in India/Canada/EU); AI agents & applications
+HappyRobot,6-ai-startup,EU,https://jobs.ashbyhq.com/happyrobot.ai,ashby,happyrobot.ai,high,ok,Verified 2026-10-06 (74 postings; 21 in India/Canada/EU); AI agents & applications; found via careers-page link
+Helsing,6-ai-startup,EU,https://boards.greenhouse.io/helsing,greenhouse,helsing,high,ok,Verified 2026-10-05 (167 postings; 150 in India/Canada/EU); Defense & govtech
+HeyGen,6-ai-startup,Canada/EU,https://boards.greenhouse.io/heygen,greenhouse,heygen,high,ok,Verified 2026-10-05 (22 postings; 14 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
+Humanoid,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/humanoid,ashby,humanoid,high,ok,Verified 2026-10-05 (104 postings; 84 in India/Canada/EU); Robotics & embodied AI
+InstaLILY AI,6-ai-startup,Canada/EU,https://boards.greenhouse.io/instalilyai,greenhouse,instalilyai,high,ok,Verified 2026-10-05 (22 postings; 4 in India/Canada/EU); AI agents & applications
+KoBold Metals,6-ai-startup,EU,https://boards.greenhouse.io/koboldmetals,greenhouse,koboldmetals,high,ok,"Verified 2026-10-05 (33 postings; 4 in India/Canada/EU); Materials, chemistry & quantum"
+Lambda,6-ai-startup,India,https://jobs.ashbyhq.com/lambda,ashby,lambda,high,ok,Verified 2026-10-05 (90 postings; 2 in India/Canada/EU); AI compute & chips
+LangChain,6-ai-startup,EU,https://jobs.ashbyhq.com/langchain,ashby,langchain,high,ok,Verified 2026-10-05 (103 postings; 13 in India/Canada/EU); AI dev tools & infra; Strong fit (frontend + AI)
+Lexroom,6-ai-startup,EU,https://jobs.ashbyhq.com/lexroom,ashby,lexroom,high,ok,Verified 2026-10-05 (43 postings; 38 in India/Canada/EU); AI agents & applications
+Lovable,6-ai-startup,EU,https://jobs.ashbyhq.com/lovable,ashby,lovable,high,ok,Verified 2026-10-05 (77 postings; 63 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
+Luma,6-ai-startup,EU,https://jobs.ashbyhq.com/lumaai,ashby,lumaai,high,ok,Verified 2026-10-06 (29 postings; 6 in India/Canada/EU); Consumer & creative AI; found via careers-page link
+Mark43,6-ai-startup,India/Canada/EU,https://boards.greenhouse.io/mark43,greenhouse,mark43,high,ok,Verified 2026-10-05 (31 postings; 13 in India/Canada/EU); Defense & govtech
+Modal,6-ai-startup,EU,https://jobs.ashbyhq.com/modal,ashby,modal,high,ok,Verified 2026-10-05 (38 postings; 6 in India/Canada/EU); AI compute & chips; Developer-experience focused
+Mozilla,6-ai-startup,Canada/EU,https://boards.greenhouse.io/mozilla,greenhouse,mozilla,high,ok,Verified 2026-10-05 (90 postings; 50 in India/Canada/EU); AI dev tools & infra; token is Mozilla Corp's board - mozilla.ai itself has no public ATS
+NexGen Cloud,6-ai-startup,Canada/EU,https://boards.greenhouse.io/nexgencloud,greenhouse,nexgencloud,high,ok,Verified 2026-10-05 (11 postings; 11 in India/Canada/EU); AI compute & chips
+Orbital Materials,6-ai-startup,EU,https://jobs.ashbyhq.com/orbitalindustries,ashby,orbitalindustries,high,ok,"Verified 2026-10-05 (7 postings; 5 in India/Canada/EU); Materials, chemistry & quantum"
+OTI Lumionics,6-ai-startup,US,https://jobs.lever.co/otilumionics,lever,otilumionics,high,ok,"Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); Materials, chemistry & quantum"
+Parasail,6-ai-startup,EU,https://jobs.ashbyhq.com/parasail,ashby,parasail,high,ok,Verified 2026-10-05 (10 postings; 2 in India/Canada/EU); AI compute & chips
+Parloa,6-ai-startup,EU,https://boards.greenhouse.io/parloa,greenhouse,parloa,high,ok,Verified 2026-10-05 (50 postings; 28 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
+Periodic Labs,6-ai-startup,Canada,https://jobs.ashbyhq.com/periodic-labs,ashby,periodic-labs,high,ok,"Verified 2026-10-05 (32 postings; 2 in India/Canada/EU); Materials, chemistry & quantum"
+Positron AI,6-ai-startup,,https://ats.rippling.com/positron/jobs,rippling,positron,high,ok,Verified 2026-10-06; AI compute & chips; found via careers-page link
+RapidSOS,6-ai-startup,US,https://boards.greenhouse.io/rapidsos,greenhouse,rapidsos,high,ok,Verified 2026-10-05 (7 postings; 0 in India/Canada/EU); Defense & govtech
+Rhoda AI,6-ai-startup,EU,https://jobs.ashbyhq.com/rhoda-ai,ashby,rhoda-ai,high,ok,Verified 2026-10-05 (46 postings; 3 in India/Canada/EU); Robotics & embodied AI
+SandboxAQ,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/sandboxaq,ashby,sandboxaq,high,ok,"Verified 2026-10-05 (27 postings; 5 in India/Canada/EU); Materials, chemistry & quantum"
+Scale AI,6-ai-startup,India/Canada/EU,https://boards.greenhouse.io/scaleai,greenhouse,scaleai,high,ok,Verified 2026-10-05 (192 postings; 36 in India/Canada/EU); Defense & govtech; More likely to have non-cleared or remote roles
+Sereact,6-ai-startup,EU,https://jobs.ashbyhq.com/sereact,ashby,sereact,high,ok,Verified 2026-10-05 (38 postings; 8 in India/Canada/EU); Robotics & embodied AI
+Shield AI,6-ai-startup,India/EU,https://jobs.lever.co/shieldai,lever,shieldai,high,ok,Verified 2026-10-05 (596 postings; 54 in India/Canada/EU); Defense & govtech; Most roles typically need US citizenship/clearance
+Sierra,6-ai-startup,Canada/EU,https://jobs.ashbyhq.com/sierra,ashby,sierra,high,ok,Verified 2026-10-05 (193 postings; 61 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
+Snyk,6-ai-startup,EU,https://jobs.ashbyhq.com/snyk,ashby,snyk,high,ok,Verified 2026-10-05 (16 postings; 5 in India/Canada/EU); AI dev tools & infra; Historically remote-friendly
+Tandem Health,6-ai-startup,EU,https://jobs.ashbyhq.com/tandem-health,ashby,tandem-health,high,ok,Verified 2026-10-05 (60 postings; 50 in India/Canada/EU); Healthcare AI
+Tensordyne,6-ai-startup,EU,https://boards.greenhouse.io/tensordyne,greenhouse,tensordyne,high,ok,Verified 2026-10-05 (20 postings; 1 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles
+TRM Labs,6-ai-startup,India/Canada/EU,https://jobs.ashbyhq.com/trm-labs,ashby,trm-labs,high,ok,Verified 2026-10-05 (110 postings; 9 in India/Canada/EU); Defense & govtech; More likely to have non-cleared or remote roles
+Viktor,6-ai-startup,EU,https://jobs.ashbyhq.com/viktor,ashby,viktor,high,ok,Verified 2026-10-05 (26 postings; 25 in India/Canada/EU); AI agents & applications
+Volta,6-ai-startup,EU,https://jobs.ashbyhq.com/volta,ashby,volta,high,ok,Verified 2026-10-05 (50 postings; 26 in India/Canada/EU); AI compute & chips
+VTS,6-ai-startup,Canada,https://boards.greenhouse.io/vts,greenhouse,vts,high,ok,Verified 2026-10-05 (18 postings; 1 in India/Canada/EU); Proptech
+Waabi,6-ai-startup,Canada,https://jobs.lever.co/waabi,lever,waabi,high,ok,Verified 2026-10-05 (92 postings; 40 in India/Canada/EU); Robotics & embodied AI
+Warp,6-ai-startup,US,https://boards.greenhouse.io/warp,greenhouse,warp,high,ok,Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); AI agents & applications; Freight/logistics; not the Warp terminal
+Wispr Flow,6-ai-startup,US,https://jobs.ashbyhq.com/wispr-flow,ashby,wispr-flow,high,ok,Verified 2026-10-05 (29 postings; 0 in India/Canada/EU); Consumer & creative AI; Strong fit (product engineering)
+Wonderful,6-ai-startup,EU,https://jobs.ashbyhq.com/wonderful,ashby,wonderful,high,ok,Verified 2026-10-05 (121 postings; 44 in India/Canada/EU); AI agents & applications; Good fit (LLM products)
+Media.net,2-india-startup,India,https://careers.media.net/,custom,medianet,high,broken,No public source as of 2026-10-06 (browser network capture): careers site lists no openings (email applications)
+Deel,global,Remote,https://www.deel.com/careers/,custom,deel,high,broken,No public source as of 2026-10-06 (browser network capture): Deel's own openings aren't exposed publicly
+Zomato,2-india-startup,India,https://www.zomato.com/careers,custom,zomato,high,broken,No public source as of 2026-10-06 (browser network capture): eternal.com/careers lists no openings
+Costco,global,US/Canada,https://careers.costco.com/,jibe,careers.costco.com,low,ok,iCIMS Jibe /api/jobs; verified 2026-10-06
+Marriott International,global,Global,https://careers.marriott.com/,oracle,ejwl.fa.us2.oraclecloud.com/CX,low,ok,Oracle Recruiting Cloud site CX; verified 2026-10-06
+D.E. Shaw India,0-quant,India,https://www.deshawindia.com/careers,deshaw,www.deshawindia.com/careers,top,ok,India hiring site (BLR/GGM/HYD); fetch_deshaw(); verified 2026-10-06 (77 postings)
+Citadel,0-quant,Global,https://www.citadel.com/careers/open-opportunities/,custom,www.citadel.com,top,broken,Works from a home connection but 403s GitHub Actions IPs (no external ATS behind it) - disabled 2026-10-06; fetch_citadel('www.citadel.com') if run locally
+OpenAI,7-premium,India/Canada/EU/APAC/UAE,https://jobs.ashbyhq.com/openai,ashby,openai,top,ok,Prestige / top-pay add; verified 2026-10-06 (823 postings; 148 in target regions)
+Anthropic,7-premium,India/Canada/EU/APAC,https://boards.greenhouse.io/anthropic,greenhouse,anthropic,top,ok,Prestige / top-pay add; verified 2026-10-06 (643 postings; 110 in target regions)
+Cursor (Anysphere),7-premium,India/EU/APAC,https://jobs.ashbyhq.com/cursor,ashby,cursor,top,ok,Prestige / top-pay add; verified 2026-10-06 (132 postings; 38 in target regions)
+Harvey,7-premium,India/Canada/EU/APAC,https://jobs.ashbyhq.com/harvey,ashby,harvey,top,ok,Prestige / top-pay add; verified 2026-10-06 (325 postings; 86 in target regions)
+Brex,7-premium,Canada,https://boards.greenhouse.io/brex,greenhouse,brex,top,ok,Prestige / top-pay add; verified 2026-10-06 (284 postings; 156 in target regions)
+Ramp,7-premium,Canada/EU,https://jobs.ashbyhq.com/ramp,ashby,ramp,top,ok,Prestige / top-pay add; verified 2026-10-06 (159 postings; 34 in target regions)
+Robinhood,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/robinhood,greenhouse,robinhood,top,ok,Prestige / top-pay add; verified 2026-10-06 (156 postings; 53 in target regions)
+Asana,7-premium,Canada/EU,https://boards.greenhouse.io/asana,greenhouse,asana,top,ok,Prestige / top-pay add; verified 2026-10-06 (102 postings; 40 in target regions)
+Dropbox,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/dropbox,greenhouse,dropbox,top,ok,Prestige / top-pay add; verified 2026-10-06 (40 postings; 35 in target regions)
+Duolingo,7-premium,EU,https://boards.greenhouse.io/duolingo,greenhouse,duolingo,top,ok,Prestige / top-pay add; verified 2026-10-06 (60 postings; 3 in target regions)
+Hudson River Trading,0-quant,India/EU/APAC,https://boards.greenhouse.io/wehrtyou,greenhouse,wehrtyou,top,ok,Prestige / top-pay add; verified 2026-10-06 (87 postings; 51 in target regions)
+Jump Trading,0-quant,India/EU/APAC,https://boards.greenhouse.io/jumptrading,greenhouse,jumptrading,top,ok,Prestige / top-pay add; verified 2026-10-06 (109 postings; 76 in target regions)
+IMC Trading,0-quant,India/EU/APAC,https://boards.greenhouse.io/imc,greenhouse,imc,top,ok,Prestige / top-pay add; verified 2026-10-06 (170 postings; 113 in target regions)
+DRW,0-quant,Canada/EU/APAC,https://boards.greenhouse.io/drweng,greenhouse,drweng,top,ok,Prestige / top-pay add; verified 2026-10-06 (171 postings; 89 in target regions)
+Squarepoint,0-quant,India/Canada/EU/APAC,https://boards.greenhouse.io/squarepointcapital,greenhouse,squarepointcapital,top,ok,Prestige / top-pay add; verified 2026-10-06 (88 postings; 86 in target regions)
+WorldQuant,0-quant,India/EU/APAC,https://boards.greenhouse.io/worldquant,greenhouse,worldquant,top,ok,Prestige / top-pay add; verified 2026-10-06 (96 postings; 41 in target regions)
+Point72,0-quant,India/EU/APAC,https://boards.greenhouse.io/point72,greenhouse,point72,top,ok,Prestige / top-pay add; verified 2026-10-06 (214 postings; 102 in target regions)
+Grab,7-premium,India/EU/APAC,https://jobs.smartrecruiters.com/grab,smartrecruiters,grab,high,ok,Prestige / top-pay add; verified 2026-10-06 (457 postings; 125 in target regions)
+Agoda,7-premium,India/APAC,https://boards.greenhouse.io/agoda,greenhouse,agoda,high,ok,Prestige / top-pay add; verified 2026-10-06 (296 postings; 20 in target regions)
+Xero,7-premium,Canada/EU/APAC,https://jobs.ashbyhq.com/xero,ashby,xero,high,ok,Prestige / top-pay add; verified 2026-10-06 (115 postings; 84 in target regions)
+Block,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/block,greenhouse,block,top,ok,Prestige / top-pay add; verified 2026-10-06 (230 postings; 69 in target regions)
+Zscaler,7-premium,India/Canada/EU/APAC/UAE,https://boards.greenhouse.io/zscaler,greenhouse,zscaler,high,ok,Prestige / top-pay add; verified 2026-10-06 (367 postings; 164 in target regions)
+Mollie,7-premium,EU,https://jobs.ashbyhq.com/mollie,ashby,mollie,high,ok,Prestige / top-pay add; verified 2026-10-06 (43 postings; 43 in target regions)
+Pleo,7-premium,EU,https://jobs.ashbyhq.com/pleo,ashby,pleo,high,ok,Prestige / top-pay add; verified 2026-10-06 (31 postings; 31 in target regions)
+Supercell,7-premium,EU,https://jobs.ashbyhq.com/supercell,ashby,supercell,top,ok,Prestige / top-pay add; verified 2026-10-06 (31 postings; 26 in target regions)
+Epic Games,7-premium,Canada/EU,https://boards.greenhouse.io/epicgames,greenhouse,epicgames,top,ok,Prestige / top-pay add; verified 2026-10-06 (145 postings; 46 in target regions)
+Riot Games,7-premium,EU/APAC,https://boards.greenhouse.io/riotgames,greenhouse,riotgames,top,ok,Prestige / top-pay add; verified 2026-10-06 (169 postings; 38 in target regions)
+Ripple,7-premium,Canada/EU/APAC/UAE,https://boards.greenhouse.io/ripple,greenhouse,ripple,top,ok,Prestige / top-pay add; verified 2026-10-06 (129 postings; 44 in target regions)
+InMobi,7-premium,India/EU/UAE,https://boards.greenhouse.io/inmobi,greenhouse,inmobi,high,ok,Prestige / top-pay add; verified 2026-10-06 (70 postings; 39 in target regions)
+Gusto,7-premium,Canada,https://boards.greenhouse.io/gusto,greenhouse,gusto,top,ok,Prestige / top-pay add; verified 2026-10-06 (95 postings; 7 in target regions)
+Toast,7-premium,India/Canada/EU/APAC,https://boards.greenhouse.io/toast,greenhouse,toast,high,ok,Prestige / top-pay add; verified 2026-10-06 (324 postings; 74 in target regions)
+Lyft,7-premium,Canada,https://boards.greenhouse.io/lyft,greenhouse,lyft,top,ok,Prestige / top-pay add; verified 2026-10-06 (189 postings; 84 in target regions)
+xAI,7-premium,Canada/EU/APAC,https://boards.greenhouse.io/xai,greenhouse,xai,top,ok,Prestige / top-pay add; verified 2026-10-06 (302 postings; 21 in target regions)
+Oracle,7-premium,EU/APAC,https://careers.oracle.com/,oracle,eeho.fa.us2.oraclecloud.com/CX_45001,mid,ok,Prestige / top-pay add; verified 2026-10-06 (100 postings; 10 in target regions)
+Qualcomm,7-premium,India/Canada/EU/APAC,https://careers.qualcomm.com/careers,eightfold_pcsx,careers.qualcomm.com/qualcomm.com,mid,ok,Prestige / top-pay add; verified 2026-10-06 (120 postings; 45 in target regions)
+Susquehanna (SIG),0-quant,India/EU/APAC,https://careers.sig.com/jobs,jibe,careers.sig.com,top,ok,Prestige / top-pay add; verified 2026-10-06 (263 postings; 116 in target regions)
+Chainalysis,7-premium,India/Canada/EU/APAC,https://jobs.ashbyhq.com/chainalysis-careers,ashby,chainalysis-careers,high,ok,Prestige / top-pay add; verified 2026-10-06 (50 postings; 17 in target regions)
+Deutsche Bank,0-quant,India/EU/APAC/UAE,https://careers.db.com/professionals/search-roles/,custom,deutschebank,low,ok,Prestige / top-pay add; verified 2026-10-06 (100 postings; 69 in target regions)
+Tabby,8-uae,UAE,https://tabby.ai/careers,pinpoint,tabby,mid,ok,Pinpoint board linked from tabby.ai/careers; verified 2026-10-06 (58 postings)
+Bybit,8-uae,UAE,https://www.bybit.com/en/promo/global/careers/,greenhouse,bybit,mid,ok,"Greenhouse; Dubai HQ; verified 2026-10-06 (159 postings, 45 UAE)"
+OKX,8-uae,UAE,https://www.okx.com/join-us,greenhouse,okx,mid,ok,"Greenhouse; verified 2026-10-06 (332 postings: 238 AU/SG/HK, 9 UAE)"
+Crypto.com,8-uae,UAE,https://crypto.com/careers,lever,crypto,mid,ok,"Lever; verified 2026-10-06 (80 postings, descriptions name Crypto.com)"
+Huspy,8-uae,UAE,https://huspy.com/careers,revolut_people,huspy,mid,ok,"Revolut People ATS; fetch_revolut_people(); verified 2026-10-06 (33 postings, 17 UAE)"
+Emirates Group,8-uae,UAE,https://www.emiratesgroupcareers.com/search-and-apply/,custom,emirates,low,ok,Own API emiratesgroupcareers.com/api/v1/jobs (Avature behind it; its RSS feed is oldest-first); fetch_emirates(); verified 2026-10-06 (108 postings)
+DP World,8-uae,UAE,https://www.dpworld.com/en/careers,oracle,ehpv.fa.em2.oraclecloud.com/CX_1,low,ok,"Oracle Recruiting Cloud; verified 2026-10-06 (global: UAE, India, EU)"
+Etihad Airways,8-uae,UAE,https://careers.etihad.com/,smartrecruiters,EtihadAirways5,low,ok,"SmartRecruiters; verified 2026-10-06 (90 postings, 49 UAE)"
+Deliveroo,global,India,https://careers.deliveroo.co.uk/,greenhouse,deliveroo,high,ok,DoorDash company since 2025; Hyderabad tech hub; verified 2026-10-24 (205 postings)
+Arcesium,1-india-global,India/Sweden,https://www.arcesium.com/careers,greenhouse,arcesiumllc,high,ok,"big-tech India GCC addition 2026-10-24; verified 2026-10-24 (51 postings, 23 in eligible countries)"
+Harness,1-india-global,India/Canada/Germany/Sweden,https://www.harness.io/company/careers,greenhouse,harnessinc,high,ok,"big-tech India GCC addition 2026-10-24; verified 2026-10-24 (66 postings, 15 in eligible countries)"
+Zoom,1-india-global,India/Germany/Remote,https://zoom.wd5.myworkdayjobs.com/Zoom,workday,zoom,high,ok,"big-tech India GCC addition 2026-10-24; verified 2026-10-24 (84 postings, 16 in eligible countries)"
+Truecaller,5-eu,India/Sweden,https://www.truecaller.com/careers,greenhouse,truecaller,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (32 postings, 31 in eligible countries)"
+DeepL,5-eu,Germany,https://jobs.deepl.com/,ashby,DeepL,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (9 postings, 3 in eligible countries)"
+Black Forest Labs,6-ai-startup,Germany,https://bfl.ai/careers,ashby,black-forest-labs,top,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (13 postings, 11 in eligible countries)"
+Aleph Alpha,6-ai-startup,Germany,https://aleph-alpha.com/careers/,ashby,alephalpha,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (4 postings, 4 in eligible countries)"
+Trade Republic,5-eu,Germany,https://traderepublic.com/careers,greenhouse,traderepublicbank,top,ok,"premium addition 2026-10-24; verified 2026-10-24 (44 postings, 38 in eligible countries)"
+Raisin,5-eu,Germany,https://www.raisin.com/careers/,greenhouse,raisin,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (38 postings, 30 in eligible countries)"
+Enpal,5-eu,Germany,https://www.enpal.com/karriere,ashby,enpal,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (160 postings, 120 in eligible countries)"
+Scalable Capital,5-eu,Germany,https://de.scalable.capital/en/careers,smartrecruiters,ScalableGmbH,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (107 postings, 102 in eligible countries)"
+Forto,5-eu,Germany/Remote,https://forto.com/en/careers/,ashby,forto,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (9 postings, 7 in eligible countries)"
+Staffbase,5-eu,Canada/Germany,https://staffbase.com/en/careers/,greenhouse,staffbase,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (25 postings, 24 in eligible countries)"
+SumUp,5-eu,Canada/Germany/Sweden/Finland,https://www.sumup.com/careers/,greenhouse,sumup,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (349 postings, 85 in eligible countries)"
+Grover,5-eu,Germany,https://www.grover.com/careers,greenhouse,grover,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (8 postings, 8 in eligible countries)"
+Commercetools,5-eu,Germany,https://commercetools.com/careers,greenhouse,commercetools,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (34 postings, 21 in eligible countries)"
+Babbel,5-eu,Germany,https://jobs.babbel.com/,ashby,babbel,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (13 postings, 11 in eligible countries)"
+Omio,5-eu,Germany,https://www.omio.com/careers,smartrecruiters,omio,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (2 postings, 2 in eligible countries)"
+FlixBus,5-eu,India/Germany,https://www.flix.careers/,greenhouse,flix,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (126 postings, 72 in eligible countries)"
+Moss,5-eu,Germany,https://www.getmoss.com/careers,ashby,moss,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (31 postings, 22 in eligible countries)"
+Pliant,5-eu,Canada/Germany,,ashby,pliant,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (32 postings, 21 in eligible countries)"
+n8n,6-ai-startup,Germany,https://n8n.io/careers/,ashby,n8n,top,ok,"premium addition 2026-10-24; verified 2026-10-24 (41 postings, 28 in eligible countries)"
+Solaris,5-eu,Germany,,greenhouse,solarisbank,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (24 postings, 24 in eligible countries)"
+Bunch,5-eu,Germany,,ashby,bunch,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (33 postings, 19 in eligible countries)"
+Knowunity,5-eu,Germany,,ashby,knowunity,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (6 postings, 6 in eligible countries)"
+Epidemic Sound,5-eu,Germany/Sweden,https://www.epidemicsound.com/careers/,ashby,epidemic-sound,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (29 postings, 23 in eligible countries)"
+Legora,6-ai-startup,Canada/Germany/Sweden,https://legora.com/careers,ashby,legora,top,ok,"premium addition 2026-10-24; verified 2026-10-24 (311 postings, 86 in eligible countries)"
+Mentimeter,5-eu,Canada/Sweden,https://www.mentimeter.com/careers,greenhouse,mentimeter,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (14 postings, 14 in eligible countries)"
+Trustly,5-eu,Sweden,https://www.trustly.com/careers,ashby,trustly,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (34 postings, 3 in eligible countries)"
+Oura,5-eu,Finland,https://ouraring.com/careers,greenhouse,oura,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (86 postings, 5 in eligible countries)"
+Smartly.io,5-eu,Germany/Finland,https://www.smartly.io/careers,greenhouse,smartlyio,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (59 postings, 25 in eligible countries)"
+RELEX Solutions,5-eu,Germany/Sweden/Finland,https://www.relexsolutions.com/careers/,greenhouse,relex,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (43 postings, 15 in eligible countries)"
+Yousician,5-eu,Finland,,greenhouse,yousician,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (2 postings, 2 in eligible countries)"
+Sievo,5-eu,Finland,,ashby,sievo,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (13 postings, 7 in eligible countries)"
+Housemarque,5-eu,Finland,,greenhouse,housemarque,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (5 postings, 5 in eligible countries)"
+ICEYE,5-eu,India/Germany/Sweden/Finland,,ashby,iceye,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (201 postings, 108 in eligible countries)"
+Ada,4-canada,Canada/Germany,https://www.ada.cx/careers,greenhouse,ada18,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (7 postings, 7 in eligible countries)"
+KOHO,4-canada,Canada,,ashby,koho,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (9 postings, 9 in eligible countries)"
+Neo Financial,4-canada,Canada,,ashby,neofinancial,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (58 postings, 58 in eligible countries)"
+Float,4-canada,Canada,,ashby,float,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (21 postings, 21 in eligible countries)"
+Top Hat,4-canada,Canada,,ashby,top-hat,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (5 postings, 3 in eligible countries)"
+PagerDuty,4-canada,Canada,,greenhouse,pagerduty,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (50 postings, 7 in eligible countries)"
+Tenstorrent,4-canada,India/Canada/Germany,,greenhouse,tenstorrent,top,ok,"premium addition 2026-10-24; verified 2026-10-24 (119 postings, 53 in eligible countries)"
+Shakepay,4-canada,Canada,,greenhouse,shakepay,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (10 postings, 10 in eligible countries)"
+Wave,4-canada,Canada,,lever,waveapps,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (8 postings, 8 in eligible countries)"
+League,4-canada,Canada,,greenhouse,leagueinc,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (5 postings, 4 in eligible countries)"
+Nuvei,4-canada,Canada/Germany,,workable,nuvei,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (85 postings, 11 in eligible countries)"
+Klue,4-canada,Canada,,ashby,klue,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (7 postings, 7 in eligible countries)"
+Jobber,4-canada,Canada,,ashby,jobber,high,ok,"premium addition 2026-10-24; verified 2026-10-24 (44 postings, 42 in eligible countries)"
+Rewind,4-canada,Canada,,ashby,rewind,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (3 postings, 3 in eligible countries)"
+Borrowell,4-canada,Canada,,workable,borrowell,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (2 postings, 2 in eligible countries)"
+Clearco,4-canada,Canada,,ashby,clearco,mid,ok,"premium addition 2026-10-24; verified 2026-10-24 (5 postings, 5 in eligible countries)"
+Mastra,6-ai-startup,Remote,https://mastra.ai/careers,ashby,Mastra,high,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (2 postings, 2 in eligible countries)"
+LiveKit,6-ai-startup,Canada/Remote,,ashby,livekit,high,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (28 postings, 10 in eligible countries)"
+Airbyte,6-ai-startup,Canada,,ashby,airbyte,high,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (13 postings, 4 in eligible countries)"
+Together AI,6-ai-startup,India/Remote,,greenhouse,togetherai,top,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (85 postings, 7 in eligible countries)"
+Chainguard,6-ai-startup,India/Canada/Germany/Sweden/Remote,,greenhouse,chainguard,high,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (90 postings, 23 in eligible countries)"
+Prime Intellect,6-ai-startup,Germany,,ashby,primeintellect,high,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (39 postings, 1 in eligible countries)"
+Fleek,6-ai-startup,India,,ashby,fleek,high,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (5 postings, 2 in eligible countries)"
+Wayve,6-ai-startup,Germany,,ashby,wayve,top,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (178 postings, 23 in eligible countries)"
+Applied Intuition,6-ai-startup,India/Germany/Sweden,,ashby,applied,top,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (328 postings, 30 in eligible countries)"
+Waymo,6-ai-startup,India/Canada/Germany,,greenhouse,waymo,top,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (366 postings, 11 in eligible countries)"
+Parallel Domain,6-ai-startup,Canada/Remote,,lever,paralleldomain,high,ok,"Grace Gong hiring list (open-source AI / self-driving, Oct 2026); verified 2026-10-24 (9 postings, 9 in eligible countries)"
+Horizon3.ai,6-ai-startup,Canada/Germany,,ashby,horizon3ai,high,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (149 postings, 5 in eligible countries)"
+Patronus AI,6-ai-startup,Germany,,ashby,patronus,high,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (2 postings, 2 in eligible countries)"
+Eudia,6-ai-startup,India,,greenhouse,eudia,high,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (21 postings, 5 in eligible countries)"
+MotherDuck,6-ai-startup,Germany,,ashby,motherduck,high,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (3 postings, 1 in eligible countries)"
+Cerebras,6-ai-startup,India/Canada/Finland/Remote,,ashby,cerebras,top,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (122 postings, 53 in eligible countries)"
+Nebius,7-premium,India/Canada/Germany/Finland/Remote,,greenhouse,nebius,high,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (384 postings, 95 in eligible countries)"
+Neo4j,7-premium,India/Germany/Sweden/Remote,,greenhouse,neo4j,high,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (60 postings, 40 in eligible countries)"
+Vanta,7-premium,Canada,,ashby,vanta,high,ok,"Grace Gong Smart AI 100 2026; verified 2026-10-24 (83 postings, 7 in eligible countries)"
+AMD,1-india-global,India/Canada/Germany/Finland,https://careers.amd.com/careers-home/jobs,jibe,careers.amd.com,high,ok,"big-tech India GCC addition 2026-10-24; iCIMS Jibe; verified 2026-10-24 (1263 postings, 210 India)"
+Cohesity,1-india-global,India/Germany/Canada/Sweden,https://cohesity.wd5.myworkdayjobs.com/Cohesity_Careers,workday,cohesity,top,ok,"big-tech India GCC addition 2026-10-24; verified 2026-10-24 (172 postings, 25 eligible)"
+Kry,5-eu,Sweden,https://www.kry.se/en/careers/,teamtailor,kry-1719827697,high,ok,premium addition 2026-10-24 (Livi); Teamtailor; verified 2026-10-24 (51 postings)
+Polestar,5-eu,Sweden/Germany,https://www.polestar.com/global/about/careers/,teamtailor,polestar,mid,ok,premium addition 2026-10-24; Teamtailor; verified 2026-10-24 (15 postings)
+Walmart Global Tech,1-india-global,India/Canada,https://walmart.wd5.myworkdayjobs.com/WalmartExternal,custom,,high,broken,big-tech India GCC (Bengaluru/Chennai); its Workday tenant redirected to Workday's maintenance page and the jobs API returned 422 on 2026-10-24 - re-probe walmart.wd5 / WalmartExternal later
+NetApp,1-india-global,India,https://careers.netapp.com/,custom,,high,broken,big-tech India GCC (Bengaluru); Eightfold (netapp.eightfold.ai) refuses API calls (403) on 2026-10-24
+Grammarly,4-canada,Canada/Germany/Remote,https://www.grammarly.com/jobs,custom,,top,broken,premium (Vancouver/Toronto/Berlin; now Superhuman); job-boards.greenhouse.io/grammarly 404s and no Ashby board as of 2026-10-24
+Germany job portal (Bundesagentur für Arbeit),9-gov-portal,Germany,https://www.arbeitsagentur.de/jobsuche/,ba_jobsuche,React|Frontend Developer|Frontend Engineer|Fullstack Developer|Full Stack Engineer|TypeScript|Next.js,,ok,"Official federal job portal (data behind Make it in Germany); v6 search + v4 jobdetails, public key; temp/placement agencies excluded; verified 2026-10-24"
+Canada Job Bank (open to international candidates),9-gov-portal,Canada,https://www.jobbank.gc.ca/jobsearch/jobsearch?fglo=1&fn21=21231&fn21=21232&fn21=21234,jobbank,"noc:21230,21231,21232,21233,21234,21211,21222,21221|react|javascript|typescript|front end developer|full stack developer",,ok,"Government of Canada Job Bank, Canada-wide, fglo=1 = employer accepts candidates without a Canadian work permit (LMIA/exemption). Searched by tech NOC codes (all ~60 such postings) plus keywords; HTML pages; verified 2026-10-24"
+Sweden Platsbanken (Arbetsförmedlingen),9-gov-portal,Sweden,https://arbetsformedlingen.se/platsbanken/,jobtech,react|typescript|frontend|fullstack|full stack|next.js,,ok,"Official JobTech JobSearch API (open, no key); ads are EU-advertised as Swedish work permits require; verified 2026-10-24"
+Finland Job Market (Työmarkkinatori),9-gov-portal,Finland,https://tyomarkkinatori.fi/en/personal-customers/vacancies,tyomarkkinatori,react|typescript|frontend|full stack|fullstack|javascript,,ok,TE services' Job Market Finland; search POST + /api/jobposting-new/v1/public/jobpostings/{id}; verified 2026-10-24

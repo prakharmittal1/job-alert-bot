@@ -1,20 +1,22 @@
 # Job Alert Bot
 
-Watches ~450 target companies' job boards and emails you **new** roles that match
-your title, location, and resume skills — with the right resume attached per region.
+Watches ~550 target companies' job boards and emails you **new** roles that are a
+step up: senior frontend / full-stack / software engineer jobs in India, Canada,
+Germany, Sweden or Finland (or remote open to them), REFERRAL companies first.
 
 ## Files
 - `job_alert_bot.py` — the bot
-- `career-pages.csv` — your target companies (company, ATS, token, region, notes)
+- `career-pages.csv` — your target companies (company, tier, region, careers URL,
+  ATS, token, pay tier, confidence, notes)
 - `requirements.txt` — deps (`requests`, `pypdf`)
-- `job-alerts.yml` — GitHub Actions scheduler (rename to `.github/workflows/job-alerts.yml`)
-- `resumes/` — put `prakhar_india.pdf` and `prakhar_us.pdf` here (you create this)
+- `.github/workflows/job-alerts.yml` — GitHub Actions scheduler (every 6 h)
+- `resumes/Prakhar_Mittal.pdf` — your resume (gitignored; skills are read from it)
 
 ## Quick start (local)
 ```bash
 pip install -r requirements.txt
-mkdir resumes                       # add your two PDFs
-python job_alert_bot.py             # no email set = prints the digest so you can test
+python job_alert_bot.py --dry-run --cache /tmp/sweep.json   # test: no state written, no email
+python test_matching.py                                     # offline rule tests
 ```
 Then enable email:
 ```bash
@@ -26,63 +28,61 @@ python job_alert_bot.py
 Gmail app password: enable 2FA, then Google Account → Security → App passwords.
 
 ## How matching works
-A role qualifies if it clears the hard filters (1–7). Fit (8) only ranks:
-1. **Title** contains a `ROLE_KEYWORDS` term — frontend, react, next.js, full
-   stack, UI/web engineer, product engineer, javascript/typescript, plus the
-   titles big companies actually use ("Software Dev Engineer II", "SDE-II",
-   "Member of Technical Staff") and EU-language ones (Entwickler, Développeur…).
-2. **Level / function** (`_role_excluded`, whole-word matching so "Internal
-   Tools" is not "intern"): never intern, co-op, associate, new-grad/junior,
-   level-1 ("Software Engineer I", "SDE-1"), staff, principal, architect.
-   Manager / designer / sales / support titles are out unless the title is an
-   engineering IC role ("Software Engineer – Ads Manager" stays). Backend is out
-   unless the title is also frontend/full-stack. QA / test / quality titles are
-   always out, "automation" ones unless plainly frontend; .NET / C# titles are
-   out; a Java/Go/ABAP… title needs a frontend term beside it (React, Next.js,
-   UI, TypeScript…: "Java + React" stays); Angular/Vue need a React-family term.
-   "Web Developer" always counts; "Software / Application Developer" count when
-   the description matches the skill set.
-3. **Specialisation** — `SPECIALISATION_EXCLUDE` (ML / data / security / infra /
-   GPU…) rejects, except when the title is explicitly frontend ("Frontend
-   Infrastructure", "Design Systems Engineer").
-4. **Smart gate for generic titles** — a plain "Software Engineer II" only passes
-   when its description reads like frontend work (React / TypeScript / Next.js /
-   frontend, or two other core terms). Explicit frontend titles skip this. Any
-   description that says the role is backend-focused/leaning, is backend all
-   through with no UI work, is a test-automation job, is Java-dominant, uses
-   Angular/Vue with no React-family framework, or (for full-stack titles) is
-   a .NET/C# job is dropped. "Work with front-end engineers" or a hardware
-   "sensor front-end" doesn't count as frontend work.
-   AI-assisted development (Claude, Codex, Cursor, Copilot) counts as a skill.
-   Roles needing a language other than English or Hindi are dropped: "(German
-   speaking)" titles, local-language titles (Entwickler, Développeur…), "fluent
-   French required"-style lines ("French is a plus" / "German or English" are
-   fine), and job ads written in another language. Roles reserved for UAE /
-   Gulf nationals ("UAEN only", "(UAE National)", Emiratisation programmes,
-   "open to UAE Nationals only") are dropped too.
-5. **Freshness** — posted within `MAX_AGE_DAYS` (3 days); boards with no date
-   (TikTok, Kula, BambooHR) surface once and are deduped after.
-6. **Experience** — rejects asks above `EXP_MAX_YEARS` (7). Only counts real
-   requirements ("5+ years of experience"), not company history ("the last 25
-   years").
-7. **Sponsorship + location** — explicit no-sponsorship posts are dropped
-   (except India roles — no visa needed there). Locations: India, Canada,
-   EU/UK, Australia, Singapore, Hong Kong, UAE/Dubai, and remote-worldwide.
-   US-only is dropped; "Remote – USA or Canada" is kept. Multi-location posts
-   (Workday "2 Locations", Lever/Ashby secondary cities) are expanded first.
-8. **Profile fit** — ranking only. `fit_score()` weighs core frontend terms,
-   title hits ×3, resume-skill overlap and the experience band.
+A role qualifies only if it clears every filter below; the match score only ranks.
+1. **Title** — frontend, UI, full-stack, web, product or general software engineer
+   (incl. "SDE-II", "Member of Technical Staff", GraphQL, and Broadcom-style
+   "Senior Engineer" / "Staff Engineer" / "R&D Engineer").
+2. **Level / function** — Senior, Staff and SDE II/III are the band. Never intern,
+   co-op, associate, junior / level-1, principal, people-manager, QA/test,
+   mobile-only (iOS / Android / React Native), or roles whose real skills are
+   SQL, prompt writing, BI or low-code ("Prompt Engineer", "AI Trainer – React").
+   .NET titles are out; a Java/Go title needs a frontend term beside it.
+3. **Specialisation** — ML / data / research / SRE / DevOps / infra / hardware titles
+   are out (unless the title is explicitly frontend, e.g. "Frontend Infrastructure").
+4. **Language** — English or Hindi only: "fluent German / Swedish / Finnish
+   required", local-language titles and ads written in another language are out;
+   "German is a plus" is fine.
+5. **Citizenship / clearance** — "must be a citizen", security clearance,
+   Sicherheitsüberprüfung, Canadian Reliability Status, ITAR are out.
+6. **Location** — India, Canada, Germany, Sweden, Finland, or remote open to them
+   ("Remote – Europe", "Nordics", "North America"). "London, EMEA" is UK = out.
+7. **Smart gate** — React, TypeScript, Next.js, JavaScript or GraphQL must be a
+   *required* skill or core responsibility: not a nice-to-have, not "work with
+   our front-end team", not one name in "Java, C++, Python, JavaScript or Go".
+   A frontend / full-stack title may instead describe frontend work without
+   naming a framework (frontend, browser, components, state management…).
+   **AI words never qualify a job** — LLM, agents, MCP, RAG, AI SDK only add to
+   the score. Descriptions that are backend-focused, Java-dominant, .NET, Angular/
+   Vue without React, or test automation are out.
+8. **Experience** — more than 8 years asked is out; an unlevelled title asking
+   0–2 years is a junior role. No-sponsorship posts are out outside India.
+9. **India pay tier** — India roles count only at companies whose CSV `pay_tier` is
+   `top` or `high` (plausibly 50 LPA+ for a senior frontend engineer). Bank /
+   financial-services GCCs (JPMorgan, Morgan Stanley, Amex, Barclays…) and IT
+   services are `low`; they still count in Canada/Germany/Sweden/Finland.
 
-The email is plain on purpose: a numbered list per region (no CSS or colours)
-with a plain-text twin. Each role links to its **job description page** and
-says why it matched — location · age · level · years asked · skills overlap,
-then "Matches: React, TypeScript…" — with ★ for referral companies. Identical
-postings in several cities are merged. The first time a company is checked,
-all its currently listed matches are shown once, whatever their age.
+**Government job portals** — also searched, for roles open to someone applying
+from abroad: Germany's Bundesagentur für Arbeit (the data behind Make it in
+Germany), Canada's Job Bank filtered to employers accepting candidates without a
+Canadian work permit (LMIA route), Sweden's Platsbanken (JobTech API) and
+Finland's Job Market Finland. Staffing agencies, IT-services firms and companies
+already read directly are skipped; the digest names the real employer.
 
-**Referral network** — companies in `PRIORITY_COMPANIES` (Google, Workday, Apple,
-Microsoft, Broadcom, NVIDIA, Uber, Nutanix, Coinbase) get `REFERRAL_BONUS` added to
-their score, so they sort to the top of their region and are marked `★ REFERRAL`.
+**Match score (0–100)** = title family + core stack + other resume skills + how
+much UI work the post describes + AI boost + experience in band + company pay
+tier + explicit Senior/Staff level.
+
+The email is plain on purpose: one numbered list, **REFERRAL first, then score**.
+Each role shows company, title, location, link (the job description, not the
+apply form), score, core skills matched, AI boost terms, the REFERRAL tag, and
+a one-line reason it is a step up. Identical postings in several cities are
+merged. The first time a company is checked, all its open matches are shown
+once, whatever their age.
+
+**Referrals** — Broadcom (incl. VMware), NVIDIA and DoorDash (incl. Wolt and
+Deliveroo) are tagged `REFERRAL` and pinned to the top. Google, Microsoft,
+LinkedIn, Apple, Uber, Nutanix, Coinbase and Workday get a `★ network` mark and a
+small score bump.
 
 `seen_jobs.json` tracks what you've already been alerted to, so you only ever get
 new postings. Delete it to reset.
@@ -142,8 +142,8 @@ tokens only, no personal detail — is committed so CI matches exactly as accura
 as a local run. The workflow fails loudly if that file is missing rather than
 quietly degrading to `BASE_SKILLS`.
 
-**Trade-off:** cloud digests name the right resume per region (`use
-prakhar_india.pdf`) but can't attach it. Local runs still attach normally.
+**Trade-off:** cloud digests name the resume (`Prakhar_Mittal.pdf`) but can't
+attach it. Local runs still attach it.
 
 **Regenerate the snapshot whenever you edit your resume**, or CI keeps matching on
 stale skills:

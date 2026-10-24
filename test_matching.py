@@ -21,65 +21,68 @@ CASES = [
  ("Software Engineer I", "Toronto, Canada", FE, False),             # level 1
  ("Software Engineer II", "Toronto, Canada", FE, True),
  ("Member Of Technical Staff 2", "Noida", FE, True),                # MTS exempt from staff
- ("Staff Software Engineer, Frontend", "London, UK", FE, False),    # staff
+ ("Staff Software Engineer, Frontend", "Toronto, Canada", FE, True),  # staff is in band (2026-10-24)
+ ("Principal Frontend Engineer", "Toronto, Canada", FE, False),
  ("Senior Full-Stack Engineer, Internal Applications", "Toronto", FE, True),  # intern != internal
- ("Software Engineer Intern", "London", FE, False),
+ ("Software Engineer Intern", "Berlin", FE, False),
  ("Frontend Developer (Co-op)", "Waterloo, Ontario", FE, False),
- ("Full Stack Software Engineer, Associate", "London", FE, False),  # owner: no associate
+ ("Full Stack Software Engineer, Associate", "Berlin", FE, False),  # owner: no associate
  ("Engineering Manager, Web", "Berlin", FE, False),
  ("Sr Software Engineer II - Ads Manager (Front End)", "Canada - Remote (ON, AB, BC, or NS Only)", FE, True),
- ("Software Engineer - Frontend & Backend", "Dublin", FE, True),
- ("Senior Backend Engineer", "Dublin", FE, False),
+ ("Software Engineer - Frontend & Backend", "Munich, Germany", FE, True),
+ ("Senior Backend Engineer", "Munich, Germany", FE, False),
+ ("Backend Developer (TypeScript)", "Stockholm", FE, False),
  ("Software Development Engineer - Frontend Infrastructure", "Sweden, Stockholm", FE, True),
- ("Design Systems Engineer", "Amsterdam", FE, True),
- ("Senior Software Engineer", "Remote Belgium", "Mozilla shaped the internet over the last 25 years. React + TypeScript.", True),
- ("Senior Software Engineer", "Remote - UK", BE, False),           # generic title, backend description
- ("Senior Software Engineer", "Remote - UK", "", True),            # no description -> keep
+ ("Design Systems Engineer", "Stockholm", FE, True),
+ ("Senior Software Engineer", "Remote Germany", "Mozilla shaped the internet over the last 25 years. React + TypeScript.", True),
+ ("Senior Software Engineer", "Remote - Canada", BE, False),        # generic title, backend description
+ ("Senior Software Engineer", "Remote - Canada", "", False),        # no description, generic title -> out
+ ("Senior Frontend Engineer", "Remote - Canada", "", True),         # no description, frontend title -> keep
  ("Senior Frontend Engineer", "Indianapolis, Indiana", FE, False), # Indiana != India
  ("Senior Frontend Engineer", "US, CA, Remote", FE, False),
  ("Senior Frontend Engineer", "Remote (US)", FE, False),
  ("Senior Frontend Engineer", "Remote - Worldwide", FE, True),
  ("Senior Frontend Engineer", "Anywhere in the United States", FE, False),
- ("Senior Frontend Engineer", "Sydney, Australia", FE, True),
- ("Senior Frontend Engineer", "Singapore", FE, True),
- ("Senior Frontend Engineer", "Dubai, UAE", FE, True),
- ("Senior Frontend Engineer", "Hong Kong", FE, True),
+ ("Senior Frontend Engineer", "Sydney, Australia", FE, False),
+ ("Senior Frontend Engineer", "Singapore", FE, False),
+ ("Senior Frontend Engineer", "Dubai, UAE", FE, False),
+ ("Senior Frontend Engineer", "Hong Kong", FE, False),
  ("Senior Frontend Engineer", "Tokyo, Japan", FE, False),
  ("Senior Frontend Engineer", "Chennai, Tamil Nadu, IND", FE, True),
- ("Senior Frontend Engineer", "Cambridge, UK", FE, True),
- ("Senior Frontend Engineer", "Bratislava, Slovakia", FE, True),
+ ("Senior Frontend Engineer", "Cambridge, UK", FE, False),
+ ("Senior Frontend Engineer", "Bratislava, Slovakia", FE, False),
  ("Senior Frontend Engineer", "Remote - USA or Canada", FE, True),
- ("Senior Frontend Engineer", "London", "Applicants must be authorized to work in the U.S. without sponsorship.", False),
+ ("Senior Frontend Engineer", "Toronto", "Applicants must be authorized to work in the U.S. without sponsorship.", False),
  ("Senior Frontend Engineer", "Bengaluru", "We do not sponsor visas. React.", True),  # India ignores sponsorship
- ("Senior Frontend Engineer", "London", "Export ... without sponsorship for an export license. React.", True),
- ("Senior Frontend Engineer", "London", "We sponsor visas but can't guarantee sponsorship for every role.", True),
- ("Senior Frontend Engineer", "London", "8+ years of professional frontend experience.", False),
- ("Senior Frontend Engineer", "London", "Clay spent 18 years at Google engineering things. 5 years experience.", True),
+ ("Senior Frontend Engineer", "Berlin", "Export ... without sponsorship for an export license. React.", True),
+ ("Senior Frontend Engineer", "Berlin", "React. We sponsor visas but can't guarantee sponsorship for every role.", True),
+ ("Senior Frontend Engineer", "Berlin", "React. 10+ years of professional frontend experience.", False),
+ ("Senior Frontend Engineer", "Berlin", "React. Clay spent 18 years at Google engineering things. 5 years experience.", True),
  ("Frontend-Entwickler (m/w/d)", "Berlin", FE, False),            # German title => German job
  ("Développeur Front-End Senior", "Paris, France", FE, False),   # French title => French job
- ("Senior Next.js Engineer", "Lisbon", FE, True),
+ ("Senior Next.js Engineer", "Helsinki, Finland", FE, True),
  ("Product Engineer", "Remote - Europe", FE, True),
- ("Graduate Software Engineer", "London", FE, False),
- ("Senior Web Developer, Marketing Site", "London", FE, True),
- ("Product Marketing Manager", "London", FE, False),
- ("Web Support Engineer", "London", FE, False),
+ ("Graduate Software Engineer", "Berlin", FE, False),
+ ("Senior Web Developer, Marketing Site", "Toronto", FE, True),
+ ("Product Marketing Manager", "Toronto", FE, False),
+ ("Web Support Engineer", "Toronto", FE, False),
  ("Senior Software Engineer I", "Toronto, Canada", FE, True),       # senior band level 1
- ("Senior Eng/Engineer, Global Front End Planning SG Satellite", "Singapore", FE, False),
- ("Senior Engineer, GPU Front-End Integration", "Singapore", FE, False),
+ ("Senior Eng/Engineer, Global Front End Planning SG Satellite", "Bengaluru", FE, False),
+ ("Senior Engineer, GPU Front-End Integration", "Bengaluru", FE, False),
  ("Frontend Engineer 🚨 Urgent Hiring Immediate Joiner", "Bengaluru", FE, False),
- ("Software Developer (React) - Up to £200,000 + Bonus", "London", FE, False),
+ ("Software Developer (React) - Up to £200,000 + Bonus", "Berlin", FE, False),
  ("Product Designer - Design Systems", "Toronto", FE, False),
- ("Senior Frontend Engineer", "Sydney, New South Wales, Australia", FE, True),
+ ("Senior Frontend Engineer", "Sydney, New South Wales, Australia", FE, False),
  # lower-case "react" is the verb (Confluent's template), not the library
- ("Senior Software Engineer", "Remote - UK", "Data streaming so companies can react faster. Java, Kafka.", False),
- ("Senior Software Engineer", "Remote - UK", "Our UI is built in React and GraphQL.", True),
+ ("Senior Software Engineer", "Remote - Canada", "Data streaming so companies can react faster. Java, Kafka.", False),
+ ("Senior Software Engineer", "Remote - Canada", "Our UI is built in React and GraphQL.", True),
  # working WITH frontend teams is not frontend work (Google Cloud Dataform)
- ("Senior Software Engineer", "Warsaw, Poland", "Build Go services and partner with front-end teams.", False),
+ ("Senior Software Engineer", "Berlin", "Build Go services and partner with front-end teams.", False),
  # "sde" must be a whole word: Zalando's "...Verkaufsfläche - Dresden" got in
  ("Abteilungsleiter (all genders) Verkaufsfläche - Dresden", "Dresden, Germany", "", False),
  ("SDE II, Shopping Experience", "Bengaluru, India", FE, True),
  # Meta's full-stack product role, whose page summary is too short to judge
- ("Software Engineer, Product (Singapore)", "Singapore", "Build products used by billions.", True),
+ ("Software Engineer, Product", "Toronto", "Build products used by billions.", True),
  # a backend language in the title with no frontend term is a backend role
  ("Lead Software Engineer (Java)", "Pune, India", "", False),
  ("Java Development Lead _Vice President _Software Engineering", "Mumbai, India", "", False),
@@ -99,57 +102,112 @@ CASES = [
  ("Full Stack Engineer", "Pune, India", "Java, Spring Boot, Hibernate, Kafka and microservices. Some HTML.", False),
  ("Full Stack Engineer", "Pune, India", "React, TypeScript, CSS and HTML on the front end; Java and Spring behind it.", True),
  ("Software Technologist I - Java Full Stack Developer", "Bengaluru, India", FE, False),
- ("Backend Engineer, Java - Web 3 Wallet", "Singapore", FE, False),
+ ("Backend Engineer, Java - Web 3 Wallet", "Bengaluru", FE, False),
  ("Senior Fullstack Engineer (Java + React.js)", "Bengaluru, India", FE, True),
  # Next.js (not just React) counts as the frontend half of a language title
  ("Java Developer (Next.js)", "Pune, India", FE, True),
  # .NET / C# roles are out, even with React
- (".Net/React Full Stack Developer", "Dubai, UAE", FE, False),
- ("Full Stack Engineer", "London", "C#, .NET Core and Azure behind a React UI. 5+ years of experience.", False),
- ("Senior Frontend Engineer", "London", "React UI talking to .NET services written in C#.", True),
+ (".Net/React Full Stack Developer", "Pune, India", FE, False),
+ ("Full Stack Engineer", "Toronto", "C#, .NET Core and Azure behind a React UI. 5+ years of experience.", False),
+ ("Senior Frontend Engineer", "Toronto", "React UI talking to .NET services written in C#.", True),
  # Angular / Vue with no React-family framework mentioned are out
  ("Angular Developer", "Bengaluru, India", FE, False),
- ("Senior Frontend Engineer (Vue.js)", "Amsterdam", FE, False),
- ("Senior Frontend Engineer", "Amsterdam", "Our stack: Vue 3, Nuxt and TypeScript.", False),
- ("Senior Frontend Engineer", "Amsterdam", "Experience with React or Angular. TypeScript.", True),
- ("Senior React Native Engineer", "Toronto", FE, True),
+ ("Senior Frontend Engineer (Vue.js)", "Stockholm", FE, False),
+ ("Senior Frontend Engineer", "Stockholm", "Our stack: Vue 3, Nuxt and TypeScript.", False),
+ ("Senior Frontend Engineer", "Stockholm", "Experience with React or Angular. TypeScript.", True),
+ ("Senior React Native Engineer", "Toronto", FE, False),           # mobile-only (2026-10-24)
+ ("Senior Software Engineer, iOS", "Toronto", FE, False),
+ ("Senior Engineer, Web & Mobile", "Toronto", FE, True),
  # broad developer titles stay; generic ones still need matching skills
- ("Web Developer", "London", "", True),
+ ("Web Developer", "Toronto", "", True),
  ("Software Developer", "Toronto", "Build features in React and TypeScript.", True),
  ("Software Developer", "Toronto", "Java, Spring Boot, Hibernate, Kafka, microservices.", False),
  ("Applications Developer", "Pune, India", "React, TypeScript and Node.js.", True),
  # English / Hindi only: other languages required => out
  ("Software Engineer, Agent (German speaking)", "Berlin", FE, False),
- ("Account Executive, SMB, German-speaking", "Dublin", FE, False),
+ ("Account Executive, SMB, German-speaking", "Berlin", FE, False),
  ("Senior Frontend Engineer (m/w/d)", "Berlin", FE, True),           # legal marker only
- ("Senior Frontend Engineer", "Paris, France", "React and TypeScript. Fluent in both English and French (required), written and spoken.", False),
- ("Senior Frontend Engineer", "Paris, France", "React and TypeScript. French is a plus.", True),
- ("Senior Frontend Engineer", "Tokyo office, Singapore", "React. Business-level Japanese (N2) and English.", False),
+ ("Senior Frontend Engineer", "Montreal, Canada", "React and TypeScript. Fluent in both English and French (required), written and spoken.", False),
+ ("Senior Frontend Engineer", "Montreal, Canada", "React and TypeScript. French is a plus.", True),
+ ("Senior Frontend Engineer", "Bengaluru", "React. Business-level Japanese (N2) and English.", False),
  ("Senior Frontend Engineer", "Bengaluru, India", "React. Must speak Kannada with local merchants.", False),
  ("Senior Frontend Engineer", "Bengaluru, India", "React. Hindi and English speakers welcome.", True),
  ("Senior Frontend Engineer", "Berlin", "Wir suchen eine erfahrene Person für unser Team. Du arbeitest mit React und TypeScript an der Oberfläche unserer Plattform und bist für die Qualität des Codes verantwortlich. Wir bieten dir ein tolles Team, flexible Arbeitszeiten und die Möglichkeit, mit uns zu wachsen. Bei uns kannst du Verantwortung übernehmen und deine Ideen einbringen, die von der ganzen Firma gehört werden.", False),
- ("Senior Software Engineer", "London", "React UI. Export controls apply to nationals of sanctioned regions (Cuba, Iran, Ukrainian regions); see requirements.", True),
+ ("Senior Software Engineer", "Toronto", "React UI. Export controls apply to nationals of sanctioned regions (Cuba, Iran, Ukrainian regions); see requirements.", True),
  ("Senior Software Engineer", "Berlin", "React frontend for the integration with German governmental health services.", True),
  ("Développeur(-euse) de logiciels III / Software Developer III", "Montreal, Quebec, Canada", FE, True),
  ("Full Stack Engineer (all genders)", "Munich, Germany", "React and TypeScript. Fluency in German or English.", True),
  # a frontend title stays even when the post describes the Java backend
- ("Senior Frontend Engineer", "Dublin", "React UI over Java, Spring Boot, Kafka and microservices.", True),
+ ("Senior Frontend Engineer", "Munich", "React UI over Java, Spring Boot, Kafka and microservices.", True),
  # roles reserved for UAE / Gulf nationals => out; Emiratisation boilerplate stays
  ("Senior Frontend Engineer (UAEN only)", "Dubai, UAE", FE, False),
  ("UAEN Specialist UI Design (Graduate Trainee)", "Dubai, UAE", FE, False),
  ("Senior Frontend Developer (UAE National)", "Abu Dhabi, UAE", FE, False),
  ("Frontend Engineer - Emiratisation", "Dubai, UAE", FE, False),
  ("Senior Frontend Engineer", "Dubai, UAE", "React and TypeScript. This position is open to UAE Nationals only.", False),
- ("Senior Frontend Engineer", "Dubai, UAE", "React and TypeScript. We proudly support Emiratisation and welcome UAE nationals to apply.", True),
- ("Senior Frontend Engineer", "Emirates Group Headquarters, Dubai, United Arab Emirates", FE, True),
- ("Senior Frontend Engineer", "Sharjah", FE, True),
- ("Senior Frontend Engineer", "Ras Al-Khaimah", FE, True),
+ ("Senior Frontend Engineer", "Emirates Group Headquarters, Dubai, United Arab Emirates", FE, False),  # UAE no longer eligible
+ ("Senior Frontend Engineer", "Sharjah", FE, False),
  # frontend named only as a team to work with, or as hardware, isn't evidence
- ("Senior Software Engineer, Trading Service", "Singapore", "Build low-latency order services in Go. Collaborate cross-functionally with product managers, front end, qa and infra engineers to get things done.", False),
- ("Senior Software Engineer", "Abu Dhabi, UAE", "Embedded C/C++ firmware on ARM Cortex-M; driver development for analog and digital sensor front-ends; Zephyr RTOS.", False),
- ("Senior Software Engineer", "Dubai, UAE", "Design, build, and operate backend services. Build new services primarily in TypeScript (Node.js) and Go. 6+ years of backend engineering experience; contribute to backend standards.", False),
- ("Senior Software Engineer", "Dubai, UAE", "Backend services in Node and TypeScript, backend APIs and backend jobs, plus the React web app that customers use.", True),
+ ("Senior Software Engineer, Trading Service", "Bengaluru", "Build low-latency order services in Go. Collaborate cross-functionally with product managers, front end, qa and infra engineers to get things done.", False),
+ ("Senior Software Engineer", "Bengaluru", "Embedded C/C++ firmware on ARM Cortex-M; driver development for analog and digital sensor front-ends; Zephyr RTOS.", False),
+ ("Senior Software Engineer", "Toronto", "Design, build, and operate backend services. Build new services primarily in TypeScript (Node.js) and Go. 6+ years of backend engineering experience; contribute to backend standards.", False),
+ ("Senior Software Engineer", "Toronto", "Backend services in Node and TypeScript, backend APIs and backend jobs, plus the React web app that customers use.", True),
  ("Senior Software Engineer", "Toronto", "Work with designers and backend engineers to build React and TypeScript features.", True),
+ # --- 2026-10-24 brief ---
+ # eligible: India, Canada, Germany, Sweden, Finland + remote open to them
+ ("Senior Frontend Engineer", "Stockholm, Sweden", FE, True),
+ ("Senior Frontend Engineer", "Helsinki", FE, True),
+ ("Senior Frontend Engineer", "Germany, Munich", FE, True),
+ ("Senior Frontend Engineer", "London, UK", FE, False),
+ ("Senior Frontend Engineer", "Dublin, Ireland", FE, False),
+ ("Senior Frontend Engineer", "Amsterdam", FE, False),
+ ("Senior Frontend Engineer", "Remote - Europe", FE, True),
+ ("Senior Frontend Engineer", "London, EMEA", FE, False),
+ ("Senior Frontend Engineer", "Remote - North America", FE, True),
+ ("Senior Frontend Engineer", "London; Berlin", FE, True),
+ ("Senior Frontend Engineer", "Remote - UK", FE, False),
+ # AI words never qualify: the brief's "AI, Copilot, Prompt, SQL" posting
+ ("Senior Software Engineer", "Bengaluru, India", "We are an AI-first team. You will use Copilot daily, write prompts for our LLM agents, and query data with SQL. Strong prompt engineering and SQL skills required. You will build AI workflows, evaluate model outputs, and tune prompts with our data team. 5+ years of experience in software development.", False),
+ ("AI Trainer - React", "Remote", FE, False),
+ ("Prompt Engineer", "Toronto", FE, False),
+ ("SQL Developer", "Pune, India", FE, False),
+ ("Software Engineer II - M365 Copilot", "Hyderabad, India", FE, True),      # builds Copilot
+ # a JavaScript in a list of alternative languages is not the stack
+ ("Software Engineer III", "Bengaluru, India", "Minimum qualifications: Bachelor's degree. 5 years of experience with one or more general purpose programming languages including but not limited to: Java, C/C++, C#, Objective C, Python, JavaScript, or Go. Experience with distributed systems, storage and large-scale infrastructure. You will design and build backend services that run across our data centers and keep them reliable at scale.", False),
+ # React only as a nice-to-have is not a required skill
+ ("Senior Software Engineer", "Toronto", "Responsibilities: build high-throughput Go and Kafka services for payments, own their reliability and on-call, and design APIs used by other teams, working closely with product and data science on pricing and risk. Requirements: 5+ years building backend systems in Go or Java; PostgreSQL. Nice to have: React, TypeScript.", False),
+ ("Senior Full Stack Engineer", "Berlin", "Responsibilities: own features end to end. Requirements: 5+ years with React and TypeScript, Node.js and PostgreSQL. Nice to have: GraphQL.", True),
+ # a full-stack title that describes frontend work without naming a framework (Freshworks)
+ ("Staff Engineer - Full Stack", "Chennai, India", "Architect end-to-end systems, balancing distributed backend infrastructure with highly responsive, scalable frontend applications. Build backend microservices and REST APIs paired with intuitive, modular frontend application layers. Write code optimized for browser rendering efficiency. Strong understanding of frontend engineering paradigms, including component lifecycles and state management. 8+ years of experience.", True),
+ # ...but a generic title still needs the stack named
+ ("Senior Software Engineer", "Toronto", "Build backend microservices and REST APIs used by our frontend applications and web applications. Optimise browser rendering and component reuse with the UI team. Own reliability and on-call for these services, design their APIs, and mentor engineers. 5+ years of experience.", False),
+ ("Senior GraphQL Engineer", "Toronto", "Build our GraphQL federation layer in TypeScript and Node.js.", True),
+ # citizenship / clearance
+ ("Senior Frontend Engineer", "Berlin", "React and TypeScript. Must be a German citizen.", False),
+ ("Senior Frontend Engineer", "Ottawa, Canada", "React and TypeScript. Must be able to obtain Secret clearance.", False),
+ ("Senior Frontend Engineer", "Munich", "React and TypeScript. Willingness to undergo a security vetting (Sicherheitsüberprüfung).", False),
+ ("Senior Frontend Engineer", "Munich", "React and TypeScript. No security clearance required.", True),
+ ("Senior Frontend Engineer (TS/SCI)", "Remote", FE, False),
+ ("Senior Frontend Engineer", "Waterloo, ON, Canada", "React and TypeScript. Experience navigating compliance frameworks such as FedRAMP High, IL5, or ITAR.", True),
+ # German / Swedish / Finnish fluency
+ ("Senior Frontend Engineer", "Berlin", "React and TypeScript. Fluent German (C1) required.", False),
+ ("Senior Frontend Engineer", "Berlin", "React and TypeScript. German is a plus.", True),
+ ("Senior Frontend Engineer", "Stockholm", "React and TypeScript. Fluent Swedish, spoken and written.", False),
+ ("Senior Frontend Engineer", "Berlin", "React and TypeScript. Sehr gute Deutschkenntnisse.", False),
+ ("Ohjelmistokehittäjä, frontend", "Helsinki", FE, False),
+ ("Systemutvecklare React", "Stockholm", FE, False),
+ # seniority: unlevelled title with a junior ask; 8+ passes, 10+ does not
+ ("Frontend Engineer", "Berlin", "React and TypeScript. 1+ years of experience.", False),
+ ("Staff Frontend Engineer", "Berlin", "React and TypeScript. 8+ years of experience.", True),
+ ("Engineering Manager, Frontend", "Berlin", FE, False),
+ # data / ML research, SRE
+ ("Research Engineer", "Toronto", FE, False),
+ ("Senior Site Reliability Engineer", "Toronto", FE, False),
+ ("Senior Data Engineer", "Bengaluru", FE, False),
+ # Broadcom-style generic titles are judged by the description
+ ("Staff Software Engineer", "IND-Hyderabad 115 IT Park Area", "This position is responsible for understanding UX designs and converting them into UI using modern frameworks. Skills required: React, Angular, Java full-stack.", True),
+ ("Senior Engineer", "IND-Bangalore Electronic City - S1", "C++ firmware for storage controllers. Linux kernel drivers.", False),
+ ("Mechanical Product Engineer", "India, Pune", "", False),
 ]
 
 
@@ -158,7 +216,7 @@ def boilerplate_cases():
     SWE post; those two words must not carry a generic backend role."""
     template = "Take on problems across the full-stack. We go well beyond web search. "
     jobs = [{"title": f"Software Engineer III, Team {i}", "description": template + "Distributed C++.",
-             "location": "Zurich, Switzerland", "posted": NOW, "id": str(i), "url": ""} for i in range(12)]
+             "location": "Berlin, Germany", "posted": NOW, "id": str(i), "url": ""} for i in range(12)]
     bp = bot.boilerplate_terms(jobs)
     backend = dict(jobs[0])
     frontend = dict(jobs[0], description=template + "You will build the UI in React and TypeScript.")
@@ -171,7 +229,7 @@ def backfill_cases():
     """A company checked for the first time shows matches up to BACKFILL_DAYS
     old (once); everyone else keeps the MAX_AGE_DAYS window."""
     old = datetime.now(timezone.utc) - timedelta(days=30)
-    job = {"title": "Senior Frontend Engineer", "location": "London, UK", "description": FE,
+    job = {"title": "Senior Frontend Engineer", "location": "Toronto, Canada", "description": FE,
            "posted": old.isoformat(), "id": "x", "url": ""}
     return [("30-day-old role hidden in the normal window", not bot.matches(dict(job))),
             ("30-day-old role shown on a company's first check", bot.matches(dict(job), max_age=bot.BACKFILL_DAYS))]
@@ -202,6 +260,55 @@ def health_cases():
                                   {}, today="2026-10-06"))]
 
 
+def pay_tier_cases():
+    """India roles only at companies in the 50 LPA+ tier list; elsewhere any tier."""
+    job = lambda loc: {"title": "Senior Frontend Engineer", "location": loc, "description": FE,
+                       "posted": NOW, "id": "x", "url": ""}
+    return [("India role at a top-tier company kept", bot.matches(job("Bengaluru, India"), pay_tier="top")),
+            ("India role at a bank GCC dropped", not bot.matches(job("Bengaluru, India"), pay_tier="low")),
+            ("India role at an unrated company dropped", not bot.matches(job("Pune, India"), pay_tier="")),
+            ("Canada role at a bank kept", bot.matches(job("Toronto, Canada"), pay_tier="low")),
+            ("India + Berlin role at a mid company filed under Germany",
+             bot.matches(j := job("Bengaluru, India; Berlin, Germany"), pay_tier="mid") and j["region"] == "germany")]
+
+
+def workday_facet_cases():
+    """NVIDIA nests its country facet under locationMainGroup; pick the eligible ids."""
+    facets = [{"facetParameter": "jobFamilyGroup", "values": [{"id": "a", "descriptor": "Engineering"}]},
+              {"facetParameter": "locationMainGroup", "values": [
+                  {"facetParameter": "locationHierarchy1", "values": [
+                      {"id": "in", "descriptor": "India"}, {"id": "us", "descriptor": "United States"},
+                      {"id": "de", "descriptor": "Germany"}]}]}]
+    got = bot._workday_country_facet(facets)
+    return [("nested country facet found", got == {"locationHierarchy1": ["in", "de"]}),
+            ("no country facet -> {}", bot._workday_country_facet(facets[:1]) == {})]
+
+
+def portal_cases():
+    """Government-portal postings: staffing / IT-services employers are skipped,
+    real employers kept; the digest shows the employer, not the portal."""
+    keep = {"employer": "Vizzlo", "via": "Germany's federal job portal"}
+    row = {"company": "Germany job portal (Bundesagentur für Arbeit)", "tier": "9-gov-portal", "pay_tier": ""}
+    job = {"title": "Senior Frontend Engineer", "location": "Leipzig, Germany", "description": FE,
+           "posted": NOW, "id": "x", "url": "", **keep}
+    rec = bot._match_record(row, dict(job, region="germany"))
+    return [("recruiter skipped", bot.portal_skip({"employer": "Qlose Recruitment & Consulting AB", "via": "x"})),
+            ("IT services skipped", bot.portal_skip({"employer": "Infosys Technologies (Sweden) AB", "via": "x"})),
+            ("blank employer skipped", bot.portal_skip({"employer": "", "via": "x"})),
+            ("real employer kept", not bot.portal_skip(keep)),
+            ("digest names the employer", rec["company"] == "Vizzlo"),
+            ("step-up says why it's open to you", rec["step_up"].startswith("Germany's federal job portal"))]
+
+
+def reason_cases():
+    """The digest's rejection reasons name the rule that fired."""
+    j = lambda t, loc, d: {"title": t, "location": loc, "description": d, "posted": NOW, "id": "x", "url": ""}
+    r = bot.reject_reason
+    return [("location reason", r(j("Senior Frontend Engineer", "London, UK", FE)).startswith("location")),
+            ("smart-gate reason", "required or core skill" in r(j("Senior Software Engineer", "Toronto", BE + " " * 300))),
+            ("match has no reason", r(j("Senior Frontend Engineer", "Toronto", FE)) is None)]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -210,7 +317,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases()
     for name, ok in extra:
         if not ok:
             failed += 1

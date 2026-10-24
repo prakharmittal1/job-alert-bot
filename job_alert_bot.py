@@ -21,6 +21,7 @@ attaching the right resume (India-style vs US-style) per job region.
 Fill the CONFIG block + SMTP env vars first. Runs without SMTP too (prints digest).
 """
 
+import base64
 import collections
 import csv
 import html
@@ -62,7 +63,7 @@ HEALTH_DROP_RATIO = 0.2      # a fall to <20% of a 20+ board is flagged too
 
 # Point this at your actual resume (.pdf, .txt, or .md). Skills are extracted
 # from it automatically, so matching stays in sync when you update the resume.
-RESUME_FOR_SKILLS = HERE / "resumes" / "prakhar_india.pdf"
+RESUME_FOR_SKILLS = HERE / "resumes" / "Prakhar_Mittal.pdf"
 
 # Committed snapshot of the skills extracted from the resume. `resumes/` is
 # gitignored and the PDFs are far too big for GitHub Actions secrets (48 KB cap),
@@ -87,10 +88,14 @@ ROLE_KEYWORDS = [
     "member of technical staff", "ui developer", "next.js", "nextjs",
     "design system",
     # the rest of the frontend family (owner: "everything in frontend")
-    "react native", "remix", "svelte", "micro-frontend", "micro frontend",
+    "remix", "svelte", "micro-frontend", "micro frontend",
     "web platform", "ux engineer",
     # generic like "software developer" — the smart gate judges the description
     "application developer", "applications developer",
+    # Broadcom/VMware never say "software": "Senior Engineer", "Staff Engineer",
+    # "R&D Engineer Software 5". Generic, so the description must show the stack.
+    "senior engineer", "staff engineer", "lead engineer", "r&d engineer",
+    "software engineering",
     # (Local-language titles — Entwickler, Développeur... — were search terms
     # until 2026-10-06; the owner works in English/Hindi only, so they now
     # EXCLUDE a role instead: see LOCAL_LANGUAGE_TITLE_TERMS.)
@@ -107,12 +112,20 @@ ROLE_EXCLUDE = [
     "praktikum", "stagiaire", "alternance", "apprentice", "apprenticeship",
     "associate",
     "director", "recruiter", "head of", "vp",
-    # principal/distinguished sit above the 3-7 year band you're targeting
+    # Senior, Staff and SDE II/III are the target band (owner, 2026-10-24);
+    # principal/distinguished sit above it
     "principal", "distinguished", "fellow", "fellowship", "architect",
-    # staff is above the band. "Member of Technical Staff" is exempted in
-    # _role_excluded() — at Adobe/Nutanix it is a mid-level title, not Staff.
-    "staff",
-    "qa", "sdet", "data entry", "android", "ios engineer", "ios developer",
+    "qa", "sdet", "data entry",
+    # roles whose real skills are SQL, prompts, BI or a low-code platform
+    # (owner, 2026-10-24): "AI Trainer - React", "Prompt Engineer", "Power BI"
+    "prompt", "prompting", "ai trainer", "ai tutor", "trainer", "tutor", "rlhf",
+    "annotator", "annotation", "labeling", "labelling", "evaluator", "sql",
+    "bi developer", "power bi", "tableau", "copilot studio", "low-code", "low code",
+    "no-code", "power platform", "sharepoint", "wordpress", "drupal", "sitecore",
+    "aem", "magento", "pega", "appian", "mulesoft", "servicenow developer",
+    "netsuite", "bi", "erp",
+    # contract / temp roles are no step up in quality of life
+    "contract", "contractor", "freelance", "freelancer", "temporary", "fixed term",
     # never wanted: QA / test / automation roles (owner, 2026-10-06)
     "quality assurance", "quality engineer", "quality engineering", "qe", "test",
     "tests", "tester", "testing", "in test", "qa/qc",
@@ -126,14 +139,16 @@ ROLE_EXCLUDE = [
     # below your level (5+ yrs) — keeps new-grad/entry pipelines out of the digest
     "new grad", "new graduate", "graduate", "university grad", "campus",
     "trainee", "junior", "entry level", "entry-level", "graduate program",
-    "graduate programme", "data annotation",
+    "graduate programme", "data annotation", "early career", "launchpad", "residency",
+    "bootcamp",
 ]
 # A title naming a backend language/stack and no frontend term is a backend
 # role: "Lead Software Engineer (Java)", "Java Development Lead - VP",
 # "Senior Software Engineer - SAP ABAP". "Full Stack Java + React" stays.
 LANGUAGE_TITLE_TERMS = ["java", "c++", "c#", ".net", "dotnet", "golang", "go", "scala",
                         "kotlin", "rust", "php", "abap", "sap", "cobol", "ruby", "python",
-                        "salesforce", "mainframe", "c/c++"]
+                        "salesforce", "mainframe", "c/c++", "rails", "ruby on rails", "django",
+                        "laravel", "spring", "elixir"]
 # Backend is off-profile, but "Software Engineer - Frontend & Backend" is a
 # full-stack role: only reject backend when no frontend term rides along.
 BACKEND_TERMS = ["backend", "back end", "back-end"]
@@ -142,25 +157,77 @@ FRONTEND_TITLE_TERMS = [
     "full-stack", "react", "ui", "web", "javascript", "typescript",
     "design system", "design systems",
 ]
-# A title carrying one of these is EXPLICITLY in profile and decisive on its
-# own. A generic title ("Software Engineer II", "SDE", "MTS") is not: it only
-# passes when the description shows frontend/full-stack work — see
-# profile_evidence(). That is what stopped "[fit 0] Software Engineering MTS"
-# style noise while keeping Mozilla/Okta/Grafana roles titled plain "Senior
-# Software Engineer" whose descriptions are all React + TypeScript.
+# Titles that name the frontend / full-stack family outright. Every title
+# still has to pass the smart gate (profile_evidence); these only decide how
+# strictly — see matches().
 EXPLICIT_TITLE_TERMS = FRONTEND_TITLE_TERMS + [
     "product engineer", "next.js", "nextjs", "graphql",
     # Meta's full-stack product role; its page summary is too short to judge
     "software engineer, product", "software engineer - product",
     "software engineer (product)", "product software engineer",
 ]
-# Strong evidence in a description: any ONE of these, or any two CORE_TERMS.
-# Deliberately narrow: "full-stack" is in every Google SWE post ("new problems
-# across the full-stack"), "javascript" in every Java shop's tech list, and
-# "web" in "web services" — those only count in pairs.
+# Mobile-only is out (owner, 2026-10-24) unless the title also names web /
+# frontend / full-stack work ("Senior Engineer, Web & Mobile").
+MOBILE_TITLE_TERMS = ["mobile", "ios", "android", "react native", "flutter", "swift",
+                      "xamarin"]
+
+# --- Smart gate (owner, 2026-10-24) ---------------------------------------- #
+# Every posting mentions "AI", so AI words never qualify a job. The gate in
+# profile_evidence() passes only when React, TypeScript, Next.js, JavaScript
+# or GraphQL is part of the REQUIRED skills or core responsibilities: not a
+# nice-to-have, not "work with our frontend team", and not one name in a list
+# of alternative languages ("Java, C++, C#, Python, JavaScript or Go" is in
+# every Google/Microsoft backend post).
+_CORE_STACK_RE = re.compile(r"(?<![a-z0-9.])(react(?:\.?js)?|typescript|next\.?js|javascript"
+                            r"|graphql)(?![a-z0-9])")
+CORE_STACK_PRETTY = {"react": "React", "reactjs": "React", "react.js": "React",
+                     "typescript": "TypeScript", "next.js": "Next.js", "nextjs": "Next.js",
+                     "javascript": "JavaScript", "graphql": "GraphQL"}
+# Languages that turn a JavaScript mention into a laundry list when 3+ sit near it
+_OTHER_LANG_RE = re.compile(r"(?<![a-z0-9])(java|c\+\+|c#|c|python|go|golang|ruby|scala|kotlin"
+                            r"|rust|php|objective[\s-]c|swift|perl|haskell|elixir|erlang)(?![a-z0-9+#])")
+# A sentence with one of these cues is optional, not required
+_OPTIONAL_CUE_RE = re.compile(r"nice[\s-]to[\s-]have|a plus\b|is a plus|are a plus|bonus|preferred|"
+                              r"good to have|desirable|advantageous|an advantage|not required|"
+                              r"familiarity with|exposure to|would be great|optional|ideally")
+# Section headings that start an optional block; it runs to the next heading
+_OPTIONAL_HEAD_RE = re.compile(r"(nice[\s-]to[\s-]haves?|bonus points?|preferred qualifications|"
+                               r"preferred skills|desired skills|desirable skills|bonus skills|"
+                               r"pluses|extra credit|good[\s-]to[\s-]haves?|it'?s a plus if|"
+                               r"what would make you stand out|you'?ll stand out if|stand out if)\s*:?")
+_SECTION_HEAD_RE = re.compile(r"(responsibilities|requirements|minimum qualifications|"
+                              r"basic qualifications|what you'?ll do|what you will do|who you are|"
+                              r"what we'?re looking for|about you|benefits|what we offer|about us|"
+                              r"compensation|perks|why join|salary|pay range|equal opportunity)\s*:?")
+# A posting shorter than this has no real description to judge (Meta's page
+# summary, SmartRecruiters' list view): a frontend-family title stands on its
+# own there, a generic one can't be confirmed and is dropped.
+SHORT_DESC = 300
+SHORT_DESC_TITLE_TERMS = [
+    "frontend", "front end", "front-end", "full stack", "fullstack", "full-stack", "react",
+    "typescript", "javascript", "next.js", "nextjs", "ui engineer", "ui developer",
+    "web developer", "web engineer", "software engineer, product", "software engineer - product",
+    "software engineer (product)", "product software engineer"]
+# AI terms only BOOST a job that already qualifies (owner, 2026-10-24).
+AI_BOOST_TERMS = {
+    "llm": "LLM", "llms": "LLM", "large language model": "LLM", "large language models": "LLM",
+    "ai agent": "Agents", "ai agents": "Agents", "agentic": "Agents", "llm agents": "Agents",
+    "agent framework": "Agents", "agent skills": "Agents",
+    "mcp": "MCP", "model context protocol": "MCP", "rag": "RAG",
+    "retrieval-augmented": "RAG", "retrieval augmented": "RAG", "ai sdk": "AI SDK",
+    "vercel ai sdk": "AI SDK", "langchain": "LangChain", "langgraph": "LangChain",
+    "generative ai": "GenAI", "genai": "GenAI", "gen ai": "GenAI",
+    # AI-assisted development is part of the owner's skill set
+    "claude code": "AI-assisted dev", "cursor ai": "AI-assisted dev", "cursor ide": "AI-assisted dev",
+    "github copilot": "AI-assisted dev", "windsurf": "AI-assisted dev",
+    "ai-assisted": "AI-assisted dev", "ai assisted": "AI-assisted dev",
+}
+AI_BOOST_EACH, AI_BOOST_CAP = 4, 12
+# Kept for boilerplate_terms(): strong frontend words are a company's real
+# stack, never its template.
 STRONG_EVIDENCE_TERMS = [
     "frontend", "front end", "front-end", "react", "reactjs", "typescript",
-    "next.js", "nextjs", "react native", "remix", "svelte", "web components",
+    "next.js", "nextjs", "remix", "svelte", "web components",
     "micro-frontend", "micro-frontends", "micro frontends",
 ]
 # Agency/spam title tells: "Up to £350k", "🚨 Urgent Hiring", "Immediate Joiner".
@@ -179,7 +246,7 @@ OTHER_LANGUAGES = [
     "Japanese", "Korean", "Mandarin", "Cantonese", "Chinese", "Vietnamese", "Thai",
     "Indonesian", "Bahasa", "Malay", "Tagalog", "Filipino", "Tamil", "Telugu", "Kannada",
     "Malayalam", "Marathi", "Bengali", "Gujarati", "Punjabi", "Odia", "Urdu", "Catalan",
-    "Basque", "Swahili",
+    "Basque", "Swahili", "Deutsch", "Deutschkenntnisse", "Svenska", "Suomi",
 ]
 _LANGS = "|".join(OTHER_LANGUAGES)
 _LANG_TITLE_RE = re.compile(
@@ -190,6 +257,9 @@ LOCAL_LANGUAGE_TITLE_TERMS = [
     "informatiker", "développeur", "developpeur", "ingénieur", "programmeur", "desarrollador",
     "ingeniero", "programador", "ontwikkelaar", "utvecklare", "utvikler", "udvikler",
     "sviluppatore", "programmatore", "h/f", "f/h", "m/f/x",
+    # Swedish / Finnish (eligible countries since 2026-10-24)
+    "systemutvecklare", "mjukvaruutvecklare", "webbutvecklare", "frontendutvecklare",
+    "ohjelmistokehittäjä", "kehittäjä", "ohjelmistosuunnittelija", "ohjelmistoinsinööri",
 ]
 # A language named (case-sensitive: "polish the UI" isn't Polish) in the same
 # sentence as a LANGUAGE cue, with no "a plus / nice to have". Generic words
@@ -197,6 +267,7 @@ LOCAL_LANGUAGE_TITLE_TERMS = [
 # "Ukrainian" next to "requirements", Doctolib integrates "German" services.
 _LANG_NAME_RE = re.compile(rf"\b({_LANGS})\b")
 _LANG_NEED_RE = re.compile(r"\b(?:fluent|fluency|native|proficien\w*|business[- ](?:level|fluent)"
+                           r"|fließend|verhandlungssicher\w*|sehr gute"
                            r"|mother tongue|spoken|written|speak(?:s|ing|er|ers)?|language skills?"
                            r"|[BC][12])\b", re.I)
 _LANG_OPTIONAL_RE = re.compile(r"\b(?:plus|nice[- ]to[- ]have|bonus|advantage|advantageous|preferred"
@@ -210,6 +281,7 @@ _STOPWORDS = {lang: words.split() for lang, words in {
     "it": "il di che per con gli sono della del nel una alla siamo tuo nostro",
     "pt": "os com uma para você nosso nossa são como mais não pelo pela",
     "sv": "och att det som med för på är vi du har till av ett kommer",
+    "fi": "ja on että ei se hän kanssa tai sekä jos kun mutta myös olla meillä sinä",
     "pl": "w z na do się jest oraz dla że nie jak",
 }.items()}
 
@@ -269,6 +341,38 @@ def nationals_only(title, desc):
     return bool(_NATIONALS_TITLE_RE.search(title or "") or _NATIONALS_DESC_RE.search(desc or ""))
 
 
+# Roles that need a citizenship or a security clearance are out (owner,
+# 2026-10-24): defence and government work in Germany ("Sicherheitsüberprüfung"),
+# Canada ("Reliability Status", "Secret clearance") and US export-control jobs.
+_CITIZEN = r"(?:u\.?s\.?|us|american|canadian|german|eu|e\.u\.|swedish|finnish|british|uk|nato)"
+_CLEARANCE_RE = re.compile(
+    rf"\bmust\s+(?:be|hold)\s+(?:a\s+|an\s+)?{_CITIZEN}?\s*(?:citizen|citizenship|national)\b"
+    rf"|\b(?:{_CITIZEN}\s+)?citizenship\s+(?:is\s+)?(?:required|mandatory|needed|a\s+must)\b"
+    r"|\b(?:requires?|requiring)\s+(?:\w+\s+){0,2}citizenship\b"
+    r"|\bonly\s+(?:open|available)\s+to\s+(?:\w+\s+){0,2}citizens\b"
+    r"|\bsecurity\s+clearance|\bclearance\s+(?:is\s+)?(?:required|needed)\b"
+    r"|\b(?:active|current|valid)\s+(?:\w+\s+){0,2}clearance\b|\bts/sci\b|\btop\s+secret\b"
+    r"|\b(?:obtain|maintain|hold|eligible\s+for)\s+(?:a\s+|an\s+)?(?:\w+\s+){0,2}clearance\b"
+    r"|\breliability\s+status\b|\b(?:sc|dv|nv1|nv2|secret)\s+clearance\b|\bnato\s+secret\b"
+    r"|\bsicherheitsüberprüfung|\bsicherheitsueberpruefung|\bsecurity\s+vetting\b"
+    # ITAR only as a requirement: Google lists "compliance frameworks such as
+    # FedRAMP, IL5, or ITAR" as experience
+    r"|\bsubject\s+to\s+itar\b|\bitar[\s-](?:controlled|restricted|requirements?\s+apply)"
+    r"|\bu\.?s\.?\s+persons?\b", re.I)
+_CLEARANCE_TITLE_RE = re.compile(r"\b(?:cleared|clearance|ts/sci|top secret|secret)\b", re.I)
+# "No security clearance required" must not trip the same words
+_CLEARANCE_NEGATED_RE = re.compile(
+    r"\b(?:no|not|without|doesn'?t|does\s+not|don'?t|do\s+not)\s+(?:\w+\s+){0,3}"
+    r"(?:security\s+clearance|clearance|citizenship)(?:\s+(?:is\s+)?(?:required|needed))?", re.I)
+
+
+def needs_citizenship_or_clearance(title, desc):
+    """Does the role need a citizenship or a security clearance?"""
+    if _CLEARANCE_TITLE_RE.search(title or ""):
+        return True
+    return bool(_CLEARANCE_RE.search(_CLEARANCE_NEGATED_RE.sub(" ", desc or "")))
+
+
 # Level-1 titles are entry level: "Software Engineer I", "SDE-1", "SDE I".
 LEVEL_ONE_RE = re.compile(r"\b(?:engineer|developer|sde|mts|technologist)[\s-]*(?:i|1)\b(?![-.]?\d)")
 
@@ -297,19 +401,16 @@ CORE_TERMS = {t: CORE_WEIGHT for t in [
     "accessibility", "a11y", "design system", "ssr",
     "full stack", "fullstack", "full-stack", "product engineer",
     "graphql", "apollo federation",
-    "react native", "remix", "svelte", "web components", "micro-frontend",
+    "remix", "svelte", "web components", "micro-frontend",
     "micro-frontends", "micro frontends",
 ]}
 SUPPORTING_TERMS = {    # true but not differentiating — mild credit only
     "apollo": 2, "node": 2, "node.js": 2, "jest": 1,
     "storybook": 1, "playwright": 1, "cypress": 1, "vite": 1, "webpack": 1,
-    "i18n": 1, "seo": 1, "mcp": 2, "rag": 1, "llm": 1, "agentic": 1,
+    "i18n": 1, "seo": 1,
     "zustand": 2, "react query": 2, "tanstack": 2, "pwa": 2, "webgl": 1,
     "three.js": 1, "d3": 1, "gatsby": 2, "electron": 1,
-    # AI-assisted development is part of the owner's skill set
-    "claude": 3, "claude code": 3, "codex": 3, "cursor": 3, "copilot": 3,
-    "github copilot": 3, "windsurf": 3, "ai-assisted": 3, "ai assisted": 3,
-    "ai-driven development": 3, "ai-native": 2, "vibe coding": 2,
+    # (AI terms moved to AI_BOOST_TERMS on 2026-10-24: they rank, never qualify)
 }
 TITLE_WEIGHT = 3        # a term in the title counts far more than in the body
 # NOTE: fit_score no longer gates anything — a ROLE_KEYWORDS title always wins
@@ -329,6 +430,15 @@ SPECIALISATION_EXCLUDE = [
     "storage", "gpu", "hpc", "hardware", "firmware", "robotics",
     "blockchain", "solidity", "protocol engineer", "quantitative",
     "systems engineer", "cloud engineer", "observability engineer",
+    # data/ML research and ops (owner, 2026-10-24)
+    "research", "applied scientist", "mlops", "llmops", "ai/ml", "data engineering",
+    "reliability engineer", "dev ops", "release engineer", "build engineer",
+    "cloud security", "product security", "security assurance", "application security",
+    "security lead", "data pipeline",
+    # hardware "product engineers" (NVIDIA's "Mechanical Product Engineer")
+    "mechanical", "electrical", "manufacturing", "thermal", "process engineer",
+    "system software", "systems software", "device driver", "gpu driver", "cuda driver",
+    "kernel driver", "automotive", "autosar",
 ]
 
 # --- Freshness ------------------------------------------------------------- #
@@ -345,7 +455,11 @@ MAX_AGE_DAYS = 3
 # "<Company>:__checked__" in seen_jobs.json marks it done. Boards that page
 # newest-first (Microsoft, Apple, Oracle, Goldman) only reach their own cutoff.
 BACKFILL_DAYS = 10_000   # i.e. no age limit — the board still lists the role
-CHECKED_MARK = "__checked__"
+# Bumped on 2026-10-24 when the matching rules and regions changed, so every
+# board re-backfills once: roles that match only under the new rules (Staff
+# titles, NVIDIA beyond its first 600, DoorDash Canada/India) get alerted.
+# Roles already alerted stay deduped by their own keys.
+CHECKED_MARK = "__checked_2026-10-24__"
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -355,8 +469,12 @@ CHECKED_MARK = "__checked__"
 EXP_MIN_YEARS = 3
 EXP_MAX_YEARS = 7
 EXP_BONUS = 6           # same as one core term — a real signal, not decisive
-# Anything asking for MORE than EXP_MAX_YEARS is rejected outright: an "8+ years"
-# post is a no. Roles stating no range at all are still kept.
+# Anything asking for MORE than EXP_HARD_MAX is rejected outright. Staff is in
+# the target band since 2026-10-24 and Staff posts usually say "8+ years", so
+# 8 passes and "10+ years" does not. Roles stating no range are still kept.
+EXP_HARD_MAX = 8
+# An unlevelled title whose only ask is 0-2 years is a junior role.
+EXP_JUNIOR_MAX = 2
 
 # --- Visa sponsorship ------------------------------------------------------ #
 # Drop posts that explicitly rule out sponsoring. Phrased as regexes because
@@ -376,11 +494,12 @@ NO_SPONSORSHIP_RE = [
 ]
 
 # Single source of truth for "where is this job": the location gate accepts
-# any of these and region_for() files the role under the matching section.
+# any of these and region_for() files the role under the matching region.
 # Matched as whole TOKENS — substring matching let "india" hit "Indiana".
-# Avoided on purpose because they collide with US places: cambridge, athens,
-# birmingham, reading, oxford, victoria. ISO-3 codes cover Amazon ("IND",
-# "IRL", "GBR"); the full country is preferred everywhere else.
+# Owner's eligible countries since 2026-10-24: India, Canada, Germany, Sweden,
+# Finland, plus remote roles open to any of them. (UK/rest of EU, Australia,
+# Singapore, Hong Kong and UAE were targets until then; they are now in
+# LOCATION_EXCLUDE.) ISO-3 codes cover Amazon ("IND", "DEU", "SWE").
 REGION_KEYWORDS = {
     "india": [
         "india", "ind", "delhi", "new delhi", "ncr", "noida", "gurgaon",
@@ -390,60 +509,40 @@ REGION_KEYWORDS = {
         "trivandrum", "nagpur", "vadodara", "visakhapatnam", "bhubaneswar",
         "karnataka", "telangana", "maharashtra", "tamil nadu", "haryana",
         "uttar pradesh", "kerala", "gujarat", "west bengal", "gandhinagar", "gift city",
+        "hyderbad",                       # DoorDash India's own typo
     ],
     "canada": [
         "canada", "toronto", "waterloo", "kitchener", "ottawa", "vancouver",
         "burnaby", "montreal", "montréal", "calgary", "edmonton", "winnipeg",
         "halifax", "mississauga", "markham", "quebec", "québec", "ontario",
         "british columbia", "alberta", "nova scotia", "manitoba",
-        "saskatchewan", "new brunswick",
+        "saskatchewan", "new brunswick", "victoria, bc", "richmond, bc",
     ],
-    "eu": [
-        # UK & Ireland
-        "united kingdom", "uk", "england", "scotland", "wales",
-        "northern ireland", "great britain", "gbr", "london", "manchester",
-        "edinburgh", "glasgow", "bristol", "leeds", "belfast", "cardiff",
-        "sheffield", "newcastle", "nottingham", "brighton", "ireland", "irl",
-        "dublin", "cork", "galway", "limerick",
-        # umbrella terms boards use
-        "europe", "emea", "eu", "eea", "dach", "benelux", "nordics",
-        # EU / EEA / CH
-        "netherlands", "nld", "amsterdam", "rotterdam", "utrecht", "eindhoven",
-        "the hague", "delft", "germany", "deu", "deutschland", "berlin",
-        "munich", "münchen", "hamburg", "frankfurt", "cologne", "köln",
-        "düsseldorf", "dusseldorf", "stuttgart", "leipzig", "dresden",
-        "nuremberg", "nürnberg", "hannover", "karlsruhe", "bonn", "france",
-        "fra", "paris", "lyon", "toulouse", "marseille", "lille", "nantes",
-        "bordeaux", "grenoble", "sophia antipolis", "spain", "esp", "madrid",
-        "barcelona", "valencia", "malaga", "málaga", "seville", "sevilla",
-        "bilbao", "portugal", "prt", "lisbon", "lisboa", "porto", "braga",
-        "italy", "ita", "milan", "milano", "rome", "roma", "turin", "torino",
-        "bologna", "sweden", "swe", "stockholm", "gothenburg", "göteborg",
-        "malmö", "malmo", "lund", "denmark", "dnk", "copenhagen", "aarhus",
-        "norway", "oslo", "trondheim", "finland", "helsinki", "espoo",
-        "tampere", "oulu", "belgium", "brussels", "antwerp", "ghent",
-        "austria", "vienna", "wien", "graz", "linz", "switzerland", "zurich",
-        "zürich", "geneva", "genève", "lausanne", "basel", "bern", "poland",
-        "pol", "warsaw", "warszawa", "krakow", "kraków", "wroclaw", "wrocław",
-        "gdansk", "gdańsk", "poznan", "poznań", "lodz", "łódź", "katowice",
-        "czech", "czechia", "cze", "prague", "praha", "brno", "romania", "rou",
-        "bucharest", "cluj", "iasi", "iași", "timisoara", "estonia", "tallinn",
-        "tartu", "latvia", "riga", "lithuania", "vilnius", "kaunas", "hungary",
-        "budapest", "greece", "grc", "thessaloniki", "bulgaria", "sofia",
-        "plovdiv", "slovakia", "bratislava", "slovenia", "ljubljana", "croatia",
-        "zagreb", "luxembourg", "malta", "cyprus", "limassol", "nicosia",
-        "iceland", "reykjavik",
+    "germany": [
+        "germany", "deu", "deutschland", "berlin", "munich", "münchen", "muenchen",
+        "hamburg", "frankfurt", "cologne", "köln", "koeln", "düsseldorf", "dusseldorf",
+        "duesseldorf", "stuttgart", "leipzig", "dresden", "nuremberg", "nürnberg",
+        "nuernberg", "hannover", "karlsruhe", "bonn", "regensburg", "würselen",
+        "wuerselen", "aachen", "heidelberg", "mannheim", "darmstadt", "bremen",
+        "dortmund", "freiburg", "potsdam", "walldorf", "erlangen", "ingolstadt",
+        "wolfsburg", "bavaria", "bayern", "baden-württemberg", "hesse", "hessen",
     ],
-    # added 2026-10-06 at the owner's request
-    "apac": [
-        "australia", "aus", "sydney", "melbourne", "brisbane", "perth",
-        "adelaide", "canberra", "new south wales", "queensland", "singapore",
-        "sgp", "hong kong", "hkg", "kowloon", "apac", "asia pacific",
+    "sweden": [
+        "sweden", "swe", "sverige", "stockholm", "gothenburg", "göteborg", "goteborg",
+        "malmö", "malmo", "lund", "uppsala", "linköping", "linkoping", "västerås",
+        "umeå", "kista", "solna", "karlskrona",
     ],
-    "uae": ["uae", "united arab emirates", "dubai", "abu dhabi", "sharjah", "ajman",
-            "ras al khaimah", "ras al-khaimah", "fujairah", "al ain", "u.a.e"],
+    "finland": [
+        "finland", "suomi", "helsinki", "espoo", "tampere", "oulu", "turku", "vantaa",
+        "jyväskylä", "jyvaskyla",
+    ],
 }
 LOCATION_KEYWORDS = [k for ks in REGION_KEYWORDS.values() for k in ks]
+# Umbrella areas that contain an eligible country: "Remote - Europe", "EMEA",
+# "DACH", "Nordics", "North America" (Canada). They count only when no
+# ineligible place is named next to them — "London, EMEA" is a UK role.
+REMOTE_AREA_TERMS = ["europe", "emea", "eu", "eea", "european union", "dach", "nordics",
+                     "nordic", "north america"]
 # Fully-remote-anywhere roles are welcome, but these words are weak: "Anywhere
 # in the United States" is still US-only. So they pass only when no
 # LOCATION_EXCLUDE term is present — unlike LOCATION_KEYWORDS, which win.
@@ -451,10 +550,8 @@ REMOTE_ANYWHERE = ["worldwide", "anywhere", "global", "globally",
                    "work from anywhere", "any location", "fully remote"]
 ALLOW_REMOTE = True
 
-# Not authorised to work in the US, so a role tied to any of these is dead on
-# arrival even when it says "Remote" — "Remote - USA" is still US-only.
-# (Australia/Singapore/Hong Kong/UAE moved OUT of here into REGION_KEYWORDS
-# on 2026-10-06 — they are target regions now.)
+# Not eligible to work there, so a role tied ONLY to these is dead on arrival
+# even when it says "Remote" — "Remote - USA" is still US-only.
 LOCATION_EXCLUDE = [
     # bare "us" is safe now matching is token-based, and catches the
     # "US, CA, Remote" / "Remote (US)" strings that used to pass as remote
@@ -469,16 +566,47 @@ LOCATION_EXCLUDE = [
     "san francisco", "sunnyvale", "mountain view", "palo alto", "austin",
     "chicago", "boston", "atlanta", "denver", "los angeles", "san jose",
     "bay area", "nyc", "remote us",
+    # no longer eligible since 2026-10-24: UK & Ireland, the rest of Europe,
+    # Australia / Singapore / Hong Kong, and the Gulf
+    "united kingdom", "uk", "england", "scotland", "wales", "northern ireland",
+    "great britain", "gbr", "london", "manchester", "edinburgh", "glasgow", "bristol",
+    "leeds", "belfast", "cardiff", "sheffield", "newcastle", "nottingham", "brighton",
+    "ireland", "irl", "dublin", "cork", "galway", "limerick",
+    "netherlands", "nld", "amsterdam", "rotterdam", "utrecht", "eindhoven", "the hague",
+    "delft", "france", "fra", "paris", "lyon", "toulouse", "marseille", "lille",
+    "nantes", "bordeaux", "grenoble", "sophia antipolis", "spain", "esp", "madrid",
+    "barcelona", "valencia", "malaga", "málaga", "seville", "sevilla", "bilbao",
+    "portugal", "prt", "lisbon", "lisboa", "porto", "braga", "italy", "ita", "milan",
+    "milano", "rome", "roma", "turin", "torino", "bologna", "denmark", "dnk",
+    "copenhagen", "aarhus", "norway", "oslo", "trondheim", "belgium", "brussels",
+    "antwerp", "ghent", "austria", "vienna", "wien", "graz", "linz", "switzerland",
+    "zurich", "zürich", "geneva", "genève", "lausanne", "basel", "bern", "poland",
+    "pol", "warsaw", "warszawa", "krakow", "kraków", "wroclaw", "wrocław", "gdansk",
+    "gdańsk", "poznan", "poznań", "lodz", "łódź", "katowice", "czech", "czechia",
+    "cze", "prague", "praha", "brno", "romania", "rou", "bucharest", "cluj", "iasi",
+    "iași", "timisoara", "estonia", "tallinn", "tartu", "latvia", "riga", "lithuania",
+    "vilnius", "kaunas", "hungary", "budapest", "greece", "grc", "athens",
+    "thessaloniki", "bulgaria", "sofia", "plovdiv", "slovakia", "bratislava",
+    "slovenia", "ljubljana", "croatia", "zagreb", "luxembourg", "malta", "cyprus",
+    "limassol", "nicosia", "iceland", "reykjavik", "serbia", "belgrade", "albania",
+    "tirana", "turkey", "istanbul", "ukraine", "kyiv", "armenia", "yerevan",
+    "australia", "aus", "sydney", "melbourne", "brisbane", "perth", "adelaide",
+    "canberra", "new south wales", "queensland", "singapore", "sgp", "hong kong",
+    "hkg", "kowloon", "apac", "asia pacific",
+    "uae", "united arab emirates", "dubai", "abu dhabi", "sharjah", "ajman",
+    "ras al khaimah", "ras al-khaimah", "fujairah", "al ain", "u.a.e", "kuwait",
+    "bahrain", "oman", "riyadh", "doha", "south africa", "egypt", "cairo", "nigeria",
+    "kenya", "pakistan", "karachi", "lahore", "sri lanka", "bangladesh",
 ]
 
 # Base skills (used if no resume file is found). The resume extends this set.
+# (Bare "ai" was dropped on 2026-10-24: every posting says it.)
 BASE_SKILLS = [
     "react", "next.js", "nextjs", "typescript", "javascript", "node",
     "graphql", "apollo", "frontend", "design system", "java", "docker",
-    "kubernetes", "llm", "ai", "rag",
-    # AI-assisted development (owner, 2026-10-06) — shown in "Matches"
-    "claude", "claude code", "codex", "cursor", "copilot", "github copilot",
-    "windsurf", "ai-assisted", "ai-driven development",
+    "kubernetes", "llm", "rag", "mcp", "html", "css",
+    # AI-assisted development (owner, 2026-10-06)
+    "claude code", "cursor", "github copilot", "windsurf", "ai-assisted",
 ]
 SKILL_MIN = 2  # no longer a gate — resume-skill hits are ranking credit in
                # fit_score(). Kept as the knob if you reinstate a hard floor.
@@ -492,8 +620,8 @@ SKILL_VOCAB = sorted(set(BASE_SKILLS + [
     "rest", "grpc", "kafka", "postgres", "postgresql", "mongodb", "redis",
     "aws", "gcp",
     "azure", "terraform", "ci/cd", "system design", "apollo federation",
-    "langchain", "vector", "embeddings", "openai", "anthropic", "mcp",
-    "context engineering", "model routing", "prompt",
+    "langchain", "vector", "embeddings", "openai", "anthropic",
+    "context engineering", "model routing",
     # from the resume: languages/data, AI-eng, and web-platform terms
     "sql", "django", "pgvector", "sqlalchemy",
     "agentic", "rag pipeline", "llm application", "prompt engineering",
@@ -502,34 +630,41 @@ SKILL_VOCAB = sorted(set(BASE_SKILLS + [
     "web vitals", "code splitting", "server components", "react testing library",
     "github actions", "splunk", "grafana", "observability",
     "graphql federation", "apollo client", "node.js",
+    # added from the October 2026 resume
+    "tanstack query", "tanstack", "agent skills", "ai agents", "vercel ai sdk",
+    "ai sdk", "html5", "css3", "tailwind css", "wcag", "screen readers", "oauth",
+    "code-splitting", "mcp server", "mcp servers", "llm pipeline",
 ]))
 
-# Digest section order — India first, then Canada, then EU, rest last.
-REGION_ORDER = ["india", "canada", "eu", "apac", "uae", "remote", "default"]
+# Digest order is REFERRAL first, then score; regions only label each role.
+REGION_ORDER = ["india", "canada", "germany", "sweden", "finland", "remote", "default"]
 REGION_LABELS = {
-    "india": "India", "canada": "Canada", "eu": "Europe & UK",
-    "apac": "Australia · Singapore · Hong Kong", "uae": "UAE / Dubai",
-    "remote": "Remote — worldwide", "default": "Other",
+    "india": "India", "canada": "Canada", "germany": "Germany", "sweden": "Sweden",
+    "finland": "Finland", "remote": "Remote", "default": "Other",
 }
 
-# Companies where you have a referral network. Matched against the CSV `company`
-# column (case-insensitive), scored with REFERRAL_BONUS so they float to the top
-# of their region section and are flagged with a star in the digest.
-PRIORITY_COMPANIES = {
-    "google", "workday", "apple", "microsoft", "broadcom",
-    "nvidia", "uber", "nutanix", "coinbase", "linkedin",
-}
-REFERRAL_BONUS = 20     # decisive for ordering without hiding better-fit roles
+# Strong referrals (owner, 2026-10-24): tagged REFERRAL and listed first.
+# Matched against the CSV `company` column, case-insensitive. REFERRAL_GROUP
+# maps companies owned by one of them: Wolt and Deliveroo are DoorDash's,
+# VMware is Broadcom's — check the referrer can submit there before relying on it.
+STRONG_REFERRALS = {"broadcom", "nvidia", "doordash"}
+REFERRAL_GROUP = {"wolt": "DoorDash", "deliveroo": "DoorDash", "vmware": "Broadcom"}
+# The wider referral network: a ★ and a small score bump, no pinning.
+REFERRAL_NETWORK = {"google", "workday", "apple", "microsoft", "uber", "nutanix",
+                    "coinbase", "linkedin"}
+NETWORK_BONUS = 5
 
-RESUME_BY_REGION = {
-    "india":   "resumes/prakhar_india.pdf",
-    "canada":  "resumes/prakhar_us.pdf",
-    "eu":      "resumes/prakhar_us.pdf",
-    "apac":    "resumes/prakhar_us.pdf",
-    "uae":     "resumes/prakhar_us.pdf",
-    "remote":  "resumes/prakhar_us.pdf",
-    "default": "resumes/prakhar_us.pdf",
-}
+# India roles count only at companies that plausibly pay 50 LPA+ for a senior
+# frontend/full-stack engineer (owner, 2026-10-24). Salaries are rarely posted,
+# so the CSV `pay_tier` column carries it: top (big tech, top trading firms,
+# frontier AI), high (well-funded product companies), mid (decent but rarely
+# 50 LPA in India), low (bank / financial-services GCCs, IT services).
+INDIA_PAY_TIERS = {"top", "high"}
+PAY_TIER_BONUS = {"top": 10, "high": 6, "mid": 2, "low": 0}
+
+RESUME_FILE = "resumes/Prakhar_Mittal.pdf"     # one resume for every region now
+# Country names as boards' location facets spell them (Workday filter)
+ELIGIBLE_COUNTRIES = ["India", "Canada", "Germany", "Sweden", "Finland"]
 
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
@@ -620,7 +755,10 @@ def _role_excluded(title):
     t = re.sub(r"\bweb\s?3\b", "blockchain", t)       # "Web 3 Wallet" is crypto, not web dev
     if _has_token(t, ROLE_EXCLUDE):
         return True
-    if _has_token(t, BACKEND_TERMS) and not _has_token(t, FRONTEND_TITLE_TERMS):
+    # "Backend Developer (TypeScript)" is a Node backend: a language alone
+    # doesn't make a backend title full-stack, a UI term does
+    if _has_token(t, BACKEND_TERMS) and not _has_token(
+            t, [x for x in FRONTEND_TITLE_TERMS if x not in ("javascript", "typescript")]):
         return True
     # A backend language in the title needs a real frontend technology beside
     # it: "Java + React.js" stays, "Java Full Stack Developer" (Philips) goes —
@@ -629,6 +767,15 @@ def _role_excluded(title):
             and not _has_token(t, FRONTEND_ONLY_TITLE_TERMS)):
         return True
     if _has_token(t, DOTNET_TERMS):                      # ".Net/React Full Stack" too
+        return True
+    # mobile-only: "Senior React Native Engineer", "Software Engineer, iOS",
+    # "Senior Frontend Developer (React Native)" — React Native is mobile unless
+    # the title also says web; other mobile words yield to frontend/full-stack
+    if _has_token(t, ["react native"]) and not _has_token(t, ["web"]):
+        return True
+    if (_has_token(t, MOBILE_TITLE_TERMS)
+            and not _has_token(t, ["web", "frontend", "front end", "front-end", "full stack",
+                                   "fullstack", "full-stack"])):
         return True
     if _ANGULAR_VUE_RE.search(t) and not _REACT_FAMILY_RE.search(t):
         return True
@@ -645,6 +792,9 @@ def _role_excluded(title):
     if LEVEL_ONE_RE.search(t) and not _has_token(t, ["senior", "sr", "lead"]):
         return True
     if SPAM_TITLE_RE.search(title):
+        return True
+    # "Staff FullStack Engineer - Backend Focused (Java & React)" (Okta)
+    if _BACKEND_FOCUS_RE.search(t):
         return True
     return False
 
@@ -914,6 +1064,23 @@ def parse_workday_url(url):
         return None
 
 
+def _workday_country_facet(facets):
+    """{facetParameter: [ids]} for the eligible countries, from whichever
+    facet lists countries by name (NVIDIA: locationHierarchy1). {} if none."""
+    wanted = {c.lower() for c in ELIGIBLE_COUNTRIES}
+    for f in facets:
+        vals = f.get("values") or []
+        if vals and "values" in vals[0]:                 # nested group
+            got = _workday_country_facet(vals)
+            if got:
+                return got
+            continue
+        ids = [v["id"] for v in vals if (v.get("descriptor") or "").strip().lower() in wanted]
+        if ids:
+            return {f.get("facetParameter"): ids}
+    return {}
+
+
 def fetch_workday(host, site):
     """Workday's cxs API reports `total` on the FIRST page only.
 
@@ -924,13 +1091,21 @@ def fetch_workday(host, site):
     """
     tenant = host.split(".")[0]
     api = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
-    out, offset, total = [], 0, None
+    out, offset, total, facets = [], 0, None, {}
     while True:
         data = _post(api, {"limit": 20, "offset": offset,
-                           "searchText": "", "appliedFacets": {}}).json()
+                           "searchText": "", "appliedFacets": facets}).json()
         posts = data.get("jobPostings", [])
         if total is None:
             total = data.get("total") or 0
+            # A board bigger than the cap is read in Workday's own order, so
+            # the cap used to cut India/Canada/Germany roles at random —
+            # NVIDIA lists 2,000+ and we saw 600, missing most of its 308
+            # eligible roles. Its country facet asks for only those.
+            found = {} if facets else _workday_country_facet(data.get("facets") or [])
+            if total > WORKDAY_MAX_POSTINGS and found:      # once; the cap then holds
+                facets, total = found, None
+                continue
         for j in posts:
             ext = j.get("externalPath", "")
             out.append({
@@ -983,7 +1158,14 @@ def fetch_amazon(_token=None):
                 "location": j.get("normalized_location", "")
                             or j.get("location", ""),
                 "url": "https://www.amazon.jobs" + j.get("job_path", ""),
-                "description": _strip_html(j.get("description_short", "")),
+                # the full post, not description_short (~200 chars): the smart
+                # gate needs the qualifications to see React/TypeScript.
+                # "Preferred qualifications:" stays a heading so it reads as
+                # optional, not required.
+                "description": _strip_html(" ".join(filter(None, (
+                    j.get("description") or j.get("description_short"),
+                    "Basic qualifications: " + (j.get("basic_qualifications") or ""),
+                    "Preferred qualifications: " + (j.get("preferred_qualifications") or ""))))),
                 "posted": j.get("posted_date") or j.get("updated_time"),
             })
         if len(data.get("jobs", [])) < 100:
@@ -2228,6 +2410,227 @@ def fetch_emirates(_token=None):
     return out
 
 
+# --------------------------------------------------------------------------- #
+# Official government job portals (owner, 2026-10-24). Search-based, not one
+# company's board: the CSV token is the search keyword (several with "|"), each
+# job carries its real `employer`, and `via` says why the posting is open to
+# someone applying from India. Detail calls only for candidates, as elsewhere.
+# --------------------------------------------------------------------------- #
+
+PORTAL_DAYS = 30            # how far back the portal searches look
+PORTAL_MAX_PER_QUERY = 200
+
+
+def _ba_headers():
+    return {"X-API-Key": "jobboerse-jobsuche", "User-Agent": UA["User-Agent"],
+            "Accept": "application/json"}
+
+
+def fetch_ba_jobsuche(keyword):
+    """Germany: Bundesagentur für Arbeit Jobbörse — the official federal job
+    portal, and the data behind "Make it in Germany". Germany has no sponsor
+    licence: any employer can hire through an EU Blue Card once the salary
+    threshold is met. Temp agencies (zeitarbeit) and private placement agencies
+    (pav) are excluded at the source. List: v6 API; description: v4 jobdetails
+    (v6 jobdetails and v4 search refuse the public key since 2026)."""
+    base = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc"
+    out, page = [], 1
+    while len(out) < PORTAL_MAX_PER_QUERY:
+        d = _request("GET", f"{base}/v6/jobs", headers=_ba_headers(), params={
+            "was": keyword, "angebotsart": 1, "zeitarbeit": "false", "pav": "false",
+            "veroeffentlichtseit": PORTAL_DAYS, "size": 100, "page": page}).json()
+        items = d.get("ergebnisliste") or []
+        for j in items:
+            locs = [", ".join(x for x in ((l.get("adresse") or {}).get("ort"), "Germany") if x)
+                    for l in j.get("stellenlokationen") or []]
+            ref = j.get("referenznummer") or ""
+            out.append({
+                "id": ref, "title": j.get("stellenangebotsTitel", ""),
+                "location": _join_locations(locs) or "Germany",
+                "url": f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
+                "description": "", "posted": j.get("datumErsteVeroeffentlichung")
+                or (j.get("veroeffentlichungszeitraum") or {}).get("von"),
+                "employer": j.get("firma") or "",
+                "via": "Germany's federal job portal (Bundesagentur für Arbeit); EU Blue Card route",
+            })
+        if len(items) < 100 or page * 100 >= (d.get("maxErgebnisse") or 0):
+            break
+        page += 1
+    for job in out:
+        if _worth_details(job["title"], job["posted"]):
+            try:
+                ref = base64.b64encode(job["id"].encode()).decode()
+                det = _request("GET", f"{base}/v4/jobdetails/{ref}", headers=_ba_headers()).json()
+                job["description"] = _strip_html(det.get("stellenangebotsBeschreibung", ""))
+            except Exception:
+                pass
+    return out
+
+
+JOBBANK_MAX_PAGES = 20     # 25 a page; the whole Canada-wide pool is ~60 today
+
+
+def fetch_jobbank(keyword):
+    """Canada: Job Bank (Government of Canada), filtered to postings whose
+    employer accepts "other candidates, with or without a valid Canadian work
+    permit" (fglo=1) — the employers hiring through an LMIA or an exemption.
+    Canada-wide. `keyword` is a search string, or "noc:21231,21232,..." to take
+    every posting in those occupations — twice what keyword searches found,
+    since Job Bank titles are NOC-style ("developer, software"). No JSON API:
+    the search results and posting pages are server-rendered."""
+    out, seen_ids = [], set()
+    query = ({"fn21": keyword[4:].split(",")} if keyword.startswith("noc:")
+             else {"searchstring": keyword})
+    for page in range(1, JOBBANK_MAX_PAGES + 1):
+        page_html = _bget("https://www.jobbank.gc.ca/jobsearch/jobsearch", headers=_HTML, params={
+            **query, "fglo": 1, "sort": "D", "page": page}).text
+        blocks = re.findall(r'<article id="article-(\d+)"(.*?)</article>', page_html, re.S)
+        for jid, b in blocks:
+            if jid in seen_ids:
+                continue
+            seen_ids.add(jid)
+            g = lambda cls: _strip_html((re.search(rf'class="{cls}"[^>]*>(.*?)</(?:li|span)>', b, re.S)
+                                         or [None, ""])[1])
+            loc = re.sub(r"^Location\s*", "", g("location"))
+            title = re.sub(r"^([\w-]+), (.+)$", r"\2 \1", g("noctitle"))   # "developer, software"
+            out.append({
+                "id": jid, "title": title,
+                "location": _join_locations(loc, "Canada"),
+                "url": f"https://www.jobbank.gc.ca/jobsearch/jobposting/{jid}",
+                "description": "", "posted": g("date"), "employer": g("business"),
+                "via": "Job Bank (Government of Canada): employer accepts candidates without a "
+                       "Canadian work permit (LMIA / exemption route)",
+            })
+        if not blocks:
+            break
+        time.sleep(0.5)
+    for job in out:
+        if _worth_details(job["title"], job["posted"]):
+            try:
+                p = _bget(job["url"], headers=_HTML).text
+                body = p[p.find("job-posting-details"):]
+                body = body[:body.find("Who can apply") + 400] if "Who can apply" in body else body[:20000]
+                text = _strip_html(body)
+                # "Experience: 2 years to less than 3 years" / "7 months to less
+                # than 1 year" -> a sentence years_required() can read
+                m = re.search(r"Experience:\s*(?:(\d+)\s+years?|\d+\s+months?)", text)
+                if m:
+                    text += f" Requires {m.group(1) or 1} years of experience."
+                job["description"] = text
+            except Exception:
+                pass
+    return out
+
+
+def fetch_jobtech(keyword):
+    """Sweden: Arbetsförmedlingen's Platsbanken via its official open JobSearch
+    API (JobTech). A Swedish work permit needs the job advertised in Sweden and
+    the EU for 10 days — Platsbanken ads are, and any employer can then hire."""
+    out, offset = [], 0
+    since = (datetime.now(timezone.utc) - timedelta(days=PORTAL_DAYS)).strftime("%Y-%m-%dT%H:%M:%S")
+    while offset < PORTAL_MAX_PER_QUERY:
+        d = _get("https://jobsearch.api.jobtechdev.se/search", params={
+            "q": keyword, "limit": 100, "offset": offset, "published-after": since}).json()
+        hits = d.get("hits") or []
+        for h in hits:
+            addrs = h.get("workplace_addresses") or [h.get("workplace_address") or {}]
+            out.append({
+                "id": str(h.get("id")), "title": h.get("headline", ""),
+                "location": _join_locations([", ".join(x for x in (a.get("municipality") or a.get("city"),
+                                                                    "Sweden") if x) for a in addrs]),
+                "url": h.get("webpage_url") or f"https://arbetsformedlingen.se/platsbanken/annonser/{h.get('id')}",
+                "description": (h.get("description") or {}).get("text") or "",
+                "posted": h.get("publication_date"), "employer": (h.get("employer") or {}).get("name") or "",
+                "via": "Platsbanken (Arbetsförmedlingen): advertised EU-wide as a Swedish work permit requires",
+            })
+        offset += 100
+        if len(hits) < 100:
+            break
+    return out
+
+
+def fetch_tyomarkkinatori(keyword):
+    """Finland: Job Market Finland (Työmarkkinatori, the TE services' portal).
+    Search POST, then the public posting endpoint for candidates' text."""
+    out, page = [], 0
+    while len(out) < PORTAL_MAX_PER_QUERY:
+        d = _bpost("https://tyomarkkinatori.fi/api/jobpostingfulltext/search/v1/search",
+                   {"query": keyword, "paging": {"pageNumber": page, "pageSize": 50}}).json()
+        items = d.get("content") or []
+        for c in items:
+            loc = c.get("location") or {}
+            towns = [(m.get("label") or {}).get("en") or (m.get("label") or {}).get("fi")
+                     for m in loc.get("municipalities") or []]
+            title = c.get("title") or {}
+            emp = c.get("employer") or {}
+            out.append({
+                "id": c.get("id"), "title": title.get("en") or title.get("fi") or title.get("sv") or "",
+                "location": _join_locations([f"{t}, Finland" for t in towns if t]) or "Finland",
+                "url": f"https://tyomarkkinatori.fi/en/personal-customers/vacancies/{c.get('id')}",
+                "description": "", "posted": c.get("publishDate"),
+                "employer": emp.get("name") or next(iter((emp.get("ownerName") or {}).values()), "")
+                            or emp.get("ownerOfficeName") or "",
+                "via": "Job Market Finland (TE services); specialist / EU Blue Card permit route",
+            })
+        page += 1
+        if len(items) < 50 or page >= (d.get("totalPages") or 0):
+            break
+    for job in out:
+        if _worth_details(job["title"], job["posted"]):
+            try:
+                det = _bget(f"https://tyomarkkinatori.fi/api/jobposting-new/v1/public/jobpostings/{job['id']}").json()
+                pos = det.get("position") or {}
+                pick = lambda o: (o or {}).get("en") or (o or {}).get("fi") or (o or {}).get("sv") or ""
+                job["description"] = _strip_html(" ".join(filter(None, (
+                    pick(pos.get("jobDescription")), pick(pos.get("wagePrincipleInfo"))))))
+            except Exception:
+                pass
+    return out
+
+
+PORTAL_FETCHERS = {"ba_jobsuche": fetch_ba_jobsuche, "jobbank": fetch_jobbank,
+                   "jobtech": fetch_jobtech, "tyomarkkinatori": fetch_tyomarkkinatori}
+
+
+def _norm_company(name):
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+@lru_cache(maxsize=1)
+def _board_companies():
+    """Normalised names of companies with their own board in the CSV."""
+    return tuple(n for n in (_norm_company(r["company"]) for r in load_companies()
+                             if (r.get("ats") or "") not in PORTAL_FETCHERS) if len(n) >= 4)
+
+
+# Portals carry many staffing agencies and IT-services firms, which the owner
+# excluded (brief, 2026-10-24): recruiters re-posting a client's role, and
+# outsourcing houses (Infosys, TCS, Akkodis...). Matched on the employer name.
+PORTAL_EMPLOYER_EXCLUDE = re.compile(
+    r"recruit|rekryt|bemanning|staffing|personal(?:service|vermittlung|dienst|beratung)|"
+    r"headhunt|talent\s*(?:acquisition|solutions|partners)|consult|\bhr\b|"
+    r"infosys|tata consultancy|\btcs\b|wipro|\bhcl|cognizant|accenture|capgemini|tech mahindra|"
+    r"ltimindtree|mindtree|mphasis|hexaware|ust global|\bnttdata|ntt data|\batos\b|sopra|"
+    r"akkodis|ferchau|brunel|hays\b|alten\b|randstad|adecco|manpower|kelly services|"
+    r"\btng group\b|academic work|experis|nexer|knowit|tietoevry|\bcgi\b|eviden|reaktor|futurice",
+    re.I)
+
+
+def portal_duplicate(job):
+    """A portal posting from a company we already read directly (Zalando on
+    the BA portal) — its own board has the same role, so skip it here."""
+    emp = _norm_company(job.get("employer"))
+    return bool(emp) and any(emp.startswith(n) for n in _board_companies())
+
+
+def portal_skip(job):
+    """Skip a portal posting: no employer named, a company read directly, or
+    a staffing / IT-services firm."""
+    emp = job.get("employer") or ""
+    return not emp.strip() or portal_duplicate(job) or bool(PORTAL_EMPLOYER_EXCLUDE.search(emp))
+
+
+
 ATS_FETCHERS = {
     "greenhouse": fetch_greenhouse, "lever": fetch_lever, "ashby": fetch_ashby,
     "smartrecruiters": fetch_smartrecruiters, "workable": fetch_workable,
@@ -2243,6 +2646,7 @@ ATS_FETCHERS = {
     "turbohire": fetch_turbohire, "avature_rss": fetch_avature_rss,
     "citadel": fetch_citadel, "deshaw": fetch_deshaw,
     "phenom": fetch_phenom, "revolut_people": fetch_revolut_people,
+    **PORTAL_FETCHERS,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
@@ -2277,7 +2681,10 @@ def fetch_for_row(row):
     token = (row.get("token") or "").strip()
 
     if ats in ATS_FETCHERS:
-        return ATS_FETCHERS[ats](token)
+        # one company, several boards: DoorDash keeps its Canada and India
+        # roles on separate Greenhouse boards ("doordashusa|doordashcanada|...")
+        jobs = [j for t in token.split("|") for j in ATS_FETCHERS[ats](t.strip())]
+        return list({j["id"]: j for j in jobs}.values())       # same post, two keywords
     if ats == "detect":
         return detect_and_fetch(company, token)
     if ats == "workday":
@@ -2320,27 +2727,39 @@ def _skill_score(text):
 _TERM_PATTERNS = {t: _skill_pattern(t) for t in {**CORE_TERMS, **SUPPORTING_TERMS}}
 
 
-def fit_score(job):
-    """How much does this role look like Prakhar's profile? Higher is better.
-
-    Title hits count TITLE_WEIGHT times a body hit, so "Senior Frontend Engineer"
-    beats a backend role that merely name-drops React in a tech-stack list.
-    """
+def fit_score(job, pay_tier=None):
+    """Match score, 0-100: how much this role looks like Prakhar's profile
+    and how big a step up the company is. Ranking only — matches() decides
+    what qualifies. Title family 10-25, core stack 0-30, resume-backed
+    supporting skills 0-10, AI boost 0-12, experience in band 6, company pay
+    tier 0-10, UI-work words 0-10, explicit Senior/Staff/II+ level 5."""
     title = job["title"].lower()
-    desc = _desc_text(job["description"])
-    score = 0
-    for term, weight in {**CORE_TERMS, **SUPPORTING_TERMS}.items():
-        pat = _TERM_PATTERNS[term]
-        if pat.search(title):
-            score += weight * TITLE_WEIGHT
-        elif pat.search(desc):
-            score += weight
-    # Resume-skill overlap is mild ranking credit; it stopped being a gate when
-    # a role-keyword title became decisive.
-    score += _skill_score(f"{title} {desc}")
+    desc = job.get("description") or ""
+    if _has_token(title, FRONTEND_ONLY_TITLE_TERMS):
+        score = 25
+    elif _has_token(title, ["full stack", "fullstack", "full-stack"]):
+        score = 22
+    elif _has_token(title, EXPLICIT_TITLE_TERMS):
+        score = 18
+    else:
+        score = 10
+    stack = core_stack_hits(desc, lenient=True) if desc else set()
+    score += min(30, sum({"React": 12, "TypeScript": 10, "Next.js": 10, "JavaScript": 5,
+                          "GraphQL": 4}.get(s, 0) for s in stack))
+    d = _desc_text(desc)
+    supporting = {t for t in {**CORE_TERMS, **SUPPORTING_TERMS}
+                  if t in SKILLS and _TERM_PATTERNS[t].search(d)}
+    score += min(10, 2 * len(supporting))
+    # how much of the job is UI work, so a UI role outranks a Java/Go role
+    # that only wants "an understanding of React"
+    score += min(10, 2 * len(set(_UI_WORK_RE.findall(_evidence_text(desc)))))
+    score += min(AI_BOOST_CAP, AI_BOOST_EACH * len(ai_boost_terms(desc)))
     if desc and experience_overlaps(desc):
         score += EXP_BONUS
-    return score
+    score += PAY_TIER_BONUS.get(pay_tier or "", 0)
+    if _has_token(title, LEVEL_TOKENS):
+        score += 5
+    return min(100, score)
 
 
 # A year count only counts as a REQUIREMENT when experience-ish words follow:
@@ -2475,16 +2894,83 @@ def off_focus(desc, title=""):
     return java >= 3 and java >= 2 * max(fe, 1)
 
 
-def profile_evidence(desc, ignore=frozenset()):
-    """Does a description read like frontend/full-stack work? One strong term
-    (React, TypeScript, frontend...) or two distinct core terms. Calibrated on
-    a 27k-posting sweep: generic titles with zero evidence were Observability,
-    Ads, Customer Service and Route 53 backends; with evidence, they were the
-    Mozilla/Okta/Grafana/Apollo frontend roles titled "Senior Software Engineer"."""
+def _core_text(d):
+    """Description minus its optional blocks: from a "Nice to have:" /
+    "Preferred qualifications" heading to the next real section heading (or
+    600 chars, when the board flattened the headings away)."""
+    while True:
+        m = _OPTIONAL_HEAD_RE.search(d)
+        if not m:
+            return d
+        nxt = _SECTION_HEAD_RE.search(d, m.end())
+        end = nxt.start() if nxt and nxt.start() - m.end() < 1500 else min(len(d), m.end() + 600)
+        d = d[:m.start()] + " . " + d[end:]
+
+
+def core_stack_hits(desc, lenient=False):
+    """Which of React / TypeScript / Next.js / JavaScript / GraphQL the post
+    needs as a core skill. A mention doesn't count when it is a nice-to-have
+    (its block or its sentence says so), when it's one name in a laundry list
+    of 3+ other languages, or when it is a team the role merely works with
+    (_evidence_text). `lenient` (frontend-only titles) keeps nice-to-haves."""
     d = _evidence_text(desc)
-    hits = {term for term in CORE_TERMS
-            if term not in ignore and _TERM_PATTERNS[term].search(d)}
-    return bool(hits & set(STRONG_EVIDENCE_TERMS)) or len(hits) >= 2
+    if not lenient:
+        d = _core_text(d)
+    hits = set()
+    for m in _CORE_STACK_RE.finditer(d):
+        name = CORE_STACK_PRETTY.get(m.group(1), m.group(1))
+        if name in hits:
+            continue
+        win = d[max(0, m.start() - 80):m.end() + 80]
+        if (len(set(_OTHER_LANG_RE.findall(win))) >= 3
+                and len(set(_CORE_STACK_RE.findall(win))) < 2):
+            continue                                  # "Java, C++, Python, JavaScript or Go"
+        if not lenient:
+            # the sentence around it, bounded so a flattened bullet list
+            # doesn't make one 1,000-char "sentence"
+            lo = max(d.rfind(".", 0, m.start()), d.rfind(";", 0, m.start()), m.start() - 120)
+            hi = min([i for i in (d.find(".", m.end()), d.find(";", m.end())) if i != -1]
+                     + [m.end() + 120])
+            if _OPTIONAL_CUE_RE.search(d[lo:hi]):
+                continue
+        hits.add(name)
+    return hits
+
+
+def profile_evidence(desc, ignore=frozenset(), lenient=False):
+    """The smart gate: does the post need React, TypeScript, Next.js,
+    JavaScript or GraphQL as a REQUIRED skill / core responsibility? AI words
+    never count (owner, 2026-10-24). `ignore` is kept for callers that pass
+    boilerplate_terms(); the core stack is never company template."""
+    return bool(core_stack_hits(desc, lenient))
+
+
+# Frontend WORK described without naming a framework (owner, 2026-10-24: keep
+# Freshworks' "Staff Engineer - Full Stack" — "highly responsive frontend
+# applications... browser rendering efficiency... component lifecycles, state
+# management"). Only frontend / full-stack titles may pass this way.
+_FE_WORK_SIGNAL_RE = re.compile(
+    r"(?<![a-z0-9])(front[\s-]?end|frontend|user interfaces?|ui|ux|web applications?|web apps?"
+    r"|single[\s-]page|spa|browsers?|components?|state management|css|html|design systems?"
+    r"|accessibility|a11y|responsive|rendering|client[\s-]side)(?![a-z0-9])")
+_FE_WORK_CANON = {"front end": "frontend", "front-end": "frontend", "user interface": "ui",
+                  "user interfaces": "ui", "web application": "web app", "web applications": "web app",
+                  "web apps": "web app", "browsers": "browser", "components": "component",
+                  "single page": "spa", "single-page": "spa", "a11y": "accessibility",
+                  "design systems": "design system", "client side": "client-side"}
+FE_WORK_MIN_SIGNALS = 3
+
+
+def frontend_work_signals(desc):
+    """Distinct frontend-work signals in the required / core part of a post."""
+    d = _core_text(_evidence_text(desc))
+    return {_FE_WORK_CANON.get(m, m) for m in (re.sub(r"\s+", " ", x) for x in _FE_WORK_SIGNAL_RE.findall(d))}
+
+
+def ai_boost_terms(desc):
+    """AI terms in the post (LLM, agents, MCP, RAG, AI SDK...) — ranking only."""
+    d = (desc or "").lower()
+    return sorted({label for term, label in AI_BOOST_TERMS.items() if _token_re(term).search(d)})
 
 
 def years_required(text):
@@ -2512,7 +2998,7 @@ def experience_out_of_reach(text):
     mins = years_required(text)
     if not mins:
         return False                     # unstated — can't judge, keep it
-    return min(mins) > EXP_MAX_YEARS
+    return min(mins) > EXP_HARD_MAX
 
 
 def blocks_sponsorship(text):
@@ -2581,77 +3067,116 @@ def is_fresh(job, max_age=None):
     return True if age is None else age <= (max_age or MAX_AGE_DAYS)
 
 
-def matches(job, boilerplate=frozenset(), max_age=None):
+LEVEL_TOKENS = ["senior", "sr", "sr.", "staff", "lead", "ii", "iii", "iv", "2", "3", "4", "5",
+                "mts", "smts", "expert", "principal"]
+
+
+def eligible_regions(location, title=""):
+    """Eligible regions a location string names: any of REGION_KEYWORDS, or
+    "remote" for remote / umbrella areas (Europe, EMEA, DACH, Nordics, North
+    America) that name no ineligible place. Empty set = not eligible."""
+    loc = (location or "").lower()
+    found = {r for r, kws in REGION_KEYWORDS.items() if _has_token(loc, kws)}
+    if found:                         # a named eligible place always wins
+        return found
+    if _has_token(loc, REMOTE_AREA_TERMS):
+        rest = loc
+        for term in REMOTE_AREA_TERMS:
+            rest = _token_re(term).sub(" ", rest)
+        return set() if _has_token(rest, LOCATION_EXCLUDE) else {"remote"}
+    if _has_token(loc, LOCATION_EXCLUDE):
+        return set()
+    if ALLOW_REMOTE and ("remote" in loc or not loc or _has_token(loc, REMOTE_ANYWHERE)):
+        # Unqualified remote. Some boards leave `location` empty and put the
+        # region in the title — "... Xet Storage - US Remote" — so re-check
+        # there before accepting, allowed keywords still winning.
+        blob = f"{loc} {(title or '').lower()}"
+        if _has_token(blob, LOCATION_EXCLUDE) and not _has_token(blob, LOCATION_KEYWORDS):
+            return set()
+        return {"remote"}
+    return set()
+
+
+def reject_reason(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
+    """Why this posting is NOT a match, or None when it is. On a match,
+    job["region"] is set to the region it is filed under. `pay_tier` is the
+    company's CSV tier; None (tests, ad-hoc calls) skips the India pay filter."""
     job["title"] = title = (job["title"] or "").strip()
     desc = job["description"] or ""
     blob = f"{title} {desc}"
     job["location"] = job["location"] or ""      # one None used to crash the run
-    loc = job["location"].lower()
 
     if not _role_title(title):
-        return False
+        return "title is not frontend / full-stack / software engineer"
     if _role_excluded(title):
-        return False
+        return "title excluded (level, function, mobile-only, QA, backend language...)"
     if (_has_any(f" {title} ", SPECIALISATION_EXCLUDE)
             and not _has_token(title, FRONTEND_TITLE_TERMS)):
-        return False
-    # Smart gate for generic titles: judge the role by what the posting says,
-    # not just its title. No description (SmartRecruiters, some Workday) = keep.
-    if (desc and not _has_token(title, EXPLICIT_TITLE_TERMS)
-            and not profile_evidence(desc, boilerplate)):
-        return False
-    if desc and off_focus(desc, title):
-        return False
+        return "specialisation title (ML / data / infra / SRE / research...)"
     if needs_other_language(title, desc):
-        return False
-    if nationals_only(title, desc):
-        return False
+        return "needs a language other than English / Hindi"
+    if needs_citizenship_or_clearance(title, desc) or nationals_only(title, desc):
+        return "needs a citizenship or security clearance"
+    regions = eligible_regions(job["location"], title)
+    if not regions:
+        return "location not in India / Canada / Germany / Sweden / Finland or open remote"
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
-        return False
+        return "no seniority signal"
     if not is_fresh(job, max_age):
-        return False
+        return "too old"
+    # Smart gate: React / TypeScript / Next.js / JavaScript / GraphQL must be a
+    # required skill or core responsibility — AI words never qualify a job.
+    # Frontend-only titles may have it anywhere in the post; full-stack and
+    # generic titles need it in the required/core part. A frontend/full-stack
+    # title may instead DESCRIBE frontend work (3+ signals) without naming it.
+    if not profile_evidence(desc, boilerplate, lenient=_has_token(title, FRONTEND_ONLY_TITLE_TERMS)):
+        if (len(desc) >= SHORT_DESC and _has_token(title, FRONTEND_TITLE_TERMS)
+                and len(frontend_work_signals(desc)) >= FE_WORK_MIN_SIGNALS):
+            pass                    # frontend work described, framework unnamed
+        elif len(desc) >= SHORT_DESC:
+            return "React / TypeScript / Next.js / JavaScript / GraphQL not a required or core skill"
+        if not _has_token(title, SHORT_DESC_TITLE_TERMS):
+            return "no description to confirm the stack, and the title alone doesn't"
+    if desc and off_focus(desc, title):
+        return "description is backend-, Java-, .NET- or QA-focused"
     if desc and experience_out_of_reach(desc):
-        return False
+        return f"asks for more than {EXP_HARD_MAX} years"
+    if desc and not _has_token(title, LEVEL_TOKENS):
+        yrs = years_required(desc)
+        if yrs and max(yrs) <= EXP_JUNIOR_MAX:
+            return f"junior ask ({max(yrs)} years) under an unlevelled title"
     # Sponsorship only matters outside India — an India role with US-template
     # "we do not sponsor visas" boilerplate is still a live lead for the owner.
-    if desc and region_for(job["location"]) != "india" and blocks_sponsorship(desc):
-        return False
+    if desc and blocks_sponsorship(desc):
+        regions &= {"india"}
+        if not regions:
+            return "says no visa sponsorship (needed outside India)"
+    if pay_tier is not None and pay_tier not in INDIA_PAY_TIERS and "india" in regions:
+        regions.discard("india")
+        if not regions:
+            return f"India role at a {pay_tier or 'unrated'}-pay company (below the 50 LPA tier)"
+    best = region_for(job["location"])
+    job["region"] = best if best in regions else min(
+        regions, key=lambda r: REGION_ORDER.index(r) if r in REGION_ORDER else 99)
+    return None
 
-    # A named target location always wins — "Remote - USA or Canada" is a real
-    # Canada lead, so an allowed keyword beats the US exclusion on the same string.
-    if _has_token(loc, LOCATION_KEYWORDS):
-        pass
-    elif _has_token(loc, LOCATION_EXCLUDE):
-        return False
-    elif ALLOW_REMOTE and ("remote" in loc or job["location"] == ""
-                           or _has_token(loc, REMOTE_ANYWHERE)):
-        # Unqualified remote. Some boards leave `location` empty and put the
-        # region in the title — "... Xet Storage - US Remote" — so re-check
-        # there before accepting, allowed keywords still winning.
-        loc_blob = f"{loc} {title.lower()}"
-        if (_has_token(loc_blob, LOCATION_EXCLUDE)
-                and not _has_token(loc_blob, LOCATION_KEYWORDS)):
-            return False
-    else:
-        return False
 
-    # A role-keyword title is decisive — nothing below this point rejects.
-    # fit_score() only decides ORDER in the digest from here on.
-    return True
+def matches(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
+    return reject_reason(job, boilerplate, max_age, pay_tier) is None
 
 
 def region_for(location):
-    # Longest matching place name wins: "New South Wales" (Australia) beats
-    # "wales", "London, Ontario" beats "london", "Perth, Scotland" beats "perth".
+    # Longest matching place name wins: "London, Ontario" beats "london".
     loc = (location or "").lower()
     best, best_len = None, 0
-    for region in ("india", "canada", "eu", "apac", "uae"):
-        for kw in REGION_KEYWORDS[region]:
+    for region, kws in REGION_KEYWORDS.items():
+        for kw in kws:
             if len(kw) > best_len and _token_re(kw).search(loc):
                 best, best_len = region, len(kw)
     if best:
         return best
-    if not loc or "remote" in loc or _has_token(loc, REMOTE_ANYWHERE):
+    if (not loc or "remote" in loc or _has_token(loc, REMOTE_ANYWHERE)
+            or _has_token(loc, REMOTE_AREA_TERMS)):
         return "remote"
     return "default"
 
@@ -2723,33 +3248,74 @@ def save_health(health):
 PRETTY_SKILLS = {
     "react": "React", "reactjs": "React", "typescript": "TypeScript",
     "javascript": "JavaScript", "next.js": "Next.js", "nextjs": "Next.js",
-    "node": "Node", "node.js": "Node.js", "graphql": "GraphQL", "css": "CSS",
-    "html": "HTML", "aws": "AWS", "gcp": "GCP", "sql": "SQL", "llm": "LLM",
-    "rag": "RAG", "mcp": "MCP", "ssr": "SSR", "a11y": "a11y", "ai": "AI",
-    "ci/cd": "CI/CD", "seo": "SEO", "i18n": "i18n", "redux": "Redux",
-    "frontend": "Frontend", "tailwind": "Tailwind", "vite": "Vite",
-    "apollo": "Apollo", "postgresql": "PostgreSQL", "postgres": "Postgres",
+    "node": "Node.js", "node.js": "Node.js", "graphql": "GraphQL", "css": "CSS",
+    "html": "HTML", "ssr": "SSR", "a11y": "Accessibility", "accessibility": "Accessibility",
+    "seo": "SEO", "i18n": "i18n", "redux": "Redux", "tailwind": "Tailwind", "vite": "Vite",
+    "apollo": "Apollo", "apollo federation": "Apollo Federation", "jest": "Jest",
+    "core web vitals": "Core Web Vitals", "design system": "Design systems",
+    "web performance": "Web performance", "tanstack": "TanStack", "react query": "React Query",
 }
+CORE_STACK_ORDER = ["React", "TypeScript", "Next.js", "JavaScript", "GraphQL"]
+
 
 def explain_match(job):
-    """The LinkedIn-style "why you're seeing this": profile skills the posting
-    asks for (core stack first), skill overlap, experience ask, level."""
+    """Why you're seeing this: the core stack the post needs, the other
+    resume skills it names, AI boost terms, experience ask and level."""
     title = job["title"]
-    text = f"{title.lower()} {_desc_text(job.get('description'))}"
-    vocab = [s for s in SKILL_VOCAB if _token_re(s).search(text)]
-    have = [s for s in vocab if s in SKILLS]
-    have.sort(key=lambda s: (s not in CORE_TERMS, vocab.index(s)))
-    pretty = list(dict.fromkeys(PRETTY_SKILLS.get(s, s.title()) for s in have))
-    years = years_required(job.get("description") or "")
+    desc = job.get("description") or ""
+    stack = core_stack_hits(desc, lenient=True) if desc else set()
+    if not stack:                       # short description: the title says it
+        stack = {CORE_STACK_PRETTY[m] for m in _CORE_STACK_RE.findall(title.lower())
+                 if m in CORE_STACK_PRETTY}
+    core = [s for s in CORE_STACK_ORDER if s in stack]
+    if not core and desc and len(frontend_work_signals(desc)) >= FE_WORK_MIN_SIGNALS:
+        core = ["Frontend work (framework not named)"]
+    d = _desc_text(desc)
+    extra = [PRETTY_SKILLS[t] for t in PRETTY_SKILLS
+             if t in SKILLS and PRETTY_SKILLS[t] not in CORE_STACK_ORDER and _token_re(t).search(d)]
+    years = years_required(desc)
     in_band = sorted(y for y in years if EXP_MIN_YEARS <= y <= EXP_MAX_YEARS)
     t = title.lower()
-    level = ("Lead" if _has_token(t, ["lead"]) else
+    level = ("Staff" if _has_token(t, ["staff"]) else
+             "Lead" if _has_token(t, ["lead"]) else
              "Senior" if _has_token(t, ["senior", "sr", "sr.", "iii", "3"]) else
              "Mid" if _has_token(t, ["ii", "2", "mts"]) else "")
-    return {"skills": pretty[:6], "skill_hits": len(have), "skill_total": len(vocab),
+    return {"skills": core + list(dict.fromkeys(extra))[:4], "core": core,
+            "ai": ai_boost_terms(desc),
             "years": (in_band or sorted(years) or [None])[0],
-            "years_ok": bool(years) and experience_overlaps(job.get("description") or ""),
+            "years_ok": bool(years) and experience_overlaps(desc),
             "level": level}
+
+
+# One line on why a role beats the current one (Senior SWE, current employer):
+# pay band from the CSV tier, then what the role itself adds.
+STEP_UP_BY_TIER = {
+    "9-gov-portal": "Official government job portal",
+    "0-quant": "Top trading firm: pay well above product-company bands",
+    "6-ai-startup": "Well-funded AI company: AI-native product work plus equity",
+}
+STEP_UP_BY_PAY = {
+    "top": "Top-of-market pay band and a stronger engineering brand",
+    "high": "Pays above typical Noida senior bands at a strong product company",
+    "mid": "Established product company",
+    "low": "Large employer",
+}
+
+
+def step_up_reason(tier, pay_tier, title, region, why):
+    base = STEP_UP_BY_TIER.get(tier) or STEP_UP_BY_PAY.get(pay_tier) or "Product company"
+    if tier == "7-premium" and pay_tier in ("top", "high"):
+        base = "Premium brand with top-of-market pay"
+    extras = []
+    if why.get("level") == "Staff":
+        extras.append("Staff title, a level above Senior")
+    if region in ("canada", "germany", "sweden", "finland"):
+        extras.append(f"move to {REGION_LABELS[region]}")
+    elif region == "remote":
+        extras.append("remote")
+    if why.get("ai"):
+        extras.append("uses your AI-agent / MCP work")
+    return base + ("; " + ", ".join(extras) if extras else "")
 
 
 def _short_locations(locs, limit=3):
@@ -2788,79 +3354,83 @@ def _age_label(age):
     return "new" if age is None else "today" if age <= 0 else "1 day ago" if age == 1 else f"{age} days ago"
 
 
-def _digest_sections(new_matches):
-    by_region = {}
-    for m in _group_matches(new_matches):
-        by_region.setdefault(m["region"], []).append(m)
+def ranked_matches(new_matches):
+    """REFERRAL first, then match score, then freshest (owner, 2026-10-24)."""
+    return sorted(_group_matches(new_matches),
+                  key=lambda x: (not x.get("referral"), -x["fit"],
+                                 x["age"] if x["age"] is not None else 99))
+
+
+def _region_counts(items):
+    c = collections.Counter(m["region"] for m in items)
     order = lambda r: REGION_ORDER.index(r) if r in REGION_ORDER else len(REGION_ORDER)
-    return [(r, sorted(items, key=lambda x: (-x["fit"], x["age"] if x["age"] is not None else 99)))
-            for r, items in sorted(by_region.items(), key=lambda kv: order(kv[0]))]
+    return " · ".join(f"{REGION_LABELS.get(r, r)} {n}" for r, n in sorted(c.items(), key=lambda kv: order(kv[0])))
 
 
-def render_text(sections, total):
-    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
-    lines = [f"{total} new role{'s' if total != 1 else ''} — {counts}", ""]
-    for region, items in sections:
-        rel = Path(RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])).name
-        lines += [f"{REGION_LABELS.get(region, region).upper()} ({len(items)}) — resume: {rel}", ""]
-        for n, m in enumerate(items, 1):
-            star = "  ★ referral" if m.get("referral") else ""
-            lines.append(f"{n}. {m['title']} — {m['company']}{star}")
-            lines.append(f"   {_meta_line(m)}")
-            if m["why"]["skills"]:
-                lines.append(f"   Matches: {', '.join(m['why']['skills'])}")
-            lines.append(f"   {m['url']}")
-            lines.append("")
+def _tag(m):
+    if m.get("referral"):
+        return "REFERRAL" + (f" ({m['referral_via']} group)" if m.get("referral_via") else "")
+    return "★ network" if m.get("network") else ""
+
+
+def render_text(items):
+    total = len(items)
+    lines = [f"{total} new role{'s' if total != 1 else ''} — {_region_counts(items)}",
+             f"Resume: {Path(RESUME_FILE).name} · REFERRAL first, then match score", ""]
+    for n, m in enumerate(items, 1):
+        tag = f"[{_tag(m)}] " if _tag(m) else ""
+        lines.append(f"{n}. {tag}{m['company']} — {m['title']}")
+        lines.append(f"   {_meta_line(m)}")
+        if m["why"]["skills"]:
+            lines.append(f"   Core skills: {', '.join(m['why']['skills'])}")
+        if m["why"]["ai"]:
+            lines.append(f"   AI boost: {', '.join(m['why']['ai'])}")
+        lines.append(f"   Step up: {m['step_up']}")
+        lines.append(f"   {m['url']}")
+        lines.append("")
     return "\n".join(lines)
 
 
-EMAIL_CARDS_PER_REGION = 10    # full cards; the rest of a region become one-liners
 EMAIL_MAX_BYTES = 90_000       # Gmail clips bodies over ~102 KB — overflow goes
                                # to the attached full digest instead
 
+
 def _meta_line(m):
-    """'Bengaluru, India · today · Senior · 5+ yrs (in range) · 8/10 skills'"""
+    """'Bengaluru, India · score 82/100 · today · Senior · 5+ yrs (in range)'"""
     why = m["why"]
-    bits = [_short_locations(m["locations"], 2), _age_label(m["age"])]
+    bits = [_short_locations(m["locations"], 2), f"score {m['fit']}/100", _age_label(m["age"])]
     if why["level"]:
         bits.append(why["level"])
     if why["years"] is not None:
         bits.append(f"{why['years']}+ yrs" + (" (in range)" if why["years_ok"] else ""))
-    if why["skill_total"] >= 3:          # below that the posting had no real description
-        bits.append(f"{why['skill_hits']}/{why['skill_total']} skills")
     if m.get("count", 1) > 1:
         bits.append(f"{m['count']} postings")
     return " · ".join(b for b in bits if b)
 
 
-def render_html(sections, total, boards, cards_per_region=EMAIL_CARDS_PER_REGION,
-                max_bytes=None, notes=()):
-    """Plain HTML — headings, numbered lists, links; no CSS or colours, so it
+def render_html(items, boards, max_bytes=None, notes=()):
+    """Plain HTML — headings, a numbered list, links; no CSS or colours, so it
     reads the same in every mail client. Returns (html, n_left_out); past
-    max_bytes the rest is left to the attached full digest (Gmail clips ~102 KB).
-    cards_per_region is kept for the caller's API; every role is one list item."""
+    max_bytes the rest is left to the attached full digest (Gmail clips ~102 KB)."""
     esc = html.escape
-    counts = " · ".join(f"{REGION_LABELS.get(r, r)} {len(items)}" for r, items in sections)
+    total = len(items)
     parts = [f"<html><body><h2>{total} new role{'s' if total != 1 else ''}</h2>"
-             f"<p>{esc(counts)}<br>{datetime.now().strftime('%A %d %b, %H:%M')} · best fit first</p>"]
+             f"<p>{esc(_region_counts(items))}<br>{datetime.now().strftime('%A %d %b, %H:%M')}"
+             f" · REFERRAL first, then match score · resume: {esc(Path(RESUME_FILE).name)}</p><ol>"]
     size, left_out = len(parts[0]), 0
-    for region, items in sections:
-        rel = Path(RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])).name
-        head = (f"<h3>{esc(REGION_LABELS.get(region, region))} ({len(items)})</h3>"
-                f"<p>Resume: {esc(rel)}</p><ol>")
-        parts.append(head)
-        size += len(head)
-        for i, m in enumerate(items):
-            star = " ★ referral" if m.get("referral") else ""
-            skills = (f"<br>Matches: {esc(', '.join(m['why']['skills']))}" if m["why"]["skills"] else "")
-            item = (f'<li><a href="{esc(m["url"], quote=True)}"><b>{esc(m["title"])}</b></a> — '
-                    f'{esc(m["company"])}{star}<br>{esc(_meta_line(m))}{skills}<br><br></li>')
-            if max_bytes and size + len(item) > max_bytes:
-                left_out += len(items) - i
-                break
-            parts.append(item)
-            size += len(item)
-        parts.append("</ol>")
+    for i, m in enumerate(items):
+        tag = f"<b>{esc(_tag(m))}</b> · " if _tag(m) else ""
+        skills = (f"<br>Core skills: {esc(', '.join(m['why']['skills']))}" if m["why"]["skills"] else "")
+        ai = f"<br>AI boost: {esc(', '.join(m['why']['ai']))}" if m["why"]["ai"] else ""
+        item = (f'<li>{tag}<a href="{esc(m["url"], quote=True)}"><b>{esc(m["title"])}</b></a> — '
+                f'{esc(m["company"])}<br>{esc(_meta_line(m))}{skills}{ai}'
+                f'<br>Step up: {esc(m["step_up"])}<br><br></li>')
+        if max_bytes and size + len(item) > max_bytes:
+            left_out = total - i
+            break
+        parts.append(item)
+        size += len(item)
+    parts.append("</ol>")
     foot = [f"Checked {boards} career boards. Links open the job description, not the apply form."]
     if left_out:
         foot.append(f"{left_out} more roles are in the attached full digest.")
@@ -2874,11 +3444,11 @@ def send_email(new_matches, boards=0, notes=()):
         print("No new matches — no email sent.")
         return
 
-    sections = _digest_sections(new_matches)
-    total = sum(len(items) for _, items in sections)
-    body = render_text(sections, total) + "".join(f"\nNote: {n}" for n in notes)
-    page, left_out = render_html(sections, total, boards, max_bytes=EMAIL_MAX_BYTES, notes=notes)
-    full_page, _ = render_html(sections, total, boards, cards_per_region=10**6, notes=notes)
+    items = ranked_matches(new_matches)
+    total = len(items)
+    body = render_text(items) + "".join(f"\nNote: {n}" for n in notes)
+    page, left_out = render_html(items, boards, max_bytes=EMAIL_MAX_BYTES, notes=notes)
+    full_page, _ = render_html(items, boards, notes=notes)
 
     if not (SMTP_USER and SMTP_PASS):
         print("SMTP not configured — digest below:\n")
@@ -2889,9 +3459,11 @@ def send_email(new_matches, boards=0, notes=()):
               f"{left_out} roles only in the full digest)")
         return
 
-    region_counts = " · ".join(f"{len(items)} {REGION_LABELS.get(r, r)}" for r, items in sections)
+    referrals = sum(1 for m in items if m.get("referral"))
     msg = EmailMessage()
-    msg["Subject"] = f"[Job alerts] {total} new role{'s' if total != 1 else ''} — {region_counts}"
+    msg["Subject"] = (f"[Job alerts] {total} new role{'s' if total != 1 else ''}"
+                      + (f" — {referrals} REFERRAL" if referrals else "")
+                      + f" — {_region_counts(items)}")
     msg["From"], msg["To"] = SMTP_USER, EMAIL_TO
     msg.set_content(body)
     msg.add_alternative(page, subtype="html")
@@ -2899,13 +3471,9 @@ def send_email(new_matches, boards=0, notes=()):
         # attachments don't count toward Gmail's clipping limit
         msg.add_attachment(full_page.encode("utf-8"), maintype="text", subtype="html",
                            filename=f"job-digest-{datetime.now():%Y-%m-%d}.html")
-
-    for region in {m["region"] for m in new_matches}:
-        rel = RESUME_BY_REGION.get(region, RESUME_BY_REGION["default"])
-        p = HERE / rel
-        if p.exists():
-            msg.add_attachment(p.read_bytes(), maintype="application",
-                               subtype="pdf", filename=p.name)
+    p = HERE / RESUME_FILE
+    if p.exists():
+        msg.add_attachment(p.read_bytes(), maintype="application", subtype="pdf", filename=p.name)
 
     with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT,
                           context=ssl.create_default_context()) as s:
@@ -2933,17 +3501,43 @@ def _fetch_row(row, first_check=False):
     return row, jobs, None
 
 
-def main():
+def load_companies():
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
-        companies = list(csv.DictReader(f))
+        return list(csv.DictReader(f))
 
+
+def _match_record(row, j):
+    """The digest entry for a matching posting (j["region"] set by matches())."""
+    company = row["company"]
+    key = company.strip().lower()
+    via = REFERRAL_GROUP.get(key)
+    referral = key in STRONG_REFERRALS or via is not None
+    network = key in REFERRAL_NETWORK
+    pay = (row.get("pay_tier") or "").strip().lower()
+    why = explain_match(j)
+    step_up = step_up_reason(row.get("tier", ""), pay, j["title"], j["region"], why)
+    if j.get("via"):                     # government portal: say why it's open to you
+        step_up = j["via"] + step_up[step_up.find(";"):] if ";" in step_up else j["via"]
+    return {
+        "company": j.get("employer") or company, "title": j["title"],
+        "location": j["location"], "url": j["url"], "region": j["region"],
+        "fit": min(100, fit_score(j, pay) + (NETWORK_BONUS if network else 0)),
+        "age": age_days(j), "referral": referral, "referral_via": via, "network": network,
+        "why": why, "step_up": step_up,
+    }
+
+
+def main():
+    companies = load_companies()
     seen = load_seen()
     new_matches = []
 
     # Boards are independent hosts, so fetch them concurrently — sequential
     # took ~10 min once the self-hosted boards (Microsoft pages 10 at a time)
-    # joined. Results are still processed in CSV order.
-    known = {k.split(":", 1)[0] for k in seen}
+    # joined. Results are still processed in CSV order. A company is "known"
+    # once it has been checked under the current CHECKED_MARK; bumping the mark
+    # re-backfills every board once (done when the matching rules changed).
+    known = {k.rsplit(":", 1)[0] for k in seen if k.endswith(":" + CHECKED_MARK)}
     with ThreadPoolExecutor(FETCH_WORKERS) as pool:
         results = list(pool.map(lambda r: _fetch_row(r, r["company"] not in known), companies))
     # A source that errors is named in the email, so a broken fetcher is
@@ -2958,25 +3552,19 @@ def main():
     for row, jobs, err in results:
         boilerplate = boilerplate_terms(jobs)
         window = None if row["company"] in known else BACKFILL_DAYS
+        pay = (row.get("pay_tier") or "").strip().lower()
         if not err:
             seen.add(f"{row['company']}:{CHECKED_MARK}")
         for j in jobs:
-            company = row["company"]
-            if not matches(j, boilerplate, window):
+            if "via" in j and portal_skip(j):
                 continue
-            key = f"{company}:{j['id']}"
+            if not matches(j, boilerplate, window, pay):
+                continue
+            key = f"{row['company']}:{j['id']}"
             if key in seen:
                 continue
             seen.add(key)
-            referral = company.strip().lower() in PRIORITY_COMPANIES
-            new_matches.append({
-                "company": company, "title": j["title"],
-                "location": j["location"], "url": j["url"],
-                "region": region_for(j["location"]),
-                "fit": fit_score(j) + (REFERRAL_BONUS if referral else 0),
-                "age": age_days(j), "referral": referral,
-                "why": explain_match(j),
-            })
+            new_matches.append(_match_record(row, j))
 
     send_email(new_matches, boards=len(companies), notes=notes)
     save_seen(seen)
@@ -2984,7 +3572,63 @@ def main():
     print(f"\nDone. {len(new_matches)} new, {len(seen)} tracked total.")
 
 
+def dry_run(cache=None, samples=10):
+    """Everything main() does except state: no seen_jobs / source_health
+    writes, no email. Judges every open posting (as on a first check, so
+    seen_jobs is ignored), prints the ranked digest, a count of rejection
+    reasons and sample rejections. `cache` saves the fetched postings to a
+    JSON file — or reuses it — so a rule change can be diffed without
+    re-fetching 500 boards."""
+    companies = load_companies()
+    saved = {}
+    if cache and Path(cache).exists():
+        saved = {c: (jobs, err) for c, jobs, err in json.loads(Path(cache).read_text())}
+        print(f"Loaded {sum(len(j) for j, _ in saved.values())} postings from {cache}.")
+    todo = [r for r in companies if r["company"] not in saved]      # rows added since
+    save = lambda: cache and Path(cache).write_text(
+        json.dumps([(c, j, e) for c, (j, e) in saved.items()]))
+    with ThreadPoolExecutor(FETCH_WORKERS) as pool:
+        for n, (row, jobs, err) in enumerate(pool.map(lambda r: _fetch_row(r, True), todo), 1):
+            saved[row["company"]] = (jobs, str(err) if err else None)
+            if n % 50 == 0:
+                save()                      # a crash late in a sweep keeps what it has
+    if todo and save():
+        print(f"Saved postings to {cache}.")
+    results = [(r, *saved[r["company"]]) for r in companies]
+    found, rejected = [], []
+    for row, jobs, err in results:
+        boilerplate = boilerplate_terms(jobs)
+        pay = (row.get("pay_tier") or "").strip().lower()
+        for j in jobs:
+            j = dict(j)
+            if "via" in j and portal_skip(j):
+                continue
+            why = reject_reason(j, boilerplate, BACKFILL_DAYS, pay)
+            if why is None:
+                found.append(_match_record(row, j))
+            else:
+                rejected.append((row["company"], j, why))
+    items = ranked_matches(found)
+    print(render_text(items[:samples * 3]))
+    page, _ = render_html(items, len(companies))
+    (HERE / "digest_preview.html").write_text(page, encoding="utf-8")
+    titled = [r for r in rejected if _role_title(r[1]["title"])]
+    print(f"\n{len(items)} matches (from {len(found)} postings) across "
+          f"{len({m['company'] for m in items})} companies; {len(rejected)} postings rejected, "
+          f"{len(titled)} of them with a searched title. Reasons for those:")
+    for why, n in collections.Counter(w for _, _, w in titled).most_common():
+        print(f"  {n:6d}  {why}")
+    errors = [(r["company"], e) for r, _, e in results if e]
+    if errors:
+        print(f"\n{len(errors)} sources errored: " + "; ".join(f"{c} ({e[:60]})" for c, e in errors))
+    return items, rejected
+
+
 if __name__ == "__main__":
     if "--dump-skills" in sys.argv:
         sys.exit(dump_skills())
+    if "--dry-run" in sys.argv:
+        arg = lambda flag: sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv else None
+        dry_run(arg("--cache"), int(arg("--samples") or 10))
+        sys.exit(0)
     sys.exit(main())
