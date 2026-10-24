@@ -222,10 +222,10 @@
   "zero_since": null
  },
  "Atlassian": {
-  "count": 0,
-  "nonzero": 355,
+  "count": 354,
+  "nonzero": 354,
   "nonzero_at": "2026-10-24",
-  "zero_since": "2026-10-24"
+  "zero_since": null
  },
  "Autodesk": {
   "count": 192,
@@ -252,8 +252,8 @@
   "zero_since": null
  },
  "Bending Spoons": {
-  "count": 51,
-  "nonzero": 51,
+  "count": 52,
+  "nonzero": 52,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -480,8 +480,8 @@
   "zero_since": null
  },
  "Cloudflare": {
-  "count": 453,
-  "nonzero": 453,
+  "count": 454,
+  "nonzero": 454,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -978,8 +978,8 @@
   "zero_since": null
  },
  "Fractile": {
-  "count": 40,
-  "nonzero": 40,
+  "count": 39,
+  "nonzero": 39,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1656,8 +1656,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 370,
-  "nonzero": 370,
+  "count": 600,
+  "nonzero": 600,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1692,8 +1692,8 @@
   "zero_since": null
  },
  "MongoDB": {
-  "count": 383,
-  "nonzero": 383,
+  "count": 382,
+  "nonzero": 382,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1860,8 +1860,8 @@
   "zero_since": null
  },
  "Oracle": {
-  "count": 325,
-  "nonzero": 325,
+  "count": 350,
+  "nonzero": 350,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1932,8 +1932,8 @@
   "zero_since": null
  },
  "Perplexity": {
-  "count": 131,
-  "nonzero": 131,
+  "count": 132,
+  "nonzero": 132,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -1962,8 +1962,8 @@
   "zero_since": null
  },
  "Pinterest": {
-  "count": 161,
-  "nonzero": 161,
+  "count": 163,
+  "nonzero": 163,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2040,8 +2040,8 @@
   "zero_since": null
  },
  "Property Finder": {
-  "count": 35,
-  "nonzero": 35,
+  "count": 36,
+  "nonzero": 36,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2100,8 +2100,8 @@
   "zero_since": null
  },
  "Razorpay": {
-  "count": 26,
-  "nonzero": 26,
+  "count": 25,
+  "nonzero": 25,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2202,8 +2202,8 @@
   "zero_since": null
  },
  "Rubrik": {
-  "count": 149,
-  "nonzero": 149,
+  "count": 148,
+  "nonzero": 148,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2412,8 +2412,8 @@
   "zero_since": null
  },
  "Stripe": {
-  "count": 720,
-  "nonzero": 720,
+  "count": 719,
+  "nonzero": 719,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2466,8 +2466,8 @@
   "zero_since": null
  },
  "Swiggy": {
-  "count": 203,
-  "nonzero": 203,
+  "count": 202,
+  "nonzero": 202,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2562,8 +2562,8 @@
   "zero_since": null
  },
  "Toast": {
-  "count": 322,
-  "nonzero": 322,
+  "count": 321,
+  "nonzero": 321,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
@@ -2646,8 +2646,8 @@
   "zero_since": null
  },
  "Viktor": {
-  "count": 31,
-  "nonzero": 31,
+  "count": 29,
+  "nonzero": 29,
   "nonzero_at": "2026-10-24",
   "zero_since": null
  },
