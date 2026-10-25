@@ -318,8 +318,8 @@
   "zero_since": null
  },
  "Barclays": {
-  "count": 600,
-  "nonzero": 600,
+  "count": 473,
+  "nonzero": 473,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
@@ -1524,8 +1524,8 @@
   "zero_since": null
  },
  "HPE": {
-  "count": 600,
-  "nonzero": 600,
+  "count": 584,
+  "nonzero": 584,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
@@ -1716,8 +1716,8 @@
   "zero_since": null
  },
  "Intel": {
-  "count": 600,
-  "nonzero": 600,
+  "count": 120,
+  "nonzero": 120,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
@@ -2016,8 +2016,8 @@
   "zero_since": null
  },
  "Majid Al Futtaim": {
-  "count": 243,
-  "nonzero": 243,
+  "count": 251,
+  "nonzero": 251,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
@@ -2046,8 +2046,8 @@
   "zero_since": null
  },
  "Mastercard": {
-  "count": 29,
-  "nonzero": 29,
+  "count": 564,
+  "nonzero": 564,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
@@ -2130,8 +2130,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 160,
-  "nonzero": 160,
+  "count": 600,
+  "nonzero": 600,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
@@ -2316,8 +2316,8 @@
   "zero_since": null
  },
  "Nike": {
-  "count": 600,
-  "nonzero": 600,
+  "count": 324,
+  "nonzero": 324,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
@@ -2442,8 +2442,8 @@
   "zero_since": null
  },
  "Palo Alto Networks": {
-  "count": 600,
-  "nonzero": 600,
+  "count": 412,
+  "nonzero": 412,
   "nonzero_at": "2026-10-25",
   "zero_since": null
  },
