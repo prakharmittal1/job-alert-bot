@@ -47,7 +47,8 @@ Single-file Python + a CSV of targets. Keep it that way.
   Refresh from the next quarter's list the same way. Sweden: Platsbanken via the open JobTech
   JobSearch API (`fetch_jobtech`). Finland: Työmarkkinatori search POST +
   `/api/jobposting-new/v1/public/jobpostings/{id}` (`fetch_tyomarkkinatori`).
-  Germany/Sweden/Finland have no sponsor-licence flag to filter on — any
+  (Portals exist only for those four countries; the UK, EU, APAC and UAE
+  are covered through company boards.) Germany/Sweden/Finland have no sponsor-licence flag to filter on — any
   employer can hire through a Blue Card / work permit — so English-language
   and seniority filters do the work there. `portal_skip()` drops postings
   from companies we read directly, staffing agencies and IT-services firms
@@ -104,10 +105,14 @@ Single-file Python + a CSV of targets. Keep it that way.
   skills, UI-work words, AI boost, experience, pay tier, level); it only
   orders. **Don't hardcode skills** — they load from the resume via
   `load_skills()` against `SKILL_VOCAB`.
-- Regions (owner, 2026-10-24): India, Canada, Germany, Sweden, Finland, plus
-  remote open to them. `REGION_KEYWORDS` is the single list for both the gate
-  (`eligible_regions()`) and `region_for()`; longest matching place wins. UK /
-  rest of EU / AU / SG / HK / UAE moved into `LOCATION_EXCLUDE`. Umbrella
+- Regions (owner, 2026-10-25): India, Canada, Germany, Sweden, Finland, UK &
+  Ireland, western/northern Europe (NL, FR, ES, PT, IT, DK, NO, BE, AT, CH,
+  LU — region `europe`), Australia / Singapore / Hong Kong (`apac`) and UAE
+  (`uae`), plus remote open to them. Eastern Europe incl. Poland, the Baltics,
+  Greece, Malta, Cyprus and Iceland are in `LOCATION_EXCLUDE`. (2026-10-24 →
+  25 only the first five were targets; UK/EU/APAC/UAE were restored with 79
+  companies.) `REGION_KEYWORDS` is the single list for both the gate
+  (`eligible_regions()`) and `region_for()`; longest matching place wins. Umbrella
   areas (`REMOTE_AREA_TERMS`: Europe, EMEA, DACH, Nordics, North America)
   pass only when no ineligible place sits beside them ("London, EMEA" is UK). A blank location counts as unqualified remote — so a parser
   that drops locations leaks US roles as "Remote — worldwide" (Workable did:
@@ -115,7 +120,7 @@ Single-file Python + a CSV of targets. Keep it that way.
   `LOCATION_EXCLUDE` hits ("Anywhere in the United States" is US). Owner is
   **not US work-authorised**.
 - First check of a company (no `"<Company>:<CHECKED_MARK>"` key in
-  seen_jobs.json; the mark is `__checked_2026-10-24__` — bumping it
+  seen_jobs.json; the mark is `__checked_2026-10-25__` — bumping it
   re-backfills every board once, done when the rules changed): its matches
   are shown regardless of age, once (`BACKFILL_DAYS`), and candidates get
   their detail calls too — otherwise
@@ -152,8 +157,20 @@ Single-file Python + a CSV of targets. Keep it that way.
   the tag to Wolt and Deliveroo (DoorDash) and VMware (Broadcom).
   `REFERRAL_NETWORK` (Google, Microsoft, LinkedIn…) gets a ★ and
   `NETWORK_BONUS`. Dedup via `seen_jobs.json` (keys `"Company:jobid"`).
-- Boards are fetched with `FETCH_WORKERS` threads. `_request()` retries 429/503
-  and connection errors with backoff — Microsoft rate-limits fast paging.
+- Boards are fetched with `FETCH_WORKERS` threads. `_request()` paces each
+  host with a random gap (`_pace`), retries 429/503 and connection errors with
+  jittered exponential backoff (honouring Retry-After), and slows a host that
+  rate-limited us for the rest of the run (`_slow_down`). **Policy (owner
+  asked for "by hook or crook", 2026-10-25): be a patient client, never defeat
+  a block** — no CAPTCHA/Cloudflare-challenge solving, proxy rotation,
+  disguise to get past a 403/429 wall, or anything behind a login. Boards
+  that only open that way stay `broken` with the reason in notes (Clio,
+  Zepto, Confluent, Citadel from CI IPs, Wayfair).
+- Fallback sources when there's no ATS API (2026-10-25): page-embedded data
+  (`fetch_deel_careers` reads deel.com/careers' Next.js payload), Attrax
+  server-rendered tiles (`fetch_attrax`, Wise), Radancy (NetApp uses `<h3>`),
+  and sitemaps listing one page per role (`fetch_sitemap_jobs`, Framer:
+  token `sitemap_url /careers/` — space, since `|` means several boards). Check a site's sitemap before giving up.
 - Email is deliberately plain (owner's call): unstyled HTML — headings,
   numbered list, links, no CSS or colours — plus a plain-text part.
 - Finding a board for a JS-rendered careers site: open it in headless Chrome
@@ -209,7 +226,7 @@ Single-file Python + a CSV of targets. Keep it that way.
 - Paging caps: `WORKDAY_MAX_POSTINGS` / `SMARTRECRUITERS_MAX_POSTINGS` /
   `EIGHTFOLD_MAX_POSTINGS` (600). Workday reports `total` on the FIRST page only
   and rejects limit>20. A Workday board bigger than the cap is re-queried with
-  its own country facet (`_workday_country_facet`, `ELIGIBLE_COUNTRIES`) —
+  its own country facet (`_workday_country_facet`, `ELIGIBLE_COUNTRIES` — every target country) —
   NVIDIA lists 2,000+ and the cap used to drop most of its 308 eligible roles. Newest-first boards stop at `_cutoff()`.
 - CSV `confidence` column: `ok` = fetch verified with a date + posting count in
   notes; `broken` = audited and returns 0 postings, reason in notes (do not

@@ -28,6 +28,7 @@ import html
 import io
 import json
 import os
+import random
 import re
 import smtplib
 import ssl
@@ -455,11 +456,12 @@ MAX_AGE_DAYS = 3
 # "<Company>:__checked__" in seen_jobs.json marks it done. Boards that page
 # newest-first (Microsoft, Apple, Oracle, Goldman) only reach their own cutoff.
 BACKFILL_DAYS = 10_000   # i.e. no age limit — the board still lists the role
-# Bumped on 2026-10-24 when the matching rules and regions changed, so every
+# Bumped on 2026-10-24 when the matching rules and regions changed, and again
+# on 2026-10-25 when UK/Europe/APAC/UAE were restored, so every
 # board re-backfills once: roles that match only under the new rules (Staff
 # titles, NVIDIA beyond its first 600, DoorDash Canada/India) get alerted.
 # Roles already alerted stay deduped by their own keys.
-CHECKED_MARK = "__checked_2026-10-24__"
+CHECKED_MARK = "__checked_2026-10-25__"
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -496,10 +498,13 @@ NO_SPONSORSHIP_RE = [
 # Single source of truth for "where is this job": the location gate accepts
 # any of these and region_for() files the role under the matching region.
 # Matched as whole TOKENS — substring matching let "india" hit "Indiana".
-# Owner's eligible countries since 2026-10-24: India, Canada, Germany, Sweden,
-# Finland, plus remote roles open to any of them. (UK/rest of EU, Australia,
-# Singapore, Hong Kong and UAE were targets until then; they are now in
-# LOCATION_EXCLUDE.) ISO-3 codes cover Amazon ("IND", "DEU", "SWE").
+# Owner's target regions (2026-10-25): India, Canada, Germany, Sweden, Finland,
+# the UK, Ireland and western/northern Europe (NL, FR, ES, PT, IT, DK, NO, BE,
+# AT, CH, LU), Australia, Singapore, Hong Kong and the UAE, plus remote roles
+# open to any of them. Eastern Europe (incl. Poland), the Baltics, Greece,
+# Malta, Cyprus and Iceland are out (owner, 2026-10-25). Avoided on purpose
+# because they collide with US places: cambridge, athens, birmingham, reading,
+# oxford, victoria. ISO-3 codes cover Amazon ("IND", "DEU", "GBR").
 REGION_KEYWORDS = {
     "india": [
         "india", "ind", "delhi", "new delhi", "ncr", "noida", "gurgaon",
@@ -536,6 +541,31 @@ REGION_KEYWORDS = {
         "finland", "suomi", "helsinki", "espoo", "tampere", "oulu", "turku", "vantaa",
         "jyväskylä", "jyvaskyla",
     ],
+    # UK, Ireland and western/northern Europe (restored 2026-10-25)
+    "europe": [
+        "united kingdom", "uk", "england", "scotland", "wales", "northern ireland",
+        "great britain", "gbr", "london", "manchester", "edinburgh", "glasgow", "bristol",
+        "leeds", "belfast", "cardiff", "sheffield", "newcastle", "nottingham", "brighton",
+        "ireland", "irl", "dublin", "cork", "galway", "limerick",
+        "netherlands", "nld", "amsterdam", "rotterdam", "utrecht", "eindhoven", "the hague",
+        "delft", "france", "fra", "paris", "lyon", "toulouse", "marseille", "lille",
+        "nantes", "bordeaux", "grenoble", "sophia antipolis", "spain", "esp", "madrid",
+        "barcelona", "valencia", "malaga", "málaga", "seville", "sevilla", "bilbao",
+        "portugal", "prt", "lisbon", "lisboa", "porto", "braga", "italy", "ita", "milan",
+        "milano", "rome", "roma", "turin", "torino", "bologna", "denmark", "dnk",
+        "copenhagen", "aarhus", "norway", "oslo", "trondheim", "belgium", "brussels",
+        "antwerp", "ghent", "austria", "vienna", "wien", "graz", "linz", "switzerland",
+        "zurich", "zürich", "geneva", "genève", "lausanne", "basel", "bern", "luxembourg",
+    ],
+    # Australia, Singapore, Hong Kong (restored 2026-10-25)
+    "apac": [
+        "australia", "aus", "sydney", "melbourne", "brisbane", "perth", "adelaide",
+        "canberra", "new south wales", "queensland", "singapore", "sgp", "hong kong",
+        "hkg", "kowloon", "apac", "asia pacific",
+    ],
+    # UAE / Dubai (restored 2026-10-25); nationals-only roles are still dropped
+    "uae": ["uae", "united arab emirates", "dubai", "abu dhabi", "sharjah", "ajman",
+            "ras al khaimah", "ras al-khaimah", "fujairah", "al ain", "u.a.e"],
 }
 LOCATION_KEYWORDS = [k for ks in REGION_KEYWORDS.values() for k in ks]
 # Umbrella areas that contain an eligible country: "Remote - Europe", "EMEA",
@@ -566,37 +596,20 @@ LOCATION_EXCLUDE = [
     "san francisco", "sunnyvale", "mountain view", "palo alto", "austin",
     "chicago", "boston", "atlanta", "denver", "los angeles", "san jose",
     "bay area", "nyc", "remote us",
-    # no longer eligible since 2026-10-24: UK & Ireland, the rest of Europe,
-    # Australia / Singapore / Hong Kong, and the Gulf
-    "united kingdom", "uk", "england", "scotland", "wales", "northern ireland",
-    "great britain", "gbr", "london", "manchester", "edinburgh", "glasgow", "bristol",
-    "leeds", "belfast", "cardiff", "sheffield", "newcastle", "nottingham", "brighton",
-    "ireland", "irl", "dublin", "cork", "galway", "limerick",
-    "netherlands", "nld", "amsterdam", "rotterdam", "utrecht", "eindhoven", "the hague",
-    "delft", "france", "fra", "paris", "lyon", "toulouse", "marseille", "lille",
-    "nantes", "bordeaux", "grenoble", "sophia antipolis", "spain", "esp", "madrid",
-    "barcelona", "valencia", "malaga", "málaga", "seville", "sevilla", "bilbao",
-    "portugal", "prt", "lisbon", "lisboa", "porto", "braga", "italy", "ita", "milan",
-    "milano", "rome", "roma", "turin", "torino", "bologna", "denmark", "dnk",
-    "copenhagen", "aarhus", "norway", "oslo", "trondheim", "belgium", "brussels",
-    "antwerp", "ghent", "austria", "vienna", "wien", "graz", "linz", "switzerland",
-    "zurich", "zürich", "geneva", "genève", "lausanne", "basel", "bern", "poland",
-    "pol", "warsaw", "warszawa", "krakow", "kraków", "wroclaw", "wrocław", "gdansk",
-    "gdańsk", "poznan", "poznań", "lodz", "łódź", "katowice", "czech", "czechia",
-    "cze", "prague", "praha", "brno", "romania", "rou", "bucharest", "cluj", "iasi",
-    "iași", "timisoara", "estonia", "tallinn", "tartu", "latvia", "riga", "lithuania",
-    "vilnius", "kaunas", "hungary", "budapest", "greece", "grc", "athens",
-    "thessaloniki", "bulgaria", "sofia", "plovdiv", "slovakia", "bratislava",
-    "slovenia", "ljubljana", "croatia", "zagreb", "luxembourg", "malta", "cyprus",
-    "limassol", "nicosia", "iceland", "reykjavik", "serbia", "belgrade", "albania",
-    "tirana", "turkey", "istanbul", "ukraine", "kyiv", "armenia", "yerevan",
-    "australia", "aus", "sydney", "melbourne", "brisbane", "perth", "adelaide",
-    "canberra", "new south wales", "queensland", "singapore", "sgp", "hong kong",
-    "hkg", "kowloon", "apac", "asia pacific",
-    "uae", "united arab emirates", "dubai", "abu dhabi", "sharjah", "ajman",
-    "ras al khaimah", "ras al-khaimah", "fujairah", "al ain", "u.a.e", "kuwait",
-    "bahrain", "oman", "riyadh", "doha", "south africa", "egypt", "cairo", "nigeria",
-    "kenya", "pakistan", "karachi", "lahore", "sri lanka", "bangladesh",
+    # outside the target regions (owner, 2026-10-25): eastern Europe incl. Poland,
+    # the Baltics, Greece, Malta, Cyprus, Iceland, non-EU Europe, the rest of the
+    # Gulf, Africa, South Asia beyond India ("athens" alone is often Georgia, US)
+    "poland", "pol", "warsaw", "warszawa", "krakow", "kraków", "wroclaw", "wrocław",
+    "gdansk", "gdańsk", "poznan", "poznań", "lodz", "łódź", "katowice", "czech",
+    "czechia", "cze", "prague", "praha", "brno", "romania", "rou", "bucharest", "cluj",
+    "iasi", "iași", "timisoara", "estonia", "tallinn", "tartu", "latvia", "riga",
+    "lithuania", "vilnius", "kaunas", "hungary", "budapest", "greece", "grc", "athens",
+    "thessaloniki", "bulgaria", "sofia", "plovdiv", "slovakia", "bratislava", "slovenia",
+    "ljubljana", "croatia", "zagreb", "malta", "cyprus", "limassol", "nicosia",
+    "iceland", "reykjavik", "serbia", "belgrade", "albania", "tirana", "turkey",
+    "istanbul", "ukraine", "kyiv", "armenia", "yerevan", "kuwait", "bahrain", "oman",
+    "riyadh", "doha", "south africa", "egypt", "cairo", "nigeria", "kenya", "pakistan",
+    "karachi", "lahore", "sri lanka", "bangladesh",
 ]
 
 # Base skills (used if no resume file is found). The resume extends this set.
@@ -637,10 +650,12 @@ SKILL_VOCAB = sorted(set(BASE_SKILLS + [
 ]))
 
 # Digest order is REFERRAL first, then score; regions only label each role.
-REGION_ORDER = ["india", "canada", "germany", "sweden", "finland", "remote", "default"]
+REGION_ORDER = ["india", "canada", "germany", "sweden", "finland", "europe", "apac", "uae",
+                "remote", "default"]
 REGION_LABELS = {
     "india": "India", "canada": "Canada", "germany": "Germany", "sweden": "Sweden",
-    "finland": "Finland", "remote": "Remote", "default": "Other",
+    "finland": "Finland", "europe": "UK & Europe", "apac": "Australia · Singapore · Hong Kong",
+    "uae": "UAE / Dubai", "remote": "Remote", "default": "Other",
 }
 
 # Strong referrals (owner, 2026-10-24): tagged REFERRAL and listed first.
@@ -664,7 +679,11 @@ PAY_TIER_BONUS = {"top": 10, "high": 6, "mid": 2, "low": 0}
 
 RESUME_FILE = "resumes/Prakhar_Mittal.pdf"     # one resume for every region now
 # Country names as boards' location facets spell them (Workday filter)
-ELIGIBLE_COUNTRIES = ["India", "Canada", "Germany", "Sweden", "Finland"]
+ELIGIBLE_COUNTRIES = [
+    "India", "Canada", "Germany", "Sweden", "Finland", "United Kingdom", "Ireland",
+    "Netherlands", "France", "Spain", "Portugal", "Italy", "Denmark", "Norway", "Belgium",
+    "Austria", "Switzerland", "Luxembourg", "Australia", "Singapore", "Hong Kong",
+    "United Arab Emirates"]
 
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
@@ -839,23 +858,54 @@ SKILLS = load_skills()
 # Fetch helpers
 # --------------------------------------------------------------------------- #
 
-def _request(method, url, retries=4, **kw):
-    """requests + polite retry on 429/503. Microsoft rate-limits its career API
-    after a few dozen quick pages; honour Retry-After, else back off 2/4/8 s."""
+# Per-host pacing: a short random gap between requests to the same host, and
+# a host that rate-limited us is slowed down for the rest of the run. Being a
+# patient, irregular client is what keeps a board from blocking the bot — it
+# never tries to get past a block (no challenge solving, proxies or disguise).
+_HOST_LOCK = threading.Lock()
+_HOST_NEXT = {}             # host -> earliest time the next request may go
+_HOST_GAP = {}              # host -> current base gap in seconds
+HOST_GAP_MIN, HOST_GAP_MAX = 0.3, 8.0
+
+
+def _pace(url):
+    host = urlparse(url).netloc
+    with _HOST_LOCK:
+        gap = _HOST_GAP.get(host, HOST_GAP_MIN)
+        now = time.time()
+        start = max(now, _HOST_NEXT.get(host, 0))
+        _HOST_NEXT[host] = start + gap * random.uniform(0.6, 1.6)
+    if start > now:
+        time.sleep(start - now)
+
+
+def _slow_down(host):
+    with _HOST_LOCK:
+        _HOST_GAP[host] = min(HOST_GAP_MAX, _HOST_GAP.get(host, HOST_GAP_MIN) * 2.5)
+
+
+def _request(method, url, retries=5, **kw):
+    """requests + polite retry on 429/503 (and connection errors). Honours
+    Retry-After; otherwise backs off exponentially with random jitter, and
+    slows every later request to that host for the rest of the run.
+    Microsoft rate-limits its career API after a few dozen quick pages."""
+    host = urlparse(url).netloc
     for attempt in range(retries):
+        _pace(url)
         try:
             r = requests.request(method, url, timeout=REQUEST_TIMEOUT, **kw)
         except (requests.ConnectionError, requests.Timeout):
             # Visa/Intel's Workday hosts time out on connect now and then
             if attempt == retries - 1:
                 raise
-            time.sleep(2 ** (attempt + 1))
+            time.sleep(2 ** (attempt + 1) * random.uniform(0.7, 1.5))
             continue
         if r.status_code not in (429, 503) or attempt == retries - 1:
             break
-        # rate limits reset over tens of seconds, not two: 5 / 15 / 30 s
+        _slow_down(host)
         wait = r.headers.get("Retry-After", "")
-        time.sleep(min(int(wait), 60) if wait.isdigit() else (5, 15, 30)[min(attempt, 2)])
+        base = int(wait) if wait.isdigit() else 5 * 3 ** attempt      # 5 / 15 / 45 / 135 s
+        time.sleep(min(base, 150) * random.uniform(0.8, 1.4))
     r.raise_for_status()
     return r
 
@@ -1528,8 +1578,9 @@ def fetch_radancy(host):
             href = re.search(r'href="(/job/[^"]+)"', b)
             if not href:
                 continue
-            title = re.search(r"<h2[^>]*>(.*?)</h2>", b, re.S)
-            loc = re.search(r'class="job-location"[^>]*>(.*?)</span>', b, re.S)
+            # Intuit uses <h2>, NetApp <h3> and "job-location job-default"
+            title = re.search(r"<h[23][^>]*>(.*?)</h[23]>", b, re.S)
+            loc = re.search(r'class="job-location[^"]*"[^>]*>(.*?)</span>', b, re.S)
             out.append({
                 "id": href.group(1).rstrip("/").split("/")[-1],
                 "title": _strip_html(title.group(1)) if title else "",
@@ -2588,6 +2639,112 @@ def fetch_tyomarkkinatori(keyword):
     return out
 
 
+ATTRAX_MAX_PAGES = 30      # 12 tiles a page
+
+
+def fetch_attrax(host):
+    """Attrax career sites (Wise: wise.jobs). The /jobs page is server-rendered,
+    12 vacancy tiles per ?page=N; each tile has the id, title, a free-text
+    location and the country as a CSS class ("attrax-vacancy-tile--uk").
+    Candidates get their job page's schema.org JobPosting for date + text."""
+    out, seen_ids = [], set()
+    for page in range(1, ATTRAX_MAX_PAGES + 1):
+        html_page = _bget(f"https://{host}/jobs", headers=_HTML,
+                          params={"page": page}).content.decode("utf-8", "replace")
+        tiles = re.findall(r'class="([^"]*attrax-vacancy-tile[^"]*)"\s+data-jobid="(\d+)"(.*?)'
+                           r'(?=class="[^"]*attrax-vacancy-tile[^"]*"\s+data-jobid=|$)', html_page, re.S)
+        new = 0
+        for classes, jid, body in tiles:
+            if jid in seen_ids:
+                continue
+            seen_ids.add(jid); new += 1
+            link = re.search(r'href="(/job/[^"]+)"[^>]*>(.*?)</a>', body, re.S)
+            loc = re.search(r'location-freetext.*?item-value">(.*?)</p>', body, re.S)
+            country = [c.split("--")[1].replace("-", " ") for c in classes.split()
+                       if c.startswith("attrax-vacancy-tile--") and c.split("--")[1]
+                       not in ("all", "no-author")]
+            out.append({
+                "id": jid, "title": _strip_html(link.group(2)) if link else "",
+                "location": _join_locations(_strip_html(loc.group(1)) if loc else "", country[-1:] if country else []),
+                "url": f"https://{host}{link.group(1)}" if link else f"https://{host}/jobs",
+                "description": "", "posted": None,
+            })
+        if not new:
+            break
+        time.sleep(0.3)
+    for job in out:
+        if _worth_details(job["title"]) and _location_may_match(job["location"]):
+            try:
+                d = _jsonld_job(job["url"])
+            except Exception:
+                continue
+            job["posted"] = d.get("datePosted")
+            job["description"] = _strip_html(d.get("description", ""))
+            job["location"] = _join_locations(job["location"], _jsonld_location(d))
+    return out
+
+
+def fetch_deel_careers(_token=None):
+    """Deel's own openings (Deel hosts other companies' boards, not its own):
+    deel.com/careers embeds the full list in its Next.js payload — title,
+    every location, Ashby publish date and id. Candidates get the job page's
+    schema.org JobPosting from jobs.deel.com for the description."""
+    page = _bget("https://www.deel.com/careers/", headers=_HTML).text.replace('\\"', '"')
+    out, seen_ids = [], set()
+    for chunk in page.split('{"id":0,"attributes":{')[1:]:
+        jid = re.search(r'"ashby_id":"([0-9a-f-]{36})"', chunk)
+        if not jid or jid.group(1) in seen_ids or '"is_listed":false' in chunk[:3000]:
+            continue
+        seen_ids.add(jid.group(1))
+        title = re.search(r'"title":"(.*?)"', chunk)
+        locs = re.search(r'"all_locations":\[(.*?)\]', chunk)
+        posted = re.search(r'"ashby_published_date":"([^"]*)"', chunk)
+        out.append({
+            "id": jid.group(1), "title": title.group(1) if title else "",
+            "location": _join_locations(re.findall(r'"([^"]+)"', locs.group(1)) if locs else []),
+            "url": f"https://jobs.deel.com/deel/job-details/{jid.group(1)}",
+            "description": "", "posted": posted.group(1) if posted else None,
+        })
+    for job in out:
+        if _worth_details(job["title"], job["posted"]) and _location_may_match(job["location"]):
+            try:
+                job["description"] = _strip_html(_jsonld_job(job["url"]).get("description", ""))
+            except Exception:
+                pass
+    return out
+
+
+def fetch_sitemap_jobs(token):
+    """Careers sites that publish one page per role only through their
+    sitemap (Framer: framer.com/careers/<slug>). token = "sitemap_url /path/"
+    (space-separated: "|" already means several boards in fetch_for_row).
+    Title = the page's <h1> (or <title>), location = the "Location <x>" line,
+    description = page text. Fetched only for titles worth judging."""
+    sitemap, _, prefix = token.partition(" ")
+    xml = _get(sitemap).text
+    urls = [u for u in re.findall(r"<loc>([^<]+)</loc>", xml)
+            if prefix in u and not u.rstrip("/").endswith(prefix.rstrip("/"))]
+    out = []
+    for url in dict.fromkeys(urls):
+        slug_title = url.rstrip("/").rsplit("/", 1)[-1].replace("-", " ").title()
+        job = {"id": url.rstrip("/").rsplit("/", 1)[-1], "title": slug_title, "location": "",
+               "url": url, "description": "", "posted": None}
+        if _worth_details(slug_title):
+            try:
+                page = _bget(url, headers=_HTML).text
+                h1 = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.S)
+                text = _strip_html(re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S))
+                job["title"] = _strip_html(h1.group(1)) if h1 else slug_title
+                loc = re.search(r"\bLocation\s+([A-Z][\w ,/()-]{1,60}?)\s+(?:Team|Department|Apply|Type)\b", text)
+                job["location"] = loc.group(1).strip() if loc else ""
+                i = text.find(job["title"], len(text) // 10)
+                job["description"] = text[i:i + 12000] if i >= 0 else text[:12000]
+            except Exception:
+                pass
+        out.append(job)
+    return out
+
+
 PORTAL_FETCHERS = {"ba_jobsuche": fetch_ba_jobsuche, "jobbank": fetch_jobbank,
                    "jobtech": fetch_jobtech, "tyomarkkinatori": fetch_tyomarkkinatori}
 
@@ -2646,7 +2803,7 @@ ATS_FETCHERS = {
     "turbohire": fetch_turbohire, "avature_rss": fetch_avature_rss,
     "citadel": fetch_citadel, "deshaw": fetch_deshaw,
     "phenom": fetch_phenom, "revolut_people": fetch_revolut_people,
-    **PORTAL_FETCHERS,
+    **PORTAL_FETCHERS, "attrax": fetch_attrax, "sitemap_jobs": fetch_sitemap_jobs,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
@@ -2658,7 +2815,7 @@ CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "optiver": fetch_optiver, "zerodha": fetch_zerodha,
                    "sea": fetch_sea, "bending_spoons": fetch_bending_spoons,
                    "deutschebank": fetch_deutschebank, "deriv": fetch_deriv,
-                   "emirates": fetch_emirates}
+                   "emirates": fetch_emirates, "deel_careers": fetch_deel_careers}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
@@ -3119,7 +3276,7 @@ def reject_reason(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
         return "needs a citizenship or security clearance"
     regions = eligible_regions(job["location"], title)
     if not regions:
-        return "location not in India / Canada / Germany / Sweden / Finland or open remote"
+        return "location outside the target regions (or not open remote)"
     if REQUIRE_SENIORITY and not _has_any(blob, SENIORITY_HINTS):
         return "no seniority signal"
     if not is_fresh(job, max_age):
@@ -3309,7 +3466,7 @@ def step_up_reason(tier, pay_tier, title, region, why):
     extras = []
     if why.get("level") == "Staff":
         extras.append("Staff title, a level above Senior")
-    if region in ("canada", "germany", "sweden", "finland"):
+    if region in ("canada", "germany", "sweden", "finland", "europe", "apac", "uae"):
         extras.append(f"move to {REGION_LABELS[region]}")
     elif region == "remote":
         extras.append("remote")

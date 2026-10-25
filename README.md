@@ -2,7 +2,8 @@
 
 Watches ~550 target companies' job boards and emails you **new** roles that are a
 step up: senior frontend / full-stack / software engineer jobs in India, Canada,
-Germany, Sweden or Finland (or remote open to them), REFERRAL companies first.
+the UK & western/northern Europe, Australia, Singapore, Hong Kong or the UAE (or
+remote open to them), REFERRAL companies first.
 
 ## Files
 - `job_alert_bot.py` — the bot
@@ -44,8 +45,11 @@ A role qualifies only if it clears every filter below; the match score only rank
    "German is a plus" is fine.
 5. **Citizenship / clearance** — "must be a citizen", security clearance,
    Sicherheitsüberprüfung, Canadian Reliability Status, ITAR are out.
-6. **Location** — India, Canada, Germany, Sweden, Finland, or remote open to them
-   ("Remote – Europe", "Nordics", "North America"). "London, EMEA" is UK = out.
+6. **Location** — India, Canada, Germany, Sweden, Finland, UK, Ireland, Netherlands,
+   France, Spain, Portugal, Italy, Denmark, Norway, Belgium, Austria, Switzerland,
+   Luxembourg, Australia, Singapore, Hong Kong, UAE — or remote open to them.
+   Eastern Europe (incl. Poland), the Baltics, Greece, Malta, Cyprus, Iceland and
+   the US are out.
 7. **Smart gate** — React, TypeScript, Next.js, JavaScript or GraphQL must be a
    *required* skill or core responsibility: not a nice-to-have, not "work with
    our front-end team", not one name in "Java, C++, Python, JavaScript or Go".
@@ -59,7 +63,7 @@ A role qualifies only if it clears every filter below; the match score only rank
 9. **India pay tier** — India roles count only at companies whose CSV `pay_tier` is
    `top` or `high` (plausibly 50 LPA+ for a senior frontend engineer). Bank /
    financial-services GCCs (JPMorgan, Morgan Stanley, Amex, Barclays…) and IT
-   services are `low`; they still count in Canada/Germany/Sweden/Finland.
+   services are `low`; they still count outside India.
 
 **Government job portals** — also searched, for roles open to someone applying
 from abroad: Germany's Bundesagentur für Arbeit (the data behind Make it in

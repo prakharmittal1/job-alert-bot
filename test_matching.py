@@ -43,13 +43,13 @@ CASES = [
  ("Senior Frontend Engineer", "Remote (US)", FE, False),
  ("Senior Frontend Engineer", "Remote - Worldwide", FE, True),
  ("Senior Frontend Engineer", "Anywhere in the United States", FE, False),
- ("Senior Frontend Engineer", "Sydney, Australia", FE, False),
- ("Senior Frontend Engineer", "Singapore", FE, False),
- ("Senior Frontend Engineer", "Dubai, UAE", FE, False),
- ("Senior Frontend Engineer", "Hong Kong", FE, False),
+ ("Senior Frontend Engineer", "Sydney, Australia", FE, True),
+ ("Senior Frontend Engineer", "Singapore", FE, True),
+ ("Senior Frontend Engineer", "Dubai, UAE", FE, True),
+ ("Senior Frontend Engineer", "Hong Kong", FE, True),
  ("Senior Frontend Engineer", "Tokyo, Japan", FE, False),
  ("Senior Frontend Engineer", "Chennai, Tamil Nadu, IND", FE, True),
- ("Senior Frontend Engineer", "Cambridge, UK", FE, False),
+ ("Senior Frontend Engineer", "Cambridge, UK", FE, True),
  ("Senior Frontend Engineer", "Bratislava, Slovakia", FE, False),
  ("Senior Frontend Engineer", "Remote - USA or Canada", FE, True),
  ("Senior Frontend Engineer", "Toronto", "Applicants must be authorized to work in the U.S. without sponsorship.", False),
@@ -72,7 +72,7 @@ CASES = [
  ("Frontend Engineer 🚨 Urgent Hiring Immediate Joiner", "Bengaluru", FE, False),
  ("Software Developer (React) - Up to £200,000 + Bonus", "Berlin", FE, False),
  ("Product Designer - Design Systems", "Toronto", FE, False),
- ("Senior Frontend Engineer", "Sydney, New South Wales, Australia", FE, False),
+ ("Senior Frontend Engineer", "Sydney, New South Wales, Australia", FE, True),
  # lower-case "react" is the verb (Confluent's template), not the library
  ("Senior Software Engineer", "Remote - Canada", "Data streaming so companies can react faster. Java, Kafka.", False),
  ("Senior Software Engineer", "Remote - Canada", "Our UI is built in React and GraphQL.", True),
@@ -145,8 +145,8 @@ CASES = [
  ("Senior Frontend Developer (UAE National)", "Abu Dhabi, UAE", FE, False),
  ("Frontend Engineer - Emiratisation", "Dubai, UAE", FE, False),
  ("Senior Frontend Engineer", "Dubai, UAE", "React and TypeScript. This position is open to UAE Nationals only.", False),
- ("Senior Frontend Engineer", "Emirates Group Headquarters, Dubai, United Arab Emirates", FE, False),  # UAE no longer eligible
- ("Senior Frontend Engineer", "Sharjah", FE, False),
+ ("Senior Frontend Engineer", "Emirates Group Headquarters, Dubai, United Arab Emirates", FE, True),
+ ("Senior Frontend Engineer", "Sharjah", FE, True),
  # frontend named only as a team to work with, or as hardware, isn't evidence
  ("Senior Software Engineer, Trading Service", "Bengaluru", "Build low-latency order services in Go. Collaborate cross-functionally with product managers, front end, qa and infra engineers to get things done.", False),
  ("Senior Software Engineer", "Bengaluru", "Embedded C/C++ firmware on ARM Cortex-M; driver development for analog and digital sensor front-ends; Zephyr RTOS.", False),
@@ -158,14 +158,24 @@ CASES = [
  ("Senior Frontend Engineer", "Stockholm, Sweden", FE, True),
  ("Senior Frontend Engineer", "Helsinki", FE, True),
  ("Senior Frontend Engineer", "Germany, Munich", FE, True),
- ("Senior Frontend Engineer", "London, UK", FE, False),
- ("Senior Frontend Engineer", "Dublin, Ireland", FE, False),
- ("Senior Frontend Engineer", "Amsterdam", FE, False),
+ ("Senior Frontend Engineer", "London, UK", FE, True),
+ ("Senior Frontend Engineer", "Dublin, Ireland", FE, True),
+ ("Senior Frontend Engineer", "Amsterdam", FE, True),
  ("Senior Frontend Engineer", "Remote - Europe", FE, True),
- ("Senior Frontend Engineer", "London, EMEA", FE, False),
+ ("Senior Frontend Engineer", "London, EMEA", FE, True),
  ("Senior Frontend Engineer", "Remote - North America", FE, True),
  ("Senior Frontend Engineer", "London; Berlin", FE, True),
- ("Senior Frontend Engineer", "Remote - UK", FE, False),
+ ("Senior Frontend Engineer", "Remote - UK", FE, True),
+ # eastern Europe, the Baltics, Greece, Malta, Cyprus, Iceland are out (owner, 2026-10-25)
+ ("Senior Frontend Engineer", "Warsaw, Poland", FE, False),
+ ("Senior Frontend Engineer", "Prague, Czechia", FE, False),
+ ("Senior Frontend Engineer", "Bucharest, Romania", FE, False),
+ ("Senior Frontend Engineer", "Tallinn, Estonia", FE, False),
+ ("Senior Frontend Engineer", "Athens, Greece", FE, False),
+ ("Senior Frontend Engineer", "Warsaw, Poland; Berlin, Germany", FE, True),   # Berlin wins
+ ("Senior Frontend Engineer", "Remote - EMEA", FE, True),
+ ("Senior Frontend Engineer", "Vienna, Austria", FE, True),
+ ("Senior Frontend Engineer", "Riyadh, Saudi Arabia", FE, False),
  # AI words never qualify: the brief's "AI, Copilot, Prompt, SQL" posting
  ("Senior Software Engineer", "Bengaluru, India", "We are an AI-first team. You will use Copilot daily, write prompts for our LLM agents, and query data with SQL. Strong prompt engineering and SQL skills required. You will build AI workflows, evaluate model outputs, and tune prompts with our data team. 5+ years of experience in software development.", False),
  ("AI Trainer - React", "Remote", FE, False),
@@ -304,7 +314,7 @@ def reason_cases():
     """The digest's rejection reasons name the rule that fired."""
     j = lambda t, loc, d: {"title": t, "location": loc, "description": d, "posted": NOW, "id": "x", "url": ""}
     r = bot.reject_reason
-    return [("location reason", r(j("Senior Frontend Engineer", "London, UK", FE)).startswith("location")),
+    return [("location reason", r(j("Senior Frontend Engineer", "Warsaw, Poland", FE)).startswith("location")),
             ("smart-gate reason", "required or core skill" in r(j("Senior Software Engineer", "Toronto", BE + " " * 300))),
             ("match has no reason", r(j("Senior Frontend Engineer", "Toronto", FE)) is None)]
 
