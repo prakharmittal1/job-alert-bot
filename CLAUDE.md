@@ -120,7 +120,7 @@ Single-file Python + a CSV of targets. Keep it that way.
   `LOCATION_EXCLUDE` hits ("Anywhere in the United States" is US). Owner is
   **not US work-authorised**.
 - First check of a company (no `"<Company>:<CHECKED_MARK>"` key in
-  seen_jobs.json; the mark is `__checked_2026-10-25__` — bumping it
+  seen_jobs.json; the mark is `__checked_2026-10-25b__` — bumping it
   re-backfills every board once, done when the rules changed): its matches
   are shown regardless of age, once (`BACKFILL_DAYS`), and candidates get
   their detail calls too — otherwise

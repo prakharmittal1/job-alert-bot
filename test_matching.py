@@ -290,7 +290,15 @@ def workday_facet_cases():
                       {"id": "in", "descriptor": "India"}, {"id": "us", "descriptor": "United States"},
                       {"id": "de", "descriptor": "Germany"}]}]}]
     got = bot._workday_country_facet(facets)
+    cities = [{"facetParameter": "locationMainGroup", "values": [
+        {"facetParameter": "locations", "values": [
+            {"id": "sg", "descriptor": "Singapore"}, {"id": "hk", "descriptor": "Hong Kong"},
+            {"id": "pune", "descriptor": "Pune, India"}, {"id": "dub", "descriptor": "Dublin, Ireland"},
+            {"id": "arl", "descriptor": "Arlington, Virginia"}]}]}]
+    city_got = bot._workday_country_facet(cities)
     return [("nested country facet found", got == {"locationHierarchy1": ["in", "de"]}),
+            ("city-level facet keeps every target city (Mastercard)",
+             city_got == {"locations": ["sg", "hk", "pune", "dub"]}),
             ("no country facet -> {}", bot._workday_country_facet(facets[:1]) == {})]
 
 

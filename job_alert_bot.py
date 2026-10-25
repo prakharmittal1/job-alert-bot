@@ -461,7 +461,7 @@ BACKFILL_DAYS = 10_000   # i.e. no age limit — the board still lists the role
 # board re-backfills once: roles that match only under the new rules (Staff
 # titles, NVIDIA beyond its first 600, DoorDash Canada/India) get alerted.
 # Roles already alerted stay deduped by their own keys.
-CHECKED_MARK = "__checked_2026-10-25__"
+CHECKED_MARK = "__checked_2026-10-25b__"
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -1115,20 +1115,37 @@ def parse_workday_url(url):
 
 
 def _workday_country_facet(facets):
-    """{facetParameter: [ids]} for the eligible countries, from whichever
-    facet lists countries by name (NVIDIA: locationHierarchy1). {} if none."""
+    """{facetParameter: [ids]} that narrows a Workday board to the target
+    regions. A real country facet (NVIDIA's locationHierarchy1) is used when
+    3+ values are target countries by name; otherwise a city-level location
+    facet ("Pune, India", "Dublin, Ireland" — Mastercard has no country
+    facet) contributes every value in a target region. {} if neither.
+    (Matching country names alone picked Mastercard's "Singapore" and "Hong
+    Kong" cities and cut its 1,142 roles to 29.)"""
     wanted = {c.lower() for c in ELIGIBLE_COUNTRIES}
-    for f in facets:
-        vals = f.get("values") or []
-        if vals and "values" in vals[0]:                 # nested group
-            got = _workday_country_facet(vals)
-            if got:
-                return got
-            continue
-        ids = [v["id"] for v in vals if (v.get("descriptor") or "").strip().lower() in wanted]
-        if ids:
-            return {f.get("facetParameter"): ids}
-    return {}
+    city_level = {}
+
+    def walk(fs):
+        nonlocal city_level
+        for f in fs:
+            vals = f.get("values") or []
+            if vals and "values" in vals[0]:                 # nested group
+                got = walk(vals)
+                if got:
+                    return got
+                continue
+            param = f.get("facetParameter") or ""
+            exact = [v["id"] for v in vals if (v.get("descriptor") or "").strip().lower() in wanted]
+            if len(exact) >= 3:
+                return {param: exact}
+            if not city_level and re.search(r"location|country", param, re.I):
+                ids = [v["id"] for v in vals
+                       if eligible_regions(v.get("descriptor") or "") - {"remote"}]
+                if ids:
+                    city_level = {param: ids}
+        return {}
+
+    return walk(facets) or city_level
 
 
 def fetch_workday(host, site):
