@@ -120,7 +120,7 @@ Single-file Python + a CSV of targets. Keep it that way.
   `LOCATION_EXCLUDE` hits ("Anywhere in the United States" is US). Owner is
   **not US work-authorised**.
 - First check of a company (no `"<Company>:<CHECKED_MARK>"` key in
-  seen_jobs.json; the mark is `__checked_2026-10-25b__` — bumping it
+  seen_jobs.json; the mark is `__checked_2026-10-26__` — bumping it
   re-backfills every board once, done when the rules changed): its matches
   are shown regardless of age, once (`BACKFILL_DAYS`), and candidates get
   their detail calls too — otherwise
@@ -166,6 +166,11 @@ Single-file Python + a CSV of targets. Keep it that way.
   disguise to get past a 403/429 wall, or anything behind a login. Boards
   that only open that way stay `broken` with the reason in notes (Clio,
   Zepto, Confluent, Citadel from CI IPs, Wayfair).
+- Amazon is fetched one search per target country (`AMAZON_COUNTRIES`,
+  `normalized_country_code[]`): a single global search capped at 400 was ~70%
+  US and saw 5 of India's 373 software roles. ByteDance's own site uses the
+  same supplier API as TikTok (`_fetch_bytedance_supplier`); `fetch_bytedance`
+  skips roles also listed on lifeattiktok.com.
 - Fallback sources when there's no ATS API (2026-10-25): page-embedded data
   (`fetch_deel_careers` reads deel.com/careers' Next.js payload), Attrax
   server-rendered tiles (`fetch_attrax`, Wise), Radancy (NetApp uses `<h3>`),

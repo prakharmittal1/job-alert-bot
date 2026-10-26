@@ -461,7 +461,7 @@ BACKFILL_DAYS = 10_000   # i.e. no age limit — the board still lists the role
 # board re-backfills once: roles that match only under the new rules (Staff
 # titles, NVIDIA beyond its first 600, DoorDash Canada/India) get alerted.
 # Roles already alerted stay deduped by their own keys.
-CHECKED_MARK = "__checked_2026-10-25b__"
+CHECKED_MARK = "__checked_2026-10-26__"
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -1212,15 +1212,35 @@ def fetch_workday(host, site):
     return out
 
 
+# Amazon's ISO-3 country codes for the target regions. One search per country:
+# a single global search capped at 400 was ~70% US and cut India off at 5 of
+# its 373 software roles.
+AMAZON_COUNTRIES = ["IND", "CAN", "DEU", "SWE", "FIN", "GBR", "IRL", "NLD", "FRA", "ESP",
+                    "PRT", "ITA", "DNK", "NOR", "BEL", "AUT", "CHE", "LUX", "AUS", "SGP",
+                    "HKG", "ARE"]
+AMAZON_MAX_PER_COUNTRY = 500
+
+
 def fetch_amazon(_token=None):
+    out, seen_ids = [], set()
+    for country in AMAZON_COUNTRIES:
+        out += _fetch_amazon_country(country, seen_ids)
+    return out
+
+
+def _fetch_amazon_country(country, seen_ids):
     out, offset = [], 0
-    while offset < 400:  # cap
+    while offset < AMAZON_MAX_PER_COUNTRY:
         params = {"result_limit": 100, "offset": offset, "sort": "recent",
-                  "category[]": "software-development"}
+                  "category[]": "software-development", "normalized_country_code[]": country}
         data = _get("https://www.amazon.jobs/en/search.json", params=params).json()
         for j in data.get("jobs", []):
+            jid = str(j.get("id_icims") or j.get("id"))
+            if jid in seen_ids:
+                continue
+            seen_ids.add(jid)
             out.append({
-                "id": str(j.get("id_icims") or j.get("id")),
+                "id": jid,
                 "title": j.get("title", ""),
                 "location": j.get("normalized_location", "")
                             or j.get("location", ""),
@@ -1744,17 +1764,17 @@ def fetch_rippling(slug):
     return out
 
 
-def fetch_tiktok(_token=None):
-    """lifeattiktok.com's public search API. No posted date is exposed, so a
-    role surfaces the first time it's seen and seen_jobs.json dedupes after."""
-    hdr = {"website-path": "tiktok", "Origin": "https://lifeattiktok.com",
-           "Referer": "https://lifeattiktok.com/"}
+def _fetch_bytedance_supplier(api, headers, link_base):
+    """ByteDance's shared careers API ("supplier" search), behind both
+    lifeattiktok.com and jobs.bytedance.com / joinbytedance.com. No posted
+    date is exposed, so a role surfaces the first time it's seen and
+    seen_jobs.json dedupes after."""
     out, offset = [], 0
     while offset < TIKTOK_MAX_POSTINGS:
-        data = _bpost("https://api.lifeattiktok.com/api/v1/public/supplier/search/job/posts",
+        data = _bpost(f"{api}/api/v1/public/supplier/search/job/posts",
                       {"recruitment_id_list": [], "job_category_id_list": [],
                        "subject_id_list": [], "location_code_list": [], "keyword": "",
-                       "limit": 200, "offset": offset}, headers=hdr).json().get("data") or {}
+                       "limit": 200, "offset": offset}, headers=headers).json().get("data") or {}
         posts = data.get("job_post_list") or []
         for j in posts:
             chain, ci = [], j.get("city_info")
@@ -1769,7 +1789,7 @@ def fetch_tiktok(_token=None):
             out.append({
                 "id": str(j.get("id")), "title": title,
                 "location": ", ".join(x for x in chain if x),
-                "url": f"https://lifeattiktok.com/search/{j.get('id')}",
+                "url": f"{link_base}/{j.get('id')}",
                 "description": _strip_html(f"{j.get('description', '')} {j.get('requirement', '')}"),
                 "posted": None,
             })
@@ -1778,6 +1798,32 @@ def fetch_tiktok(_token=None):
             break
         time.sleep(0.2)
     return out
+
+
+def fetch_tiktok(_token=None):
+    """lifeattiktok.com's public search API."""
+    return _fetch_bytedance_supplier(
+        "https://api.lifeattiktok.com",
+        {"website-path": "tiktok", "Origin": "https://lifeattiktok.com",
+         "Referer": "https://lifeattiktok.com/"},
+        "https://lifeattiktok.com/search")
+
+
+def fetch_bytedance(_token=None):
+    """ByteDance's own roles (joinbytedance.com, e.g. Lark, CapCut, Seed):
+    same API as TikTok's on jobs.bytedance.com; it wants website-path "en"
+    and the joinbytedance.com referer (anything else is a 400). Roles listed
+    on both sites are skipped here — the TikTok row already has them."""
+    tiktok_ids = set()
+    try:
+        tiktok_ids = {j["id"] for j in fetch_tiktok()}
+    except Exception:
+        pass
+    jobs = _fetch_bytedance_supplier(
+        "https://jobs.bytedance.com",
+        {"website-path": "en", "Referer": "https://joinbytedance.com/", "Accept-Language": "en-US"},
+        "https://joinbytedance.com/search")
+    return [j for j in jobs if j["id"] not in tiktok_ids]
 
 
 def fetch_goldman(_token=None):
@@ -2832,7 +2878,8 @@ CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "optiver": fetch_optiver, "zerodha": fetch_zerodha,
                    "sea": fetch_sea, "bending_spoons": fetch_bending_spoons,
                    "deutschebank": fetch_deutschebank, "deriv": fetch_deriv,
-                   "emirates": fetch_emirates, "deel_careers": fetch_deel_careers}
+                   "emirates": fetch_emirates, "deel_careers": fetch_deel_careers,
+                   "bytedance": fetch_bytedance}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
