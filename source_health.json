@@ -66,8 +66,8 @@
   "zero_since": null
  },
  "Affirm": {
-  "count": 245,
-  "nonzero": 245,
+  "count": 244,
+  "nonzero": 244,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -168,8 +168,8 @@
   "zero_since": null
  },
  "Amazon": {
-  "count": 702,
-  "nonzero": 702,
+  "count": 700,
+  "nonzero": 700,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -318,8 +318,8 @@
   "zero_since": null
  },
  "Barclays": {
-  "count": 438,
-  "nonzero": 438,
+  "count": 434,
+  "nonzero": 434,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -726,8 +726,8 @@
   "zero_since": null
  },
  "Costco": {
-  "count": 1998,
-  "nonzero": 1998,
+  "count": 1997,
+  "nonzero": 1997,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -888,8 +888,8 @@
   "zero_since": null
  },
  "Deliveroo": {
-  "count": 204,
-  "nonzero": 204,
+  "count": 202,
+  "nonzero": 202,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -1044,8 +1044,8 @@
   "zero_since": null
  },
  "ElevenLabs": {
-  "count": 145,
-  "nonzero": 145,
+  "count": 144,
+  "nonzero": 144,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -1182,8 +1182,8 @@
   "zero_since": null
  },
  "Finland Job Market (Ty\u00f6markkinatori)": {
-  "count": 81,
-  "nonzero": 81,
+  "count": 82,
+  "nonzero": 82,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -1362,8 +1362,8 @@
   "zero_since": null
  },
  "Gather AI": {
-  "count": 3,
-  "nonzero": 3,
+  "count": 4,
+  "nonzero": 4,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -1380,8 +1380,8 @@
   "zero_since": null
  },
  "Germany job portal (Bundesagentur f\u00fcr Arbeit)": {
-  "count": 555,
-  "nonzero": 555,
+  "count": 553,
+  "nonzero": 553,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -1728,8 +1728,8 @@
   "zero_since": null
  },
  "Intel": {
-  "count": 131,
-  "nonzero": 131,
+  "count": 132,
+  "nonzero": 132,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2124,8 +2124,8 @@
   "zero_since": null
  },
  "Meta": {
-  "count": 1312,
-  "nonzero": 1312,
+  "count": 1314,
+  "nonzero": 1314,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2142,8 +2142,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 500,
-  "nonzero": 500,
+  "count": 470,
+  "nonzero": 470,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2202,8 +2202,8 @@
   "zero_since": null
  },
  "Morgan Stanley": {
-  "count": 265,
-  "nonzero": 265,
+  "count": 264,
+  "nonzero": 264,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2328,8 +2328,8 @@
   "zero_since": null
  },
  "Nike": {
-  "count": 318,
-  "nonzero": 318,
+  "count": 316,
+  "nonzero": 316,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2370,8 +2370,8 @@
   "zero_since": null
  },
  "OKX": {
-  "count": 378,
-  "nonzero": 378,
+  "count": 376,
+  "nonzero": 376,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2388,8 +2388,8 @@
   "zero_since": null
  },
  "Okta": {
-  "count": 388,
-  "nonzero": 388,
+  "count": 387,
+  "nonzero": 387,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2400,8 +2400,8 @@
   "zero_since": null
  },
  "OpenAI": {
-  "count": 813,
-  "nonzero": 813,
+  "count": 812,
+  "nonzero": 812,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2550,8 +2550,8 @@
   "zero_since": null
  },
  "PhonePe": {
-  "count": 131,
-  "nonzero": 131,
+  "count": 130,
+  "nonzero": 130,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2850,8 +2850,8 @@
   "zero_since": null
  },
  "Ripple": {
-  "count": 110,
-  "nonzero": 110,
+  "count": 109,
+  "nonzero": 109,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2922,8 +2922,8 @@
   "zero_since": null
  },
  "SAP": {
-  "count": 353,
-  "nonzero": 353,
+  "count": 354,
+  "nonzero": 354,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -2988,8 +2988,8 @@
   "zero_since": null
  },
  "Sea (Shopee)": {
-  "count": 2331,
-  "nonzero": 2331,
+  "count": 2279,
+  "nonzero": 2279,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -3102,8 +3102,8 @@
   "zero_since": null
  },
  "Sonar": {
-  "count": 120,
-  "nonzero": 120,
+  "count": 121,
+  "nonzero": 121,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -3234,14 +3234,14 @@
   "zero_since": null
  },
  "Sweden Platsbanken (Arbetsf\u00f6rmedlingen)": {
-  "count": 248,
-  "nonzero": 248,
+  "count": 243,
+  "nonzero": 243,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
  "Swiggy": {
-  "count": 183,
-  "nonzero": 183,
+  "count": 182,
+  "nonzero": 182,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -3342,14 +3342,14 @@
   "zero_since": null
  },
  "Thomson Reuters": {
-  "count": 428,
-  "nonzero": 428,
+  "count": 427,
+  "nonzero": 427,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
  "TikTok": {
-  "count": 4304,
-  "nonzero": 4304,
+  "count": 4302,
+  "nonzero": 4302,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
@@ -3774,8 +3774,8 @@
   "zero_since": null
  },
  "Zscaler": {
-  "count": 365,
-  "nonzero": 365,
+  "count": 364,
+  "nonzero": 364,
   "nonzero_at": "2026-10-31",
   "zero_since": null
  },
