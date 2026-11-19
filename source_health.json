@@ -18,8 +18,8 @@
   "zero_since": null
  },
  "AMD": {
-  "count": 1300,
-  "nonzero": 1300,
+  "count": 1301,
+  "nonzero": 1301,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -54,9 +54,9 @@
   "zero_since": null
  },
  "Adobe": {
-  "count": 249,
-  "nonzero": 249,
-  "nonzero_at": "2026-11-17",
+  "count": 253,
+  "nonzero": 253,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Adyen": {
@@ -84,8 +84,8 @@
   "zero_since": null
  },
  "Airbnb": {
-  "count": 199,
-  "nonzero": 199,
+  "count": 197,
+  "nonzero": 197,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -168,8 +168,8 @@
   "zero_since": null
  },
  "Amazon": {
-  "count": 672,
-  "nonzero": 672,
+  "count": 667,
+  "nonzero": 667,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -198,8 +198,8 @@
   "zero_since": null
  },
  "Anthropic": {
-  "count": 644,
-  "nonzero": 644,
+  "count": 637,
+  "nonzero": 637,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -224,12 +224,12 @@
  "Apple": {
   "count": 140,
   "nonzero": 140,
-  "nonzero_at": "2026-11-18",
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Applied Intuition": {
-  "count": 329,
-  "nonzero": 329,
+  "count": 328,
+  "nonzero": 328,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -258,8 +258,8 @@
   "zero_since": null
  },
  "Asana": {
-  "count": 115,
-  "nonzero": 115,
+  "count": 116,
+  "nonzero": 116,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -276,8 +276,8 @@
   "zero_since": null
  },
  "Atlassian": {
-  "count": 264,
-  "nonzero": 264,
+  "count": 261,
+  "nonzero": 261,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -336,8 +336,8 @@
   "zero_since": null
  },
  "Benevity": {
-  "count": 20,
-  "nonzero": 20,
+  "count": 18,
+  "nonzero": 18,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -402,8 +402,8 @@
   "zero_since": null
  },
  "Booking.com": {
-  "count": 108,
-  "nonzero": 108,
+  "count": 109,
+  "nonzero": 109,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -426,15 +426,15 @@
   "zero_since": null
  },
  "Broadcom": {
-  "count": 405,
-  "nonzero": 405,
-  "nonzero_at": "2026-11-16",
+  "count": 420,
+  "nonzero": 420,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "BrowserStack": {
-  "count": 34,
-  "nonzero": 34,
-  "nonzero_at": "2026-11-16",
+  "count": 33,
+  "nonzero": 33,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Buffer": {
@@ -462,8 +462,8 @@
   "zero_since": null
  },
  "ByteDance": {
-  "count": 1397,
-  "nonzero": 1397,
+  "count": 1395,
+  "nonzero": 1395,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -630,8 +630,8 @@
   "zero_since": null
  },
  "Cloudflare": {
-  "count": 497,
-  "nonzero": 497,
+  "count": 496,
+  "nonzero": 496,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -648,8 +648,8 @@
   "zero_since": null
  },
  "Cognition": {
-  "count": 110,
-  "nonzero": 110,
+  "count": 111,
+  "nonzero": 111,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -768,20 +768,20 @@
   "zero_since": null
  },
  "CrowdStrike": {
-  "count": 377,
-  "nonzero": 377,
-  "nonzero_at": "2026-11-16",
+  "count": 392,
+  "nonzero": 392,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Crypto.com": {
-  "count": 86,
-  "nonzero": 86,
+  "count": 87,
+  "nonzero": 87,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Cursor (Anysphere)": {
-  "count": 93,
-  "nonzero": 93,
+  "count": 92,
+  "nonzero": 92,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -816,8 +816,8 @@
   "zero_since": null
  },
  "Databricks": {
-  "count": 900,
-  "nonzero": 900,
+  "count": 901,
+  "nonzero": 901,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -912,8 +912,8 @@
   "zero_since": null
  },
  "Descript": {
-  "count": 9,
-  "nonzero": 9,
+  "count": 10,
+  "nonzero": 10,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -966,8 +966,8 @@
   "zero_since": null
  },
  "Docusign": {
-  "count": 240,
-  "nonzero": 240,
+  "count": 242,
+  "nonzero": 242,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -978,8 +978,8 @@
   "zero_since": null
  },
  "DoorDash": {
-  "count": 468,
-  "nonzero": 468,
+  "count": 470,
+  "nonzero": 470,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1008,8 +1008,8 @@
   "zero_since": null
  },
  "Duolingo": {
-  "count": 55,
-  "nonzero": 55,
+  "count": 54,
+  "nonzero": 54,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1044,8 +1044,8 @@
   "zero_since": null
  },
  "ElevenLabs": {
-  "count": 130,
-  "nonzero": 130,
+  "count": 128,
+  "nonzero": 128,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1056,8 +1056,8 @@
   "zero_since": null
  },
  "Emirates Group": {
-  "count": 106,
-  "nonzero": 106,
+  "count": 105,
+  "nonzero": 105,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1110,8 +1110,8 @@
   "zero_since": null
  },
  "Ethos": {
-  "count": 75,
-  "nonzero": 75,
+  "count": 74,
+  "nonzero": 74,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1122,14 +1122,14 @@
   "zero_since": null
  },
  "Eudia": {
-  "count": 12,
-  "nonzero": 12,
+  "count": 11,
+  "nonzero": 11,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Expedia": {
-  "count": 119,
-  "nonzero": 119,
+  "count": 120,
+  "nonzero": 120,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1140,8 +1140,8 @@
   "zero_since": null
  },
  "Faire": {
-  "count": 70,
-  "nonzero": 70,
+  "count": 71,
+  "nonzero": 71,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1152,8 +1152,8 @@
   "zero_since": null
  },
  "Fellow": {
-  "count": 5,
-  "nonzero": 5,
+  "count": 7,
+  "nonzero": 7,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1188,8 +1188,8 @@
   "zero_since": null
  },
  "Fireblocks": {
-  "count": 27,
-  "nonzero": 27,
+  "count": 28,
+  "nonzero": 28,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1224,8 +1224,8 @@
   "zero_since": null
  },
  "Flipkart": {
-  "count": 19,
-  "nonzero": 19,
+  "count": 18,
+  "nonzero": 18,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1308,8 +1308,8 @@
   "zero_since": null
  },
  "Freshworks": {
-  "count": 117,
-  "nonzero": 117,
+  "count": 119,
+  "nonzero": 119,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1356,9 +1356,9 @@
   "zero_since": null
  },
  "Gartner": {
-  "count": 309,
-  "nonzero": 309,
-  "nonzero_at": "2026-11-16",
+  "count": 325,
+  "nonzero": 325,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Gather AI": {
@@ -1416,8 +1416,8 @@
   "zero_since": null
  },
  "Glean": {
-  "count": 123,
-  "nonzero": 123,
+  "count": 122,
+  "nonzero": 122,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1524,8 +1524,8 @@
   "zero_since": null
  },
  "Gusto": {
-  "count": 81,
-  "nonzero": 81,
+  "count": 82,
+  "nonzero": 82,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1542,8 +1542,8 @@
   "zero_since": null
  },
  "HappyRobot": {
-  "count": 43,
-  "nonzero": 43,
+  "count": 41,
+  "nonzero": 41,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1584,8 +1584,8 @@
   "zero_since": null
  },
  "HelloFresh": {
-  "count": 365,
-  "nonzero": 365,
+  "count": 366,
+  "nonzero": 366,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1602,8 +1602,8 @@
   "zero_since": null
  },
  "HighRadius": {
-  "count": 68,
-  "nonzero": 68,
+  "count": 67,
+  "nonzero": 67,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1644,14 +1644,14 @@
   "zero_since": null
  },
  "HubSpot": {
-  "count": 138,
-  "nonzero": 138,
+  "count": 137,
+  "nonzero": 137,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Hudson River Trading": {
-  "count": 85,
-  "nonzero": 85,
+  "count": 87,
+  "nonzero": 87,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1662,8 +1662,8 @@
   "zero_since": null
  },
  "Humanoid": {
-  "count": 91,
-  "nonzero": 91,
+  "count": 92,
+  "nonzero": 92,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1680,8 +1680,8 @@
   "zero_since": null
  },
  "IMC Trading": {
-  "count": 153,
-  "nonzero": 153,
+  "count": 154,
+  "nonzero": 154,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1728,9 +1728,9 @@
   "zero_since": null
  },
  "Intel": {
-  "count": 144,
-  "nonzero": 144,
-  "nonzero_at": "2026-11-16",
+  "count": 152,
+  "nonzero": 152,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Intuit": {
@@ -1794,8 +1794,8 @@
   "zero_since": null
  },
  "Kabam": {
-  "count": 27,
-  "nonzero": 27,
+  "count": 29,
+  "nonzero": 29,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -1950,8 +1950,8 @@
   "zero_since": null
  },
  "Lila Sciences": {
-  "count": 120,
-  "nonzero": 120,
+  "count": 119,
+  "nonzero": 119,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2016,8 +2016,8 @@
   "zero_since": null
  },
  "Lyft": {
-  "count": 149,
-  "nonzero": 149,
+  "count": 147,
+  "nonzero": 147,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2028,8 +2028,8 @@
   "zero_since": null
  },
  "Majid Al Futtaim": {
-  "count": 257,
-  "nonzero": 257,
+  "count": 254,
+  "nonzero": 254,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2058,9 +2058,9 @@
   "zero_since": null
  },
  "Mastercard": {
-  "count": 375,
-  "nonzero": 375,
-  "nonzero_at": "2026-11-16",
+  "count": 324,
+  "nonzero": 324,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Mastra": {
@@ -2124,8 +2124,8 @@
   "zero_since": null
  },
  "Meta": {
-  "count": 1358,
-  "nonzero": 1358,
+  "count": 1355,
+  "nonzero": 1355,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2142,8 +2142,8 @@
   "zero_since": null
  },
  "Microsoft": {
-  "count": 100,
-  "nonzero": 100,
+  "count": 220,
+  "nonzero": 220,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2190,8 +2190,8 @@
   "zero_since": null
  },
  "MongoDB": {
-  "count": 401,
-  "nonzero": 401,
+  "count": 403,
+  "nonzero": 403,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2202,9 +2202,9 @@
   "zero_since": null
  },
  "Morgan Stanley": {
-  "count": 240,
-  "nonzero": 240,
-  "nonzero_at": "2026-11-16",
+  "count": 226,
+  "nonzero": 226,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Moss": {
@@ -2220,8 +2220,8 @@
   "zero_since": null
  },
  "Mozilla": {
-  "count": 128,
-  "nonzero": 128,
+  "count": 135,
+  "nonzero": 135,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2298,8 +2298,8 @@
   "zero_since": null
  },
  "Netflix": {
-  "count": 440,
-  "nonzero": 440,
+  "count": 439,
+  "nonzero": 439,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2328,9 +2328,9 @@
   "zero_since": null
  },
  "Nike": {
-  "count": 295,
-  "nonzero": 295,
-  "nonzero_at": "2026-11-16",
+  "count": 292,
+  "nonzero": 292,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Nintendo": {
@@ -2388,8 +2388,8 @@
   "zero_since": null
  },
  "Okta": {
-  "count": 363,
-  "nonzero": 363,
+  "count": 366,
+  "nonzero": 366,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2442,8 +2442,8 @@
   "zero_since": null
  },
  "PagerDuty": {
-  "count": 46,
-  "nonzero": 46,
+  "count": 48,
+  "nonzero": 48,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2454,9 +2454,9 @@
   "zero_since": null
  },
  "Palo Alto Networks": {
-  "count": 377,
-  "nonzero": 377,
-  "nonzero_at": "2026-11-16",
+  "count": 391,
+  "nonzero": 391,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Paradigm Health": {
@@ -2550,8 +2550,8 @@
   "zero_since": null
  },
  "PhonePe": {
-  "count": 155,
-  "nonzero": 155,
+  "count": 156,
+  "nonzero": 156,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2562,8 +2562,8 @@
   "zero_since": null
  },
  "Pinecone": {
-  "count": 7,
-  "nonzero": 7,
+  "count": 8,
+  "nonzero": 8,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -2844,14 +2844,14 @@
   "zero_since": null
  },
  "Riot Games": {
-  "count": 204,
-  "nonzero": 204,
+  "count": 205,
+  "nonzero": 205,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Ripple": {
-  "count": 112,
-  "nonzero": 112,
+  "count": 111,
+  "nonzero": 111,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3000,14 +3000,14 @@
   "zero_since": null
  },
  "Semrush": {
-  "count": 6,
-  "nonzero": 6,
-  "nonzero_at": "2026-11-18",
+  "count": 7,
+  "nonzero": 7,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Sentry": {
-  "count": 41,
-  "nonzero": 41,
+  "count": 42,
+  "nonzero": 42,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3072,20 +3072,20 @@
   "zero_since": null
  },
  "Smartly.io": {
-  "count": 72,
-  "nonzero": 72,
+  "count": 73,
+  "nonzero": 73,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Snap": {
-  "count": 203,
-  "nonzero": 203,
+  "count": 202,
+  "nonzero": 202,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Snowflake": {
-  "count": 376,
-  "nonzero": 376,
+  "count": 377,
+  "nonzero": 377,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3108,9 +3108,9 @@
   "zero_since": null
  },
  "Sony": {
-  "count": 128,
-  "nonzero": 128,
-  "nonzero_at": "2026-11-16",
+  "count": 130,
+  "nonzero": 130,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Sophos": {
@@ -3144,9 +3144,9 @@
   "zero_since": null
  },
  "Sprinklr": {
-  "count": 61,
-  "nonzero": 61,
-  "nonzero_at": "2026-11-17",
+  "count": 59,
+  "nonzero": 59,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Squarepoint": {
@@ -3174,8 +3174,8 @@
   "zero_since": null
  },
  "Stripe": {
-  "count": 785,
-  "nonzero": 785,
+  "count": 784,
+  "nonzero": 784,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3228,8 +3228,8 @@
   "zero_since": null
  },
  "Susquehanna (SIG)": {
-  "count": 281,
-  "nonzero": 281,
+  "count": 280,
+  "nonzero": 280,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3252,8 +3252,8 @@
   "zero_since": null
  },
  "TRM Labs": {
-  "count": 115,
-  "nonzero": 115,
+  "count": 114,
+  "nonzero": 114,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3264,8 +3264,8 @@
   "zero_since": null
  },
  "Tailscale": {
-  "count": 79,
-  "nonzero": 79,
+  "count": 81,
+  "nonzero": 81,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3348,14 +3348,14 @@
   "zero_since": null
  },
  "TikTok": {
-  "count": 4203,
-  "nonzero": 4203,
+  "count": 4198,
+  "nonzero": 4198,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Toast": {
-  "count": 330,
-  "nonzero": 330,
+  "count": 327,
+  "nonzero": 327,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3402,8 +3402,8 @@
   "zero_since": null
  },
  "Trulioo": {
-  "count": 28,
-  "nonzero": 28,
+  "count": 29,
+  "nonzero": 29,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3426,8 +3426,8 @@
   "zero_since": null
  },
  "Twilio": {
-  "count": 109,
-  "nonzero": 109,
+  "count": 108,
+  "nonzero": 108,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3504,8 +3504,8 @@
   "zero_since": null
  },
  "Veeva Systems": {
-  "count": 860,
-  "nonzero": 860,
+  "count": 861,
+  "nonzero": 861,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3528,9 +3528,9 @@
   "zero_since": null
  },
  "Visa": {
-  "count": 310,
-  "nonzero": 310,
-  "nonzero_at": "2026-11-17",
+  "count": 307,
+  "nonzero": 307,
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Visier": {
@@ -3588,8 +3588,8 @@
   "zero_since": null
  },
  "Waymo": {
-  "count": 372,
-  "nonzero": 372,
+  "count": 375,
+  "nonzero": 375,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3770,12 +3770,12 @@
  "Zoom": {
   "count": 71,
   "nonzero": 71,
-  "nonzero_at": "2026-11-16",
+  "nonzero_at": "2026-11-19",
   "zero_since": null
  },
  "Zscaler": {
-  "count": 380,
-  "nonzero": 380,
+  "count": 377,
+  "nonzero": 377,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  },
@@ -3846,8 +3846,8 @@
   "zero_since": null
  },
  "xAI": {
-  "count": 306,
-  "nonzero": 306,
+  "count": 302,
+  "nonzero": 302,
   "nonzero_at": "2026-11-19",
   "zero_since": null
  }
