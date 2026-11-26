@@ -522,6 +522,11 @@ REGION_KEYWORDS = {
         "halifax", "mississauga", "markham", "quebec", "québec", "ontario",
         "british columbia", "alberta", "nova scotia", "manitoba",
         "saskatchewan", "new brunswick", "victoria, bc", "richmond, bc",
+        # province codes as SuccessFactors ("London, ON, CA") and Job Bank
+        # ("Dundas (ON)") write them - "London, ON" is Ontario, not the UK
+        "on, ca", "bc, ca", "qc, ca", "ab, ca", "mb, ca", "sk, ca", "ns, ca", "nb, ca",
+        "nl, ca", "pe, ca", "(on)", "(bc)", "(qc)", "(ab)", "(mb)", "(sk)", "(ns)", "(nb)",
+        "(nl)", "(pe)",
     ],
     "germany": [
         "germany", "deu", "deutschland", "berlin", "munich", "münchen", "muenchen",
@@ -804,6 +809,12 @@ def _role_excluded(title):
     if (_has_token(t, FUNCTION_EXCLUDE)
             and not _has_token(t, ["engineer", "developer"])):
         return True
+    # people managers whose title also says engineer: "Software Engineer
+    # Manager - Billing" (Constant Contact), "Manager, Software Engineering".
+    # "Sr Software Engineer II - Ads Manager (Front End)" is a product name, kept.
+    if re.search(r"\b(?:engineer(?:ing)?|software|development|developer)\s+manager\b"
+                 r"|\bmanager\s*[,-]?\s*(?:of\s+)?(?:software|engineering|development)\b", t):
+        return True
     # "automation" is an automation-engineering role ("Software Engineer II –
     # System Automation") unless the title is plainly frontend: Celonis' "Sr.
     # Frontend Software Engineer - Orchestration and Automation" builds UI for
@@ -926,8 +937,10 @@ def _request(method, url, retries=None, **kw):
         _pace(url)
         try:
             r = requests.request(method, url, timeout=REQUEST_TIMEOUT, **kw)
-        except (requests.ConnectionError, requests.Timeout):
-            # Visa/Intel's Workday hosts time out on connect now and then
+        except (requests.ConnectionError, requests.Timeout,
+                requests.exceptions.ChunkedEncodingError):
+            # Visa/Intel's Workday hosts time out on connect now and then, and
+            # Canada Post's career site resets connections mid-response
             if attempt == retries - 1:
                 raise
             time.sleep(2 ** (attempt + 1) * random.uniform(0.7, 1.5))
@@ -2651,7 +2664,8 @@ def fetch_ba_jobsuche(keyword):
     return out
 
 
-JOBBANK_MAX_PAGES = 20     # 25 a page; the whole Canada-wide pool is ~60 today
+JOBBANK_MAX_PAGES = 20     # 25 a page; the internationally-open pool is ~60
+JOBBANK_ANY_MAX_PAGES = 120  # all employers (owner, 2026-11-26): ~3,000 newest
 
 
 def fetch_jobbank(keyword):
@@ -2660,20 +2674,31 @@ def fetch_jobbank(keyword):
     permit" (fglo=1) — the employers hiring through an LMIA or an exemption.
     Canada-wide. `keyword` is a search string, or "noc:21231,21232,..." to take
     every posting in those occupations — twice what keyword searches found,
-    since Job Bank titles are NOC-style ("developer, software"). No JSON API:
+    since Job Bank titles are NOC-style ("developer, software"). Prefix "any:"
+    drops the international filter: every employer advertising in Canada
+    (owner, 2026-11-26: "all companies that hire in Canada"); the detail page
+    still tells which ones accept candidates without a permit. No JSON API:
     the search results and posting pages are server-rendered."""
     out, seen_ids = [], set()
+    any_employer = keyword.startswith("any:")
+    keyword = keyword[4:] if any_employer else keyword
     query = ({"fn21": keyword[4:].split(",")} if keyword.startswith("noc:")
              else {"searchstring": keyword})
-    for page in range(1, JOBBANK_MAX_PAGES + 1):
+    if not any_employer:
+        query["fglo"] = 1
+    backfill = getattr(_DETAIL, "max_age", None) is not None
+    for page in range(1, (JOBBANK_ANY_MAX_PAGES if any_employer else JOBBANK_MAX_PAGES) + 1):
         page_html = _bget("https://www.jobbank.gc.ca/jobsearch/jobsearch", headers=_HTML, params={
-            **query, "fglo": 1, "sort": "D", "page": page}).text
+            **query, "sort": "D", "page": page}).text
         blocks = re.findall(r'<article id="article-(\d+)"(.*?)</article>', page_html, re.S)
         for jid, b in blocks:
             if jid in seen_ids:
                 continue
             seen_ids.add(jid)
-            g = lambda cls: _strip_html((re.search(rf'class="{cls}"[^>]*>(.*?)</(?:li|span)>', b, re.S)
+            # <li> fields run to </li>: the location <li> opens with an icon
+            # <span>, so stopping at the first </span> lost every city
+            g = lambda cls: _strip_html((re.search(rf'<li class="{cls}"[^>]*>(.*?)</li>', b, re.S)
+                                         or re.search(rf'class="{cls}"[^>]*>(.*?)</span>', b, re.S)
                                          or [None, ""])[1])
             loc = re.sub(r"^Location\s*", "", g("location"))
             title = re.sub(r"^([\w-]+), (.+)$", r"\2 \1", g("noctitle"))   # "developer, software"
@@ -2682,10 +2707,18 @@ def fetch_jobbank(keyword):
                 "location": _join_locations(loc, "Canada"),
                 "url": f"https://www.jobbank.gc.ca/jobsearch/jobposting/{jid}",
                 "description": "", "posted": g("date"), "employer": g("business"),
-                "via": "Job Bank (Government of Canada): employer accepts candidates without a "
-                       "Canadian work permit (LMIA / exemption route)",
+                "via": ("Job Bank (Government of Canada): Canadian employer; it did not say it "
+                        "accepts candidates without a work permit, so ask about an LMIA"
+                        if any_employer else
+                        "Job Bank (Government of Canada): employer accepts candidates without a "
+                        "Canadian work permit (LMIA / exemption route)"),
             })
         if not blocks:
+            break
+        # newest first: past the freshness window there's nothing new to find
+        if not backfill and all(_older_than_cutoff(
+                _strip_html((re.search(r'class="date"[^>]*>(.*?)</li>', b, re.S) or [None, ""])[1]))
+                for _, b in blocks):
             break
         time.sleep(0.5)
     for job in out:
@@ -2701,9 +2734,11 @@ def fetch_jobbank(keyword):
                 if m:
                     text += f" Requires {m.group(1) or 1} years of experience."
                 job["description"] = text
+                if any_employer and "without a valid Canadian work permit" in text:
+                    job["_dup"] = True      # the international (fglo=1) row reports it
             except Exception:
                 pass
-    return out
+    return [j for j in out if not j.pop("_dup", False)]
 
 
 def fetch_jobtech(keyword):
@@ -2878,6 +2913,64 @@ def fetch_sitemap_jobs(token):
     return out
 
 
+SUCCESSFACTORS_MAX_POSTINGS = 1500
+
+
+def fetch_successfactors(host):
+    """SAP SuccessFactors career sites (Scotiabank, TELUS, Rogers, Canada
+    Life...): /search/ is server-rendered, 25 rows a page, newest first with
+    sortColumn=referencedate. Rows carry title, link, location, date; the job
+    page's <span class="jobdescription"> has the text (fetched for candidates).
+    Newer-skin sites ("Showing 1 to 20 of 602 Jobs") use the same /job/ links."""
+    out, seen_ids, start = [], set(), 0
+    backfill = getattr(_DETAIL, "max_age", None) is not None
+    total = None
+    while start < SUCCESSFACTORS_MAX_POSTINGS:
+        try:
+            page = _bget(f"https://{host}/search/", headers=_HTML, params={
+                "q": "", "sortColumn": "referencedate", "sortDirection": "desc", "startrow": start}).text
+        except requests.RequestException:
+            if not out:
+                raise
+            print(f"  {host}: page at {start} failed; keeping {len(out)} newest", flush=True)
+            break
+        if total is None:
+            m = (re.search(r"Results <b>[^<]*</b>\s*of\s*<b>([\d,]+)</b>", page)
+                 or re.search(r"Showing \d+ to \d+ of ([\d,]+)", page))
+            total = int(m.group(1).replace(",", "")) if m else 0
+        rows = (re.findall(r'<tr class="data-row[^"]*"(.*?)</tr>', page, re.S)
+                or re.findall(r'<li[^>]*class="[^"]*job-tile[^"]*"(.*?)</li>', page, re.S))
+        new = 0
+        for row in rows:
+            link = re.search(r'href="(/job/[^"]+?/(\d+)/)"[^>]*>(.*?)</a>', row, re.S)
+            if not link or link.group(2) in seen_ids:
+                continue
+            seen_ids.add(link.group(2)); new += 1
+            loc = re.search(r'class="jobLocation"[^>]*>(.*?)</span>', row, re.S)
+            date = re.search(r'class="jobDate"[^>]*>(.*?)</span>', row, re.S)
+            out.append({
+                "id": link.group(2), "title": _strip_html(link.group(3)),
+                "location": _strip_html(loc.group(1)) if loc else "",
+                "url": f"https://{host}{html.unescape(link.group(1))}",
+                "description": "", "posted": _strip_html(date.group(1)) if date else None,
+            })
+        start += len(rows) or 25
+        if not new or start >= total:
+            break
+        if not backfill and out and _older_than_cutoff(out[-1]["posted"]):
+            break                                   # newest first: the rest is stale
+        time.sleep(0.4)
+    for job in out:
+        if _worth_details(job["title"], job["posted"]) and _location_may_match(job["location"]):
+            try:
+                p = _bget(job["url"], headers=_HTML).text
+                m = re.search(r'<span class="jobdescription">(.*?)</span>\s*</div>', p, re.S)
+                job["description"] = _strip_html(m.group(1)) if m else ""
+            except Exception:
+                pass
+    return out
+
+
 PORTAL_FETCHERS = {"ba_jobsuche": fetch_ba_jobsuche, "jobbank": fetch_jobbank,
                    "jobtech": fetch_jobtech, "tyomarkkinatori": fetch_tyomarkkinatori}
 
@@ -2902,7 +2995,10 @@ PORTAL_EMPLOYER_EXCLUDE = re.compile(
     r"infosys|tata consultancy|\btcs\b|wipro|\bhcl|cognizant|accenture|capgemini|tech mahindra|"
     r"ltimindtree|mindtree|mphasis|hexaware|ust global|\bnttdata|ntt data|\batos\b|sopra|"
     r"akkodis|ferchau|brunel|hays\b|alten\b|randstad|adecco|manpower|kelly services|"
-    r"\btng group\b|academic work|experis|nexer|knowit|tietoevry|\bcgi\b|eviden|reaktor|futurice",
+    r"\btng group\b|academic work|experis|nexer|knowit|tietoevry|\bcgi\b|eviden|reaktor|futurice|"
+    # talent marketplaces and IT outsourcers seen on Canada's Job Bank (2026-11-26)
+    r"^turing$|infotech|infoteck|\bpvt\b|private limited|nashtech|solutions corporati|it solutions|"
+    r"outsourc|staff augment|\bsource code\b|forgeahead|aarorn|caprileo|\bdcs technologies\b",
     re.I)
 
 
@@ -2937,6 +3033,7 @@ ATS_FETCHERS = {
     "citadel": fetch_citadel, "deshaw": fetch_deshaw,
     "phenom": fetch_phenom, "revolut_people": fetch_revolut_people,
     **PORTAL_FETCHERS, "attrax": fetch_attrax, "sitemap_jobs": fetch_sitemap_jobs,
+    "successfactors": fetch_successfactors,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
@@ -3329,7 +3426,7 @@ def _parse_date(value):
     s = s.replace("Z", "+00:00")
     s = re.sub(r"(\.\d{6})\d+", r"\1", s)            # Goldman/Google nanoseconds
     s = re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", s)      # Jibe "+0000" (py<3.11)
-    for fmt in (None, "%Y-%m-%d %I:%M %p", "%Y-%m-%d", "%B %d, %Y", "%d %b %Y"):
+    for fmt in (None, "%Y-%m-%d %I:%M %p", "%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%d %b %Y"):
         try:
             dt = datetime.fromisoformat(s) if fmt is None else datetime.strptime(s, fmt)
             return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)

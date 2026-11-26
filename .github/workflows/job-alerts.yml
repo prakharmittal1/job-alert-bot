@@ -87,5 +87,16 @@ jobs:
           git add -f seen_jobs.json
           # per-source posting counts, so a board that silently drops to 0 is flagged
           [ -f source_health.json ] && git add -f source_health.json
-          git commit -m "update seen jobs [skip ci]" || echo "no changes"
-          git push || echo "nothing to push"
+          git commit -m "update seen jobs [skip ci]" || { echo "no changes"; exit 0; }
+          # A code push that lands while the bot runs (40+ min on a backfill)
+          # used to make this push fail as non-fast-forward, so the run's alert
+          # history was lost and its emails were sent again next run. Rebase onto
+          # the new commits (they never touch these two files) and retry.
+          for attempt in 1 2 3 4; do
+            git push && exit 0
+            echo "push rejected (attempt $attempt) - rebasing onto origin/main"
+            sleep $((attempt * 5))
+            git pull --rebase origin main || { git rebase --abort; exit 1; }
+          done
+          echo "::error::could not push seen_jobs.json after 4 attempts"
+          exit 1

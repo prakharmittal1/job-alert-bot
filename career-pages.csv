@@ -356,7 +356,7 @@ Walmart Global Tech,1-india-global,India/Canada,https://walmart.wd5.myworkdayjob
 NetApp,1-india-global,India,https://careers.netapp.com/search-jobs,radancy,careers.netapp.com,high,ok,"careers.netapp.com is Radancy/TalentBrew (NetApp's markup uses <h3> titles); fetch_radancy(); verified 2026-10-25 (292 postings, 73 India)"
 Grammarly,4-canada,Canada/Germany/Remote,https://www.grammarly.com/jobs,custom,,top,broken,Re-checked 2026-10-25: superhuman.com/company/careers only links the dead boards.greenhouse.io/grammarly (404); no Ashby/Lever/Gem board under grammarly or superhuman
 Germany job portal (Bundesagentur für Arbeit),9-gov-portal,Germany,https://www.arbeitsagentur.de/jobsuche/,ba_jobsuche,React|Frontend Developer|Frontend Engineer|Fullstack Developer|Full Stack Engineer|TypeScript|Next.js,,ok,"Official federal job portal (data behind Make it in Germany); v6 search + v4 jobdetails, public key; temp/placement agencies excluded; verified 2026-10-24"
-Canada Job Bank (open to international candidates),9-gov-portal,Canada,https://www.jobbank.gc.ca/jobsearch/jobsearch?fglo=1&fn21=21231&fn21=21232&fn21=21234,jobbank,"noc:21230,21231,21232,21233,21234,21211,21222,21221|react|javascript|typescript|front end developer|full stack developer",,ok,"Government of Canada Job Bank, Canada-wide, fglo=1 = employer accepts candidates without a Canadian work permit (LMIA/exemption). Searched by tech NOC codes (all ~60 such postings) plus keywords; HTML pages; verified 2026-10-24"
+Canada Job Bank (open to international candidates),9-gov-portal,Canada,https://www.jobbank.gc.ca/jobsearch/jobsearch?fglo=1&fn21=21231&fn21=21232&fn21=21234,jobbank,"noc:21230,21231,21232,21233,21234,21211,21222,21221",,ok,"Government of Canada Job Bank, Canada-wide, fglo=1 = employer accepts candidates without a Canadian work permit (LMIA/exemption). Searched by tech NOC codes (keyword searches return nothing since 2026-11); HTML pages; verified 2026-10-24"
 Sweden Platsbanken (Arbetsförmedlingen),9-gov-portal,Sweden,https://arbetsformedlingen.se/platsbanken/,jobtech,react|typescript|frontend|fullstack|full stack|next.js,,ok,"Official JobTech JobSearch API (open, no key); ads are EU-advertised as Swedish work permits require; verified 2026-10-24"
 Finland Job Market (Työmarkkinatori),9-gov-portal,Finland,https://tyomarkkinatori.fi/en/personal-customers/vacancies,tyomarkkinatori,react|typescript|frontend|full stack|fullstack|javascript,,ok,TE services' Job Market Finland; search POST + /api/jobposting-new/v1/public/jobpostings/{id}; verified 2026-10-24
 REDspace,4-canada-lmia,Canada,,workable,redspace,mid,ok,"ESDC Positive LMIA Employers List 2025Q3-2026Q1: 6 approved tech positions (Global Talent Stream), Bedford, NS B4A 3Y4; verified 2026-10-24 (1 postings, 1 in Canada)"
@@ -539,3 +539,180 @@ Fivetran,1-india-global,India/Global,https://job-boards.greenhouse.io/fivetran,g
 Sumo Logic,1-india-global,India/Global,https://job-boards.greenhouse.io/sumologic,greenhouse,sumologic,high,ok,"US product co, Noida + Bengaluru engineering (React/TS UI roles), added 2026-11-26; verified"
 Headout,2-india-startup,India/Global,https://job-boards.greenhouse.io/headoutcareers,greenhouse,headoutcareers,high,ok,"Prestigious Indian startup (Bengaluru), added 2026-11-26; verified (22 postings)"
 Pocket FM,2-india-startup,India/Global,https://jobs.lever.co/pocketfm,lever,pocketfm,high,ok,"Prestigious Indian startup (Bengaluru), added 2026-11-26; Lever board verified"
+Canada Job Bank (all employers),9-gov-portal,Canada,https://www.jobbank.gc.ca/jobsearch/jobsearch?fn21=21231&fn21=21232&fn21=21234,jobbank,"any:noc:21230,21231,21232,21233,21234,21211,21222,21221",,ok,"Job Bank without the international filter (owner, 2026-11-26: every employer hiring in Canada); postings from the fglo=1 row dedupe by id; staffing/IT-services employers skipped by portal_skip"
+Desjardins,4-canada,Canada,https://desjardins.wd10.myworkdayjobs.com/en-US/Desjardins,workday,desjardins,low,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (120 postings, 23 in Canada)"
+Questrade,4-canada,Canada,https://www.questrade.com/about-questrade/careers,greenhouse,questrade,high,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (66 postings, 62 in Canada)"
+EQ Bank,4-canada,Canada,https://www.eqbank.ca/careers,lever,eqbank,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (74 postings, 72 in Canada)"
+Docebo,4-canada,Canada,https://www.docebo.com/company/careers/,ashby,docebo,high,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (32 postings, 21 in Canada)"
+Magnet Forensics,4-canada,Canada,https://www.magnetforensics.com/careers/,lever,magnetforensics,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (31 postings, 16 in Canada)"
+Flipp,4-canada,Canada,https://corp.flipp.com/careers,greenhouse,flipp,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (10 postings, 9 in Canada)"
+Achievers,4-canada,Canada,https://www.achievers.com/careers/,lever,achievers,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (15 postings, 13 in Canada)"
+Maple,4-canada,Canada,https://www.getmaple.ca/careers/,lever,getmaple,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (12 postings, 12 in Canada)"
+Absorb Software,4-canada,Canada,https://www.absorblms.com/careers,ashby,absorblms,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (15 postings, 8 in Canada)"
+Procurify,4-canada,Canada,https://www.procurify.com/careers/,ashby,procurify,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (9 postings, 9 in Canada)"
+Unbounce,4-canada,Canada,https://unbounce.com/careers/,greenhouse,unbounce,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (3 postings, 3 in Canada)"
+Thoughtexchange,4-canada,Canada,https://thoughtexchange.com/careers/,greenhouse,thoughtexchange,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (2 postings, 2 in Canada)"
+Plooto,4-canada,Canada,https://www.plooto.com/careers,lever,plooto,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (6 postings, 6 in Canada)"
+Kepler Communications,4-canada,Canada,https://kepler.space/careers,lever,kepler,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (14 postings, 14 in Canada)"
+Telesat,4-canada,Canada,https://www.telesat.com/careers/,lever,telesat,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (50 postings, 42 in Canada)"
+Workleap,4-canada,Canada,https://workleap.com/careers,greenhouse,workleap,high,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (10 postings, 10 in Canada)"
+BlackBerry,4-canada,Canada,https://bb.wd3.myworkdayjobs.com/en-US/BlackBerry,workday,bb,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (25 postings, 16 in Canada)"
+Plusgrade,4-canada,Canada,https://plusgrade.wd10.myworkdayjobs.com/Plusgrade_External_Site,workday,plusgrade,high,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (21 postings, 17 in Canada)"
+PolicyMe,4-canada,Canada,https://www.policyme.com/careers,lever,policyme,mid,ok,"Canada expansion 2026-11-27; verified 2026-11-26 (10 postings, 9 in Canada)"
+Fortinet,4-canada,Canada,https://edel.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001,oracle,edel.fa.us2.oraclecloud.com/CX_2001,high,ok,"Canada expansion 2026-11-27 (enterprise agent); Oracle Recruiting Cloud CX_2001; 1085 postings (~108 Canada, Burnaby)"
+Air Canada,4-canada,Canada,https://careers.aircanada.com/ca/en,phenom,careers.aircanada.com/ca/en,low,ok,Canada expansion 2026-11-27 (enterprise agent); Phenom; 53 postings (45 Canada)
+OpenText,4-canada,Canada,https://careers.opentext.com/us/en,phenom,careers.opentext.com/us/en,mid,ok,Canada expansion 2026-11-27 (enterprise agent); Phenom; 360 postings (127 Canada)
+Bell Canada,4-canada,Canada,https://jobs.bell.ca/ca/en,phenom,jobs.bell.ca/ca/en,mid,ok,Canada expansion 2026-11-27 (enterprise agent); Phenom; 43 postings (count looks low - re-check)
+National Bank of Canada,4-canada,Canada,https://emplois.bnc.ca/en_CA/careers,avature_rss,emplois.bnc.ca/en_CA/careers,low,ok,Canada expansion 2026-11-27 (enterprise agent); Avature RSS (newest 20 only)
+Lululemon,4-canada,Canada,https://careers.lululemon.com/en_US/careers,avature_rss,careers.lululemon.com/en_US/careers,high,ok,Canada expansion 2026-11-27 (enterprise agent); Avature RSS (newest 20 only); Vancouver tech hub
+Electronic Arts,7-premium,Canada,https://jobs.ea.com/en_US/careers,avature_rss,jobs.ea.com/en_US/careers,high,ok,Canada expansion 2026-11-27 (enterprise agent); Avature RSS (newest 20 only); Vancouver/Montreal studios
+Scotiabank,4-canada,Canada,https://jobs.scotiabank.com/,successfactors,jobs.scotiabank.com,low,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors career site; 1388 postings (~954 Canada); Tangerine posts here
+Canada Life,4-canada,Canada,https://jobs.canadalife.com/,successfactors,jobs.canadalife.com,low,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors; 89 postings; Great-West Lifeco's board too
+Wawanesa,4-canada,Canada,https://jobs.wawanesa.com/,successfactors,jobs.wawanesa.com,low,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors; ~89 postings
+TELUS,4-canada,Canada,https://careers.telus.com/,successfactors,careers.telus.com,mid,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors; 112 postings
+Rogers,4-canada,Canada,https://jobs.rogers.com/,successfactors,jobs.rogers.com,mid,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors; 189 postings
+Celestica,4-canada,Canada,https://careers.celestica.com/,successfactors,careers.celestica.com,low,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors; 1085 postings (82 Canada)
+Canada Post,4-canada,Canada,https://jobs.canadapost.ca/,successfactors,jobs.canadapost.ca,low,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors newer skin (job-tile list); 602 postings
+Purolator,4-canada,Canada,https://careers.purolator.com/,successfactors,careers.purolator.com,low,ok,Canada expansion 2026-11-27 (enterprise agent); SuccessFactors; 91 postings
+Interac,4-canada,Canada,https://interac.wd3.myworkdayjobs.com/Interac,workday,interac,mid,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified (Workday rate limit)"
+Moneris,4-canada,Canada,https://moneris.wd3.myworkdayjobs.com/Moneris,workday,moneris,mid,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified"
+Canadian Tire,4-canada,Canada,https://canadiantirecorporation.wd3.myworkdayjobs.com/Enterprise_External_Careers_Site,workday,canadiantirecorporation,mid,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified"
+CAE,4-canada,Canada,https://cae.wd3.myworkdayjobs.com/career,workday,cae,mid,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified"
+Mitel,4-canada,Canada,https://mitel.wd3.myworkdayjobs.com/mitelcareers,workday,mitel,mid,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified"
+Unity,7-premium,Canada,https://unitytech.wd1.myworkdayjobs.com/Unity,workday,unitytech,mid,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified; Montreal"
+iA Financial Group,4-canada,Canada,https://ia.wd3.myworkdayjobs.com/Professional,workday,ia,low,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified"
+TELUS Health,4-canada,Canada,https://lifeworks.wd3.myworkdayjobs.com/External,workday,lifeworks,mid,verify,"Canada expansion 2026-11-27 (enterprise agent); Workday URL from careers-page links, not API-verified"
+Definity,4-canada,Canada,,custom,,mid,broken,Incapsula bot wall on careers.definityfinancial.com (2026-11-27) - not bypassed
+Aritzia,4-canada,Canada,,custom,,mid,broken,careers site answers 403 to every request (2026-11-27) - not bypassed
+Aviva Canada,4-canada,Canada,,custom,,mid,broken,careers site answers 403 to every request (2026-11-27) - not bypassed
+SkipTheDishes,4-canada,Canada,,custom,,mid,broken,careers domain doesn't resolve; Just Eat Takeaway careers 403; no ATS board found (2026-11-27)
+Hydro-Québec,4-canada,Canada,,custom,,mid,broken,every careers URL redirects to a restricted-access page (2026-11-27)
+Sobeys,4-canada,Canada,,custom,,mid,broken,jobs load via an AJAX call Cloudflare blocks with 403 (2026-11-27) - not bypassed
+WestJet,4-canada,Canada,,custom,,mid,broken,Dayforce HCM portal (westjet/CANDIDATEPORTAL); its search API returns Cloudflare 403 (2026-11-27) - not bypassed
+Dayforce,4-canada,Canada,,custom,,mid,broken,Dayforce HCM portal (mydayforce/dayforcecareers); search API returns Cloudflare 403 (2026-11-27) - not bypassed
+Kinaxis,4-canada,Canada,,custom,,mid,broken,classic iCIMS board careers-kinaxis.icims.com (~99 postings) - no iCIMS-classic fetcher yet
+Co-operators,4-canada,Canada,,custom,,mid,broken,"UKG UltiPro board recruiting.ultipro.com/COO5000COOP (89 postings, JSON via LoadSearchResults) - no UltiPro fetcher yet"
+Shoppers Drug Mart / Loblaw corporate,4-canada,Canada,,custom,,mid,broken,"careers.loblaw.ca sitemap lists ~3,600 job URLs (incl. Sr Software Engineer); slug is the job ID, so fetch_sitemap_jobs can't title them yet"
+Lightmatter,global,Canada,,greenhouse,lightmatter,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 32 Canada postings (21 engineering) of 89; Toronto
+ClickHouse,global,Canada,,ashby,clickhouse,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 23 Canada postings (21 engineering) of 211; Canada (unspecified)
+Braze,global,Canada,,greenhouse,braze,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 21 Canada postings (17 engineering) of 350; Toronto, Vancouver"
+WorkOS,global,Canada,,ashby,workos,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 20 Canada postings (16 engineering) of 26; Canada (unspecified)
+Mercury,global,Canada,,greenhouse,mercury,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 51 Canada postings (16 engineering) of 68; Remote
+Samsara,global,Canada,,greenhouse,samsara,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 34 Canada postings (15 engineering) of 299; Calgary, Edmonton, Montreal, Remote, Toronto, Vancouver"
+Ashby,global,Canada,,ashby,ashby,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 32 Canada postings (12 engineering) of 79; Calgary, Edmonton, Montreal, Remote, Toronto, Vancouver, Wat"
+Movable Ink,global,Canada,,greenhouse,movableink,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 17 Canada postings (11 engineering) of 22; Remote, Toronto"
+Quora,global,Canada,,ashby,quora,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 8 Canada postings (8 engineering) of 8; Remote
+Later,4-canada,Canada,,greenhouse,later,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 23 Canada postings (8 engineering) of 35; Remote, Toronto, Vancouver"
+Opendoor,global,Canada,,rippling,opendoor,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 19 Canada postings (8 engineering) of 69; Toronto
+Astera Labs,global,Canada,,greenhouse,asteralabs,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 8 Canada postings (7 engineering) of 181; Toronto, Vancouver"
+Index Exchange,4-canada,Canada,,gem,index-exchange,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 13 Canada postings (7 engineering) of 28; Kitchener, Toronto"
+CircleCI,global,Canada,,greenhouse,circleci,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 7 Canada postings (7 engineering) of 15; Remote, Toronto"
+ZoomInfo,global,Canada,,greenhouse,zoominfo,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 34 Canada postings (7 engineering) of 92; Remote, Toronto, Vancouver"
+Life360,global,Canada,,greenhouse,life360,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 11 Canada postings (7 engineering) of 31; Remote
+Docker,global,Canada,,ashby,docker,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 11 Canada postings (6 engineering) of 47; Canada (unspecified)
+Greenhouse Software,global,Canada,,greenhouse,greenhouse,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 7 Canada postings (6 engineering) of 24; Canada (unspecified)
+Juniper Square,global,Canada,,ashby,junipersquare,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 26 Canada postings (6 engineering) of 50; Canada (unspecified)
+Thumbtack,global,Canada,,ashby,thumbtack,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 17 Canada postings (4 engineering) of 43; Remote
+Temporal,global,Canada,,ashby,temporal,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 7 Canada postings (4 engineering) of 90; Ottawa, Remote, Toronto, Vancouver"
+BuildOps,global,Canada,,ashby,buildops,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 6 Canada postings (4 engineering) of 12; Toronto
+Justworks,global,Canada,,greenhouse,justworks,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (4 engineering) of 100; Remote, Toronto"
+CoLab,4-canada,Canada,,greenhouse,colabsoftware,mid,ok,Canada expansion 2026-11-27 (global-hubs agent): 20 Canada postings (4 engineering) of 25; Remote
+Clutch,4-canada,Canada,,greenhouse,clutch,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 85 Canada postings (4 engineering) of 85; Calgary, Halifax, Markham, Mississauga, Toronto, Vancouver"
+Honeycomb,global,Canada,,greenhouse,honeycomb,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 7 Canada postings (3 engineering) of 16; Remote
+Kong,global,Canada,,ashby,kong,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 3 Canada postings (3 engineering) of 122; Toronto
+ClickUp,global,Canada,,ashby,clickup,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (3 engineering) of 50; Canada (unspecified)
+Zip,global,Canada,,ashby,zip,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 18 Canada postings (3 engineering) of 112; Remote, Toronto"
+Sardine,global,Canada,,ashby,sardine,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 15 Canada postings (3 engineering) of 40; Toronto
+Take-Two,global,Canada,,greenhouse,taketwo,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 9 Canada postings (3 engineering) of 32; Toronto
+Tanium,global,Canada,,greenhouse,tanium,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 3 Canada postings (3 engineering) of 68; Remote, Toronto"
+Lattice,global,Canada,,greenhouse,lattice,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (2 engineering) of 2; Remote
+Constant Contact,global,Canada,,greenhouse,constantcontact,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (2 engineering) of 14; Remote
+AlphaSense,global,Canada,,greenhouse,alphasense,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 5 Canada postings (2 engineering) of 168; Remote, Vancouver"
+Felix Health,4-canada,Canada,,ashby,felix,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 11 Canada postings (2 engineering) of 11; Mississauga, Remote"
+Redis,global,Canada,,ashby,redis,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (2 engineering) of 29; Vancouver
+Match Group,global,Canada,,lever,matchgroup,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 3 Canada postings (2 engineering) of 73; Vancouver
+Apollo GraphQL,global,Canada,,ashby,apollo,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 45; Remote
+Cribl,global,Canada,,greenhouse,cribl,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (1 engineering) of 77; Remote, Toronto, Vancouver"
+Ideogram,global,Canada,,ashby,ideogram,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (1 engineering) of 3; Toronto
+Recharge,global,Canada,,ashby,recharge,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 1; Canada (unspecified)
+Gorgias,global,Canada,,ashby,gorgias,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 6 Canada postings (1 engineering) of 15; Toronto
+Coursera,global,Canada,,greenhouse,coursera,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (1 engineering) of 35; Toronto
+Khan Academy,global,Canada,,greenhouse,khanacademy,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (1 engineering) of 5; Remote
+Recursion,global,Canada,,greenhouse,recursionpharmaceuticals,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 17; Remote
+Auvik,4-canada,Canada,,greenhouse,auviknetworks,mid,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (1 engineering) of 6; Toronto
+Boomi,global,Canada,,greenhouse,boomilp,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 12 Canada postings (1 engineering) of 43; Canada (unspecified)
+EliseAI,global,Canada,,ashby,eliseai,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 16 Canada postings (1 engineering) of 106; Toronto
+Airwallex,global,Canada,,ashby,airwallex,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 11 Canada postings (1 engineering) of 511; Ottawa, Toronto, Vancouver"
+Loopio,4-canada,Canada,,ashby,loopio,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 10 Canada postings (1 engineering) of 13; Toronto, Vancouver"
+Chromatic,global,Canada,,ashby,chromatic,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 6; Remote
+Socure,global,Canada,,ashby,socure,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 81; Toronto
+Venn,4-canada,Canada,,ashby,venn,mid,ok,Canada expansion 2026-11-27 (global-hubs agent): 10 Canada postings (1 engineering) of 13; Toronto
+Toolbx,4-canada,Canada,,ashby,toolbx,mid,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 1; Remote
+Poka,4-canada,Canada,,greenhouse,poka,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 3; Montreal, Remote"
+Cockroach Labs,global,Canada,,greenhouse,cockroachlabs,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (0 engineering) of 11; Remote, Toronto"
+AppDirect,global,Canada,,greenhouse,appdirect,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 21 Canada postings (0 engineering) of 33; Calgary, Montreal, Remote, Toronto"
+Oyster HR,global,Canada,,ashby,oyster,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 6 Canada postings (0 engineering) of 16; Toronto
+Mejuri,4-canada,Canada,,greenhouse,mejuri,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 28 Canada postings (0 engineering) of 179; Calgary, Mississauga, Montreal, Toronto, Vancouver"
+CoreWeave,global,Canada,,greenhouse,coreweave,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 3 Canada postings (0 engineering) of 317; Remote, Toronto"
+Qualtrics,global,Canada,,greenhouse,qualtrics,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 3 Canada postings (0 engineering) of 174; Remote, Toronto"
+Planera,global,Canada,,ashby,planera,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (0 engineering) of 15; Canada (unspecified)
+Tines,global,Canada,,greenhouse,tines,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (0 engineering) of 31; Remote, Toronto"
+Metabase,global,Canada,,lever,metabase,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (0 engineering) of 21; Remote
+Flexport,global,Canada,,greenhouse,flexport,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (0 engineering) of 212; Toronto, Vancouver"
+Groq,global,Canada,,gem,groq,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (0 engineering) of 30; Calgary
+FreshBooks,4-canada,Canada,,rippling,freshbooks,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 8 Canada postings (0 engineering) of 14; Calgary, Halifax, Kitchener, Ottawa, Remote, Toronto, Vancou"
+Learneo,global,Canada,,greenhouse,learneo,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (0 engineering) of 1; Remote
+Upwork,global,Canada,,greenhouse,upwork,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (0 engineering) of 4; Toronto
+Gopuff,global,Canada,,lever,gopuff,high,ok,"Canada expansion 2026-11-27 (global-hubs agent): 5 Canada postings (0 engineering) of 748; Vancouver, Waterloo"
+Global Relay,4-canada,Canada,,greenhouse,globalrelay,mid,ok,"Canada expansion 2026-11-27 (global-hubs agent): 18 Canada postings (0 engineering) of 40; Halifax, Vancouver"
+Blackbird Interactive,4-canada,Canada,,lever,blackbirdinteractive,mid,ok,Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (0 engineering) of 2; Vancouver
+Anchorage Digital,global,Canada,,lever,anchorage,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (0 engineering) of 19; Canada (unspecified)
+Remitly,global,Canada,remitly.wd5.myworkdayjobs.com (site slug not seen; careers.remitly.com is a Workday-backed front end),custom,,high,broken,"Canada expansion 2026-11-27 (global-hubs agent): None Canada postings (None engineering) of None; Vancouver, Burnaby; Workday tenant seen but site slug unknown - find it when Workday's rate limit clears"
+Magnite,global,Canada,https://osv-rubicon.wd5.myworkdayjobs.com/MagniteCareers,workday,osv-rubicon,high,verify,"Canada expansion 2026-11-27 (global-hubs agent): None Canada postings (None engineering) of None; Toronto; Workday URL from careers-page links, not API-verified"
+ApplyBoard,4-canada,Canada,https://applyboard.wd3.myworkdayjobs.com/ApplyBoardNH,workday,applyboard,mid,verify,"Canada expansion 2026-11-27 (global-hubs agent): None Canada postings (None engineering) of None; Kitchener-Waterloo, Toronto; Workday URL from careers-page links, not API-verified"
+Vena Solutions,4-canada,Canada,,pinpoint,vena,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 14 Canada postings of 23
+TouchBistro,4-canada,Canada,,pinpoint,touchbistro,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 5 Canada postings of 5
+Super.com,4-canada,Canada,,ashby,super.com,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 12 Canada postings of 13
+Zensurance,4-canada,Canada,,lever,zensurance,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 6 Canada postings of 6
+StackAdapt,4-canada,Canada,,greenhouse,stackadapt,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 43 Canada postings of 73
+Ratehub,4-canada,Canada,,bamboohr,ratehub,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 1 Canada postings of 2
+Financeit,4-canada,Canada,,workable,financeit,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 11 Canada postings of 11
+Fiix,4-canada,Canada,https://rockwellautomation.wd1.myworkdayjobs.com/en-US/External_Rockwell_Automation,workday,rockwellautomation,mid,verify,"Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; None Canada postings of None; Workday URL from careers-page links, not API-verified"
+Miovision,4-canada,Canada,,ashby,miovision,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Kitchener; 9 Canada postings of 12
+Bridgit,4-canada,Canada,,workable,bridgit,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Waterloo; 4 Canada postings of 4
+SkyWatch,4-canada,Canada,,ashby,skywatch,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Waterloo; 4 Canada postings of 4
+Maplesoft,4-canada,Canada,,rippling,maplesoft,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Waterloo; 1 Canada postings of 1
+Assent,4-canada,Canada,,smartrecruiters,assent,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; 5 Canada postings of 15
+Solink,4-canada,Canada,,ashby,solink,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; 23 Canada postings of 23
+TrueContext,4-canada,Canada,,bamboohr,truecontext,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; 2 Canada postings of 5
+Trend Micro,4-canada,Canada,https://trendmicro.wd3.myworkdayjobs.com/External,workday,trendmicro,high,verify,"Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; None Canada postings of None; Workday URL from careers-page links, not API-verified"
+Wagepoint,4-canada,Canada,,teamtailor,wagepoint,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; 11 Canada postings of 12
+Plurilock,4-canada,Canada,,bamboohr,plurilock,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Waterloo; 1 Canada postings of 13
+Ribbon Communications,4-canada,Canada,https://vhr-genband.wd1.myworkdayjobs.com/ribboncareers,workday,vhr-genband,mid,verify,"Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; None Canada postings of None; Workday URL from careers-page links, not API-verified"
+IFS (Copperleaf),4-canada,Canada,,smartrecruiters,IFS1,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 4 Canada postings of 247
+Upgrade (acquired Uplift),4-canada,Canada,,greenhouse,upgrade,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 9 Canada postings of 30
+Nesto,4-canada,Canada,,rippling,nesto,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 54 Canada postings of 54
+Fable Tech Labs,4-canada,Canada,,workable,fable-1,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 4 Canada postings of 4
+LemFi,4-canada,Canada,,ashby,lemfi,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 1 Canada postings of 32
+Relay Financial,4-canada,Canada,,ashby,relayfi,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 33 Canada postings of 40
+BioRender,4-canada,Canada,,ashby,biorender-inc,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 22 Canada postings of 23
+Ataccama,4-canada,Canada,,lever,ataccama,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 5 Canada postings of 21
+Zafin,4-canada,Canada,,greenhouse,zafinlabsamericasinc,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 11 Canada postings of 25
+Arteria AI,4-canada,Canada,,greenhouse,arteriaai,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 1 Canada postings of 1
+MedMe Health,4-canada,Canada,,recruitee,medmehealth,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 5 Canada postings of 6
+Common Wealth,4-canada,Canada,,bamboohr,commonwealthretirement,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 3 Canada postings of 3
+Modern Campus,4-canada,Canada,,rippling,moderncampus,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 5 Canada postings of 12
+Smile Digital Health,4-canada,Canada,,lever,smiledigitalhealth,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 6 Canada postings of 11
+turbopuffer,4-canada,Canada,,ashby,turbopuffer,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; 6 Canada postings of 8
+Rumble,4-canada,Canada,,greenhouse,rumble,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 2 Canada postings of 3
+Rocket Doctor,4-canada,Canada,,bamboohr,rocketdoctor,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 3 Canada postings of 5
+DistillerSR,4-canada,Canada,,workable,distillersr-inc,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Ottawa; 2 Canada postings of 2
+BinSentry,4-canada,Canada,,bamboohr,binsentry,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Kitchener; 2 Canada postings of 20
+FanDuel,4-canada,Canada,,greenhouse,fanduel,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 9 Canada postings of 109
+TextNow,4-canada,Canada,,greenhouse,textnowinc,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Waterloo; 27 Canada postings of 30
+Q4 Inc,4-canada,Canada,,rippling,q4_careers,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 2 Canada postings of 3
+theScore (PENN Interactive),4-canada,Canada,,greenhouse,penninteractive,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 20 Canada postings of 27
+Tempo (Roadmunk),4-canada,Canada,,ashby,tempo-io,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 8 Canada postings of 12
+Rockstar Games,4-canada,Canada,,greenhouse,rockstargames,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 6 Canada postings of 15
+Motive,4-canada,Canada,,greenhouse,gomotive,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 23 Canada postings of 192
+Coconut Software,4-canada,Canada,,greenhouse,coconutsoftware,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 1 Canada postings of 1

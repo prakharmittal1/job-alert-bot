@@ -175,6 +175,7 @@ CASES = [
  ("Senior Frontend Engineer", "Warsaw, Poland; Berlin, Germany", FE, True),   # Berlin wins
  ("Senior Frontend Engineer", "Remote - EMEA", FE, True),
  ("Senior Frontend Engineer", "Vienna, Austria", FE, True),
+ ("Senior Frontend Engineer", "London, ON, CA +2 more", FE, True),      # Ontario (SuccessFactors)
  ("Senior Frontend Engineer", "Riyadh, Saudi Arabia", FE, False),
  # AI words never qualify: the brief's "AI, Copilot, Prompt, SQL" posting
  ("Senior Software Engineer", "Bengaluru, India", "We are an AI-first team. You will use Copilot daily, write prompts for our LLM agents, and query data with SQL. Strong prompt engineering and SQL skills required. You will build AI workflows, evaluate model outputs, and tune prompts with our data team. 5+ years of experience in software development.", False),
@@ -210,6 +211,8 @@ CASES = [
  ("Frontend Engineer", "Berlin", "React and TypeScript. 1+ years of experience.", False),
  ("Staff Frontend Engineer", "Berlin", "React and TypeScript. 8+ years of experience.", True),
  ("Engineering Manager, Frontend", "Berlin", FE, False),
+ ("Software Engineer Manager - Billing & Payments", "Toronto", FE, False),
+ ("Manager, Software Engineering - Web", "Toronto", FE, False),
  # data / ML research, SRE
  ("Research Engineer", "Toronto", FE, False),
  ("Senior Site Reliability Engineer", "Toronto", FE, False),
