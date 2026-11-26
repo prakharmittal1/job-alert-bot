@@ -249,6 +249,17 @@ Single-file Python + a CSV of targets. Keep it that way.
   resolve without erroring and still return 0. That was true of 28 rows on
   2026-08-15, mostly Workday rows whose `careers_url` was a marketing page, so
   `parse_workday_url()` returned None and they skipped in silence.
+- Every board runs every run (owner rule, 2026-11-26) — never skip boards to
+  save time. `fetch_all` submits boards in a fresh random order; pauses are
+  random (`BOARD_PAUSE`, per-host jitter in `_pace`). Polite pacing only: no
+  proxies, disguise or challenge-solving.
+- Workday rate limit: every tenant shares one per-IP limit at Workday's edge,
+  so `_rate_key` paces all `*.myworkdayjobs.com` hosts as one key
+  (`WORKDAY_GAP_MIN`, `WORKDAY_RETRIES`), Workday rows run in a one-thread
+  lane, and boards that still end in 429 get one more pass after a random
+  `WORKDAY_COOLDOWN`. `fetch_workday` stops paging once a whole page is older
+  than the freshness cutoff (not on a first check). Workday counts are exempt
+  from the health drop alert; 429'd boards collapse into one email note.
 - Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. Right
   host+tenant with a wrong SITE returns **404 (errorCode S21)**; a wrong host or
   tenant returns **422** (re-verified 2026-10-06 — this note previously had it

@@ -692,7 +692,10 @@ SMTP_PASS = os.getenv("SMTP_PASS", "")
 EMAIL_TO  = os.getenv("EMAIL_TO", SMTP_USER)
 
 REQUEST_TIMEOUT = 25
-POLITE_DELAY = 0.4
+# Pause between boards, per worker: a random 0.5-2.5 s rather than a fixed
+# beat, so request timing has no machine-regular rhythm. Patience only; the
+# bot never disguises itself or works around a block.
+BOARD_PAUSE = (0.5, 2.5)
 FETCH_WORKERS = 8      # boards fetched concurrently (distinct hosts)
 
 # Paging caps. Workday is limited to 20 rows/request by the API, so a 2,000-role
@@ -866,12 +869,31 @@ _HOST_LOCK = threading.Lock()
 _HOST_NEXT = {}             # host -> earliest time the next request may go
 _HOST_GAP = {}              # host -> current base gap in seconds
 HOST_GAP_MIN, HOST_GAP_MAX = 0.3, 8.0
+# Every Workday tenant (nvidia.wd5..., broadcom.wd1...) sits behind the same
+# Workday edge, which rate-limits per client IP across ALL tenants. Paced per
+# host, 8 workers hit 8 tenants at once, and from late Nov 2026 ~36 of 44
+# Workday boards got 429s on GitHub's runners every run. So all tenants share
+# one pacing key with a slower base gap (~1.2-3.2 s between requests after
+# _pace's jitter) and run one at a time in their own lane. A board that still
+# gets 429s is retried once at the end of the run, after WORKDAY_COOLDOWN.
+WORKDAY_KEY, WORKDAY_GAP_MIN = "myworkdayjobs.com", 2.0
+WORKDAY_RETRIES = 3                 # per request; the end-of-run pass covers the rest
+WORKDAY_COOLDOWN = (60, 150)        # seconds, random, before that second pass
+
+
+def _rate_key(url):
+    host = urlparse(url).netloc
+    return WORKDAY_KEY if host.endswith("." + WORKDAY_KEY) else host
+
+
+def _base_gap(key):
+    return WORKDAY_GAP_MIN if key == WORKDAY_KEY else HOST_GAP_MIN
 
 
 def _pace(url):
-    host = urlparse(url).netloc
+    host = _rate_key(url)
     with _HOST_LOCK:
-        gap = _HOST_GAP.get(host, HOST_GAP_MIN)
+        gap = _HOST_GAP.get(host, _base_gap(host))
         now = time.time()
         start = max(now, _HOST_NEXT.get(host, 0))
         _HOST_NEXT[host] = start + gap * random.uniform(0.6, 1.6)
@@ -881,15 +903,25 @@ def _pace(url):
 
 def _slow_down(host):
     with _HOST_LOCK:
-        _HOST_GAP[host] = min(HOST_GAP_MAX, _HOST_GAP.get(host, HOST_GAP_MIN) * 2.5)
+        _HOST_GAP[host] = min(HOST_GAP_MAX, _HOST_GAP.get(host, _base_gap(host)) * 2.5)
 
 
-def _request(method, url, retries=5, **kw):
+def _speed_up(host):
+    """Ease back toward the base gap after a success, so one 429 early in the
+    run doesn't leave every later Workday board crawling at 8 s a request."""
+    with _HOST_LOCK:
+        if host in _HOST_GAP:
+            _HOST_GAP[host] = max(_base_gap(host), _HOST_GAP[host] * 0.9)
+
+
+def _request(method, url, retries=None, **kw):
     """requests + polite retry on 429/503 (and connection errors). Honours
     Retry-After; otherwise backs off exponentially with random jitter, and
     slows every later request to that host for the rest of the run.
     Microsoft rate-limits its career API after a few dozen quick pages."""
-    host = urlparse(url).netloc
+    host = _rate_key(url)
+    if retries is None:
+        retries = WORKDAY_RETRIES if host == WORKDAY_KEY else 5
     for attempt in range(retries):
         _pace(url)
         try:
@@ -900,7 +932,10 @@ def _request(method, url, retries=5, **kw):
                 raise
             time.sleep(2 ** (attempt + 1) * random.uniform(0.7, 1.5))
             continue
-        if r.status_code not in (429, 503) or attempt == retries - 1:
+        if r.status_code not in (429, 503):
+            _speed_up(host)
+            break
+        if attempt == retries - 1:
             break
         _slow_down(host)
         wait = r.headers.get("Retry-After", "")
@@ -961,8 +996,20 @@ def _join_locations(*parts):
     return "; ".join(out)
 
 
+# Greenhouse hosts boards in two regions and the token doesn't say which. EU
+# boards (job-boards.eu.greenhouse.io: Parloa, Fractile) 404 on the US API.
+GREENHOUSE_APIS = ("https://boards-api.greenhouse.io", "https://boards-api.eu.greenhouse.io")
+
+
 def fetch_greenhouse(token):
-    data = _get(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true").json()
+    for i, base in enumerate(GREENHOUSE_APIS):
+        try:
+            data = _get(f"{base}/v1/boards/{token}/jobs?content=true").json()
+            break
+        except requests.HTTPError as e:
+            if (e.response is None or e.response.status_code != 404
+                    or i == len(GREENHOUSE_APIS) - 1):
+                raise
     return [{
         "id": str(j.get("id")), "title": j.get("title", ""),
         # name can be present-but-null (Built), which crashed matches(); the
@@ -1186,6 +1233,13 @@ def fetch_workday(host, site):
             })
         offset += 20
         if not posts or offset >= min(total, WORKDAY_MAX_POSTINGS):
+            break
+        # Newest first, so once a whole page is past the freshness cutoff the
+        # rest is too (skipped on a company's first check, which backfills).
+        # Cuts a 2,000-role board from ~30 list calls to ~2 — the volume is
+        # what tripped Workday's rate limit.
+        if getattr(_DETAIL, "max_age", None) is None and all(
+                _older_than_cutoff(j.get("postedOn")) for j in posts):
             break
         time.sleep(0.2)
     # The list says "2 Locations" for any multi-site post — no city, no
@@ -2087,18 +2141,34 @@ def fetch_shopify(_token=None):
             return [resolve(x, depth + 1) for x in v]
         return v
 
-    out = []
-    for p in resolve(arr.index("jobPostingsWithJobs") + 1) or []:
-        jp = (p or {}).get("jobPosting") or {}
-        if not jp.get("id") or jp.get("isListed") is False:
+    # Find role objects by shape, not by the wrapper key: the list moved from
+    # "jobPostingsWithJobs" to "roles" in Nov 2026 and broke the old lookup.
+    # A role is any object with id + title + a /careers/ href.
+    keys = {}
+    for i, v in enumerate(arr):
+        if isinstance(v, str) and v in ("id", "title", "href") and v not in keys:
+            keys[v] = f"_{i}"
+    if len(keys) < 3:
+        raise RuntimeError("Shopify careers data changed shape (no id/title/href keys)")
+    out, seen = [], set()
+    for i, v in enumerate(arr):
+        if not (isinstance(v, dict) and all(k in v for k in keys.values())):
             continue
+        r = resolve(i) or {}
+        href, rid = r.get("href"), r.get("id")
+        if not (isinstance(href, str) and href.startswith("/careers/")) or not rid or rid in seen:
+            continue
+        seen.add(rid)
+        desc = r.get("description")
         out.append({
-            "id": jp["id"], "title": jp.get("title", ""),
-            "location": _join_locations(jp.get("locationName"),
-                                        "Remote" if jp.get("workplaceType") == "Remote" else ""),
-            "url": jp.get("externalLink") or f"https://www.shopify.com/careers?ashby_jid={jp['id']}",
-            "description": "", "posted": jp.get("publishedDate"),
+            "id": rid, "title": r.get("title") or "",
+            "location": _join_locations(r.get("location"), r.get("locations") or []),
+            "url": "https://www.shopify.com" + href,
+            "description": _strip_html(desc) if isinstance(desc, str) else "",
+            "posted": None,     # the new list carries no posting date
         })
+    if not out:
+        raise RuntimeError("Shopify careers data changed shape (no roles found)")
     return out
 
 
@@ -3447,7 +3517,9 @@ def check_health(results, health, today=None):
         elif n:
             since = None
             prev = rec.get("count", 0)
-            if prev >= 20 and n < prev * HEALTH_DROP_RATIO:
+            # Workday reads only fresh pages now (fetch_workday), so its count
+            # follows recent postings, not board size: a drop there means nothing.
+            if prev >= 20 and n < prev * HEALTH_DROP_RATIO and not _is_workday(row):
                 drops.append(f"{name} {prev}→{n}")
         health[name] = {"count": n, "nonzero": n or last_good,
                         "nonzero_at": today if n else rec.get("nonzero_at"), "zero_since": since}
@@ -3718,8 +3790,56 @@ def _fetch_row(row, first_check=False):
     finally:
         _DETAIL.max_age = None
     print(f"  ✓ {row['company']}: {len(jobs)} postings ({time.time() - t0:.0f}s)", flush=True)
-    time.sleep(POLITE_DELAY)     # per worker, between boards
+    time.sleep(random.uniform(*BOARD_PAUSE))     # per worker, between boards
     return row, jobs, None
+
+
+def _is_workday(row):
+    return (row.get("ats") or "").strip().lower() == "workday"
+
+
+def _workday_rate_limited(err):
+    resp = getattr(err, "response", None)
+    return (resp is not None and resp.status_code == 429
+            and urlparse(resp.url or "").netloc.endswith("." + WORKDAY_KEY))
+
+
+def fetch_all(companies, known):
+    """Fetch every board. Owner rule (2026-11-26): every page runs every run —
+    nothing is skipped to save time. Boards go out in a fresh random order each
+    run; Workday boards run one at a time in their own lane alongside the
+    FETCH_WORKERS pool. Any Workday board that still ended in 429 is retried
+    once, after a random cooldown. Results come back in CSV order."""
+    order = random.sample(range(len(companies)), len(companies))
+    futures = {}
+    with ThreadPoolExecutor(FETCH_WORKERS) as pool, ThreadPoolExecutor(1) as wd_lane:
+        for i in order:
+            r = companies[i]
+            futures[i] = (wd_lane if _is_workday(r) else pool).submit(
+                _fetch_row, r, r["company"] not in known)
+        results = [futures[i].result() for i in range(len(companies))]
+    retry = [i for i, (_, _, err) in enumerate(results) if err and _workday_rate_limited(err)]
+    if retry:
+        wait = random.uniform(*WORKDAY_COOLDOWN)
+        print(f"Workday rate-limited {len(retry)} board(s); retrying them after {wait:.0f}s",
+              flush=True)
+        time.sleep(wait)
+        for i in random.sample(retry, len(retry)):
+            r = companies[i]
+            results[i] = _fetch_row(r, r["company"] not in known)
+    return results
+
+
+def error_notes(results):
+    """Email notes for boards that errored. Workday 429s collapse into one
+    line: 36 "Couldn't check" lines for a single cause buried the digest."""
+    notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
+             for row, _, err in results if err and not _workday_rate_limited(err)]
+    limited = [row["company"] for row, _, err in results if err and _workday_rate_limited(err)]
+    if limited:
+        notes.append(f"Workday rate-limited these even after a retry ({len(limited)}): "
+                     f"{', '.join(limited)}.")
+    return notes
 
 
 def load_companies():
@@ -3759,12 +3879,10 @@ def main():
     # once it has been checked under the current CHECKED_MARK; bumping the mark
     # re-backfills every board once (done when the matching rules changed).
     known = {k.rsplit(":", 1)[0] for k in seen if k.endswith(":" + CHECKED_MARK)}
-    with ThreadPoolExecutor(FETCH_WORKERS) as pool:
-        results = list(pool.map(lambda r: _fetch_row(r, r["company"] not in known), companies))
+    results = fetch_all(companies, known)
     # A source that errors is named in the email, so a broken fetcher is
     # noticed instead of silently shrinking the digest.
-    notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
-             for row, _, err in results if err]
+    notes = error_notes(results)
     health = load_health()
     notes += check_health(results, health)
     for n in notes:

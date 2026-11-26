@@ -69,18 +69,18 @@ Hootsuite,4-canada,Canada,https://boards.greenhouse.io/hootsuite,greenhouse,hoot
 Hopper,4-canada,Canada,https://www.hopper.com/careers,ashby,hopper,high,ok,Verified 2026-08-03
 Jane Software,4-canada,Canada,https://jobs.ashbyhq.com/jane,ashby,jane,mid,ok,Verified 2026-08-15 (26 postings)
 Lightspeed,4-canada,Canada,https://jobs.ashbyhq.com/lightspeedhq,ashby,lightspeedhq,mid,ok,"Lightspeed Commerce's Ashby org is 'lightspeedhq' (ashby/lightspeed is Lightspeed Systems, US); verified 2026-10-25 (109 postings, all naming Lightspeed; 68 Canada)"
-Shopify,4-canada,Canada/Remote,https://www.shopify.com/careers,custom,shopify,top,ok,Remix turbo-stream embedded in the careers page; fetch_shopify(); verified 2026-10-06 (116 postings)
+Shopify,4-canada,Canada/Remote,https://www.shopify.com/careers,custom,shopify,top,ok,Remix turbo-stream embedded in the careers page; fetch_shopify(); verified 2026-10-06 (116 postings); 2026-11-26: careers data now under 'roles' - fetch_shopify matches role objects by shape
 Thinkific,4-canada,Canada,https://jobs.ashbyhq.com/thinkific,ashby,thinkific,mid,ok,Verified 2026-08-15 (3 postings)
 Wattpad,4-canada,Canada,https://jobs.lever.co/wattpad,lever,wattpad,mid,ok,Verified 2026-08-15 (27 postings)
 Wealthsimple,4-canada,Canada,https://jobs.ashbyhq.com/wealthsimple,ashby,wealthsimple,high,ok,Verified 2026-08-15 (39); migrated Lever->Ashby
-Aircall,5-eu,France,https://jobs.lever.co/aircall,lever,aircall,high,ok,Verified 2026-08-15 (77 postings)
+Aircall,5-eu,France,https://job-boards.greenhouse.io/aircallioinc,greenhouse,aircallioinc,high,ok,"Moved Lever -> Greenhouse (aircallioinc) on 2026-11-26; aircall.io/careers links there. Was Lever, 77 postings on 2026-08-15"
 Algolia,5-eu,France,https://boards.greenhouse.io/algolia,greenhouse,algolia,high,ok,Verified 2026-08-15 (34 postings)
 Celonis,5-eu,Germany,https://www.celonis.com/careers/jobs/,greenhouse,celonis,high,med,Greenhouse
 Contentful,5-eu,Germany,https://boards.greenhouse.io/contentful,greenhouse,contentful,high,ok,Verified 2026-08-15 (26 postings)
 Datadog,5-eu,France/Remote,https://careers.datadoghq.com/all-jobs/,greenhouse,datadog,top,med,Greenhouse
 DeepMind,5-eu,UK,https://boards.greenhouse.io/deepmind,custom,deepmind,top,ok,Greenhouse board 404s; roles come from Google's feed (employer=DeepMind); fetch_deepmind(); verified 2026-10-06
 Delivery Hero,5-eu,Germany/UAE,https://careers.deliveryhero.com/global/en/search-results,smartrecruiters,deliveryhero,high,ok,"SmartRecruiters; includes talabat and Instashop (Dubai) roles; verified 2026-10-06 (977 postings, newest first; 48 UAE)"
-Doctolib,5-eu,France,https://boards.greenhouse.io/doctolib,greenhouse,doctolib,high,ok,Verified 2026-08-15 (137); was smartrecruiters
+Doctolib,5-eu,France,https://jobs.ashbyhq.com/doctolib,ashby,doctolib,high,ok,"Moved Greenhouse -> Ashby on 2026-11-26 (careers.doctolib.com is on Ashby; Greenhouse board 404s). Was greenhouse (137 on 2026-08-15), smartrecruiters before that"
 GetYourGuide,5-eu,Germany,https://boards.greenhouse.io/getyourguide,greenhouse,getyourguide,high,ok,Verified 2026-08-15 (55 postings)
 Grafana Labs,5-eu,EU/Remote,https://boards.greenhouse.io/grafanalabs,greenhouse,grafanalabs,high,ok,Verified 2026-08-15 (148 postings)
 HelloFresh,5-eu,Germany,https://boards.greenhouse.io/hellofresh,greenhouse,hellofresh,mid,ok,Verified 2026-08-15 (372 postings)
@@ -202,7 +202,7 @@ NexGen Cloud,6-ai-startup,Canada/EU,https://boards.greenhouse.io/nexgencloud,gre
 Orbital Materials,6-ai-startup,EU,https://jobs.ashbyhq.com/orbitalindustries,ashby,orbitalindustries,high,ok,"Verified 2026-10-05 (7 postings; 5 in India/Canada/EU); Materials, chemistry & quantum"
 OTI Lumionics,6-ai-startup,US,https://jobs.lever.co/otilumionics,lever,otilumionics,high,ok,"Verified 2026-10-05 (5 postings; 0 in India/Canada/EU); Materials, chemistry & quantum"
 Parasail,6-ai-startup,EU,https://jobs.ashbyhq.com/parasail,ashby,parasail,high,ok,Verified 2026-10-05 (10 postings; 2 in India/Canada/EU); AI compute & chips
-Parloa,6-ai-startup,EU,https://boards.greenhouse.io/parloa,greenhouse,parloa,high,ok,Verified 2026-10-05 (50 postings; 28 in India/Canada/EU); AI agents & applications; Strong fit (agent platform)
+Parloa,6-ai-startup,EU,https://job-boards.eu.greenhouse.io/parloa,greenhouse,parloa,high,ok,Verified 2026-10-05 (50 postings; 28 in India/Canada/EU); AI agents & applications; Strong fit (agent platform); 2026-11-26: board moved to Greenhouse EU - fetch_greenhouse falls back to the EU API
 Periodic Labs,6-ai-startup,Canada,https://jobs.ashbyhq.com/periodic-labs,ashby,periodic-labs,high,ok,"Verified 2026-10-05 (32 postings; 2 in India/Canada/EU); Materials, chemistry & quantum"
 Positron AI,6-ai-startup,,https://ats.rippling.com/positron/jobs,rippling,positron,high,ok,Verified 2026-10-06; AI compute & chips; found via careers-page link
 RapidSOS,6-ai-startup,US,https://boards.greenhouse.io/rapidsos,greenhouse,rapidsos,high,ok,Verified 2026-10-05 (7 postings; 0 in India/Canada/EU); Defense & govtech
@@ -216,7 +216,7 @@ Snyk,6-ai-startup,EU,https://jobs.ashbyhq.com/snyk,ashby,snyk,high,ok,Verified 2
 Tandem Health,6-ai-startup,EU,https://jobs.ashbyhq.com/tandem-health,ashby,tandem-health,high,ok,Verified 2026-10-05 (60 postings; 50 in India/Canada/EU); Healthcare AI
 Tensordyne,6-ai-startup,EU,https://boards.greenhouse.io/tensordyne,greenhouse,tensordyne,high,ok,Verified 2026-10-05 (20 postings; 1 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles
 TRM Labs,6-ai-startup,India/Canada/EU,https://jobs.ashbyhq.com/trm-labs,ashby,trm-labs,high,ok,Verified 2026-10-05 (110 postings; 9 in India/Canada/EU); Defense & govtech; More likely to have non-cleared or remote roles
-Viktor,6-ai-startup,EU,https://jobs.ashbyhq.com/viktor,ashby,viktor,high,ok,Verified 2026-10-05 (26 postings; 25 in India/Canada/EU); AI agents & applications
+Viktor,6-ai-startup,EU,https://viktor.com/careers,custom,viktor,high,broken,"Re-checked 2026-11-26: Ashby board now empty; roles listed only on viktor.com/careers (21 roles incl. Product Engineer, no public API) - check manually"
 Volta,6-ai-startup,EU,https://jobs.ashbyhq.com/volta,ashby,volta,high,ok,Verified 2026-10-05 (50 postings; 26 in India/Canada/EU); AI compute & chips
 VTS,6-ai-startup,Canada,https://boards.greenhouse.io/vts,greenhouse,vts,high,ok,Verified 2026-10-05 (18 postings; 1 in India/Canada/EU); Proptech
 Waabi,6-ai-startup,Canada,https://jobs.lever.co/waabi,lever,waabi,high,ok,Verified 2026-10-05 (92 postings; 40 in India/Canada/EU); Robotics & embodied AI
@@ -226,7 +226,7 @@ Wonderful,6-ai-startup,EU,https://jobs.ashbyhq.com/wonderful,ashby,wonderful,hig
 Media.net,2-india-startup,India,https://careers.media.net/,custom,medianet,high,broken,Re-checked 2026-10-25: careers.media.net lists no openings (team stories only) - nothing to fetch
 Deel,global,Remote,https://www.deel.com/careers/,custom,deel_careers,high,ok,deel.com/careers embeds its full job list (Ashby-backed) in the Next.js payload; details from jobs.deel.com JSON-LD; fetch_deel_careers(); verified 2026-10-25 (260 postings)
 Zomato,2-india-startup,India,https://www.zomato.com/careers,custom,zomato,high,broken,Re-checked 2026-10-25: eternal.com/careers lists no openings in its HTML or data - nothing to fetch
-Costco,global,US/Canada,https://careers.costco.com/,jibe,careers.costco.com,low,ok,iCIMS Jibe /api/jobs; verified 2026-10-06
+Costco,global,US/Canada/India,https://careers.costco.com/,jibe,careers.costco.com,high,ok,iCIMS Jibe /api/jobs; verified 2026-10-06; 2026-11-26: pay_tier low -> high so its new Hyderabad GCC's India roles (React/Next.js roles seen) aren't dropped by the 50 LPA gate - demote if that's wrong
 Marriott International,global,Global,https://careers.marriott.com/,oracle,ejwl.fa.us2.oraclecloud.com/CX,low,ok,Oracle Recruiting Cloud site CX; verified 2026-10-06
 D.E. Shaw India,0-quant,India,https://www.deshawindia.com/careers,deshaw,www.deshawindia.com/careers,top,ok,India hiring site (BLR/GGM/HYD); fetch_deshaw(); verified 2026-10-06 (77 postings)
 Citadel,0-quant,Global,https://www.citadel.com/careers/open-opportunities/,custom,www.citadel.com,top,broken,Re-checked 2026-10-25: answers 403 to GitHub Actions (datacenter) IPs by policy; works from a home connection - check manually or run fetch_citadel locally
@@ -415,7 +415,7 @@ Firmus,6-ai-startup,US,https://boards.greenhouse.io/firmus,greenhouse,firmus,hig
 First Abu Dhabi Bank,8-uae,UAE,https://www.bankfab.com/en-ae/about-fab/careers,oracle,ehjd.fa.em2.oraclecloud.com/fabCareers,low,ok,Oracle Recruiting Cloud; verified 2026-10-06; restored 2026-10-25 with UK/western Europe/APAC/UAE (25 target-region postings)
 Flow Traders,0-quant,EU/APAC,https://boards.greenhouse.io/flowtraders,greenhouse,flowtraders,top,ok,Prestige / top-pay add; verified 2026-10-06 (45 postings; 34 in target regions); restored 2026-10-25 with UK/western Europe/APAC/UAE (40 target-region postings)
 FlowX.AI,6-ai-startup,US,https://apply.workable.com/flowxai,workable,flowxai,high,ok,Verified 2026-10-06 (21 postings; 0 in India/Canada/EU); AI agents & applications; found via careers-page link; restored 2026-10-25 with UK/western Europe/APAC/UAE (4 target-region postings)
-Fractile,6-ai-startup,EU,https://boards.greenhouse.io/fractile,greenhouse,fractile,high,ok,Verified 2026-10-05 (37 postings; 18 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles; restored 2026-10-25 with UK/western Europe/APAC/UAE (37 target-region postings)
+Fractile,6-ai-startup,EU,https://job-boards.eu.greenhouse.io/fractile,greenhouse,fractile,high,ok,Verified 2026-10-05 (37 postings; 18 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles; restored 2026-10-25 with UK/western Europe/APAC/UAE (37 target-region postings); 2026-11-26: board moved to Greenhouse EU - fetch_greenhouse falls back to the EU API
 FuriosaAI,6-ai-startup,US,https://boards.greenhouse.io/furiosaai,greenhouse,furiosaai,high,ok,Verified 2026-10-05 (48 postings; 0 in India/Canada/EU); AI compute & chips; Chip company; mostly silicon/compiler roles; restored 2026-10-25 with UK/western Europe/APAC/UAE (2 target-region postings)
 G42,8-uae,UAE,https://careers.g42.ai/global/en,phenom,careers.g42.ai/global/en,mid,ok,"Phenom site (G42 group incl. Inception42, AIQ, CPX); fetch_phenom(); verified 2026-10-06 (48 postings, 44 UAE); restored 2026-10-25 with UK/western Europe/APAC/UAE (58 target-region postings)"
 Goodlord,6-ai-startup,EU,https://jobs.ashbyhq.com/goodlord,ashby,goodlord,high,ok,Verified 2026-10-05 (13 postings; 7 in India/Canada/EU); Proptech; restored 2026-10-25 with UK/western Europe/APAC/UAE (10 target-region postings)
@@ -517,3 +517,25 @@ Wise,7-premium,Europe/APAC/India,https://wise.jobs/jobs,attrax,wise.jobs,high,ok
 Wayfair,1-india-global,Remote,https://www.aboutwayfair.com/careers/jobs,custom,,high,broken,"prestige addition 2026-10-25 (Bengaluru, Berlin, Boston); its Workday tenant wayfair.wd1 answers 401 (login required) to every site name and the careers page renders jobs client-side - no public source"
 ByteDance,7-premium,APAC/Europe/UAE/India,https://joinbytedance.com/search,custom,bytedance,top,ok,"jobs.bytedance.com supplier search API (same as TikTok's; needs website-path 'en' + joinbytedance.com referer); roles also on lifeattiktok.com are skipped; fetch_bytedance(); verified 2026-10-26 (1,434 ByteDance-only postings, mostly Singapore)"
 Ethos,global,India/Remote,https://boards.greenhouse.io/ethoslife,greenhouse,ethoslife,high,ok,"Ethos (life insurance tech); Greenhouse 'ethoslife'; verified 2026-10-26 (70 postings, all naming Ethos; 41 India)"
+RBC,4-canada,Canada,https://rbc.wd3.myworkdayjobs.com/RBCGLOBAL1,workday,rbc,low,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (bank: India roles stay filtered)"
+TD Bank,4-canada,Canada,https://td.wd3.myworkdayjobs.com/TD_Bank_Careers,workday,td,low,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (bank)"
+CIBC,4-canada,Canada,https://cibc.wd3.myworkdayjobs.com/search,workday,cibc,low,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (bank)"
+BMO,4-canada,Canada,https://bmo.wd3.myworkdayjobs.com/External,workday,bmo,low,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (bank)"
+Manulife,4-canada,Canada,https://manulife.wd3.myworkdayjobs.com/MFCJH_Jobs,workday,manulife,low,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (insurer)"
+Sun Life,4-canada,Canada,https://sunlife.wd3.myworkdayjobs.com/Experienced-Jobs,workday,sunlife,low,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (insurer)"
+Intact Financial,4-canada,Canada,https://intactfc.wd3.myworkdayjobs.com/intactfc,workday,intactfc,low,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (insurer; Toronto/Montreal frontend roles seen)"
+Loblaw Digital,4-canada,Canada,https://myview.wd3.myworkdayjobs.com/Loblaw-Digital_Careers_Carrieres,workday,myview,mid,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (Loblaw's e-commerce arm, Toronto; its old Lever board is gone)"
+Ciena,4-canada,Canada/India,https://ciena.wd5.myworkdayjobs.com/Careers,workday,ciena,mid,ok,"Large Canadian employer, added 2026-11-26; Workday site confirmed live (Ottawa HQ; also Gurugram/Bengaluru)"
+Arctic Wolf,4-canada,Canada,https://arcticwolf.wd1.myworkdayjobs.com/External,workday,arcticwolf,high,ok,"Large Canadian employer (Waterloo), added 2026-11-26; Workday board confirmed via live postings (React roles)"
+ecobee (Generac),4-canada,Canada/India,https://generac.wd5.myworkdayjobs.com/External,workday,generac,mid,ok,Added 2026-11-26: ecobee (Toronto) hires on parent Generac's Workday board; Generac also opened a Pune GCC in 2025
+D2L,4-canada,Canada,https://job-boards.greenhouse.io/d2l,greenhouse,d2l,mid,ok,"Added 2026-11-26; verified (31 postings, Kitchener/Toronto/Canada remote)"
+Coveo,4-canada,Canada,https://job-boards.greenhouse.io/coveoen,greenhouse,coveoen,mid,ok,"Added 2026-11-26; verified (57 postings, Montreal/Quebec City)"
+Nubank,4-canada,Canada,https://jobs.ashbyhq.com/nubank,ashby,nubank,high,ok,Added 2026-11-26: Nubank's Toronto engineering hub (Senior/Staff SWE roles on its Ashby board)
+Capital One,1-india-global,India/Canada/Global,https://capitalone.wd12.myworkdayjobs.com/Capital_One,workday,capitalone,high,ok,"US GCC hiring in India (Bengaluru), added 2026-11-26; also Toronto. pay_tier high on purpose despite the bank-GCC rule - demote to low to drop its India roles"
+T-Mobile,1-india-global,India/Global,https://tmobile.wd1.myworkdayjobs.com/External,workday,tmobile,high,ok,"New Hyderabad GCC (TMUS Global Solutions, opened Jun 2026), added 2026-11-26. pay_tier high is a guess - demote if India pay is below 50 LPA"
+Blackstone,1-india-global,India/Global,https://blackstone.wd1.myworkdayjobs.com/Blackstone_Careers,workday,blackstone,high,ok,"New Bengaluru GCC (Oct 2026), added 2026-11-26"
+ThoughtSpot,1-india-global,India/Global,https://thoughtspot.wd5.myworkdayjobs.com/careers,workday,thoughtspot,high,ok,"US product co with big Bengaluru/Hyderabad engineering, added 2026-11-26 (MTS Full Stack roles)"
+Fivetran,1-india-global,India/Global,https://job-boards.greenhouse.io/fivetran,greenhouse,fivetran,high,ok,"US product co with Bengaluru engineering, added 2026-11-26; Greenhouse board verified"
+Sumo Logic,1-india-global,India/Global,https://job-boards.greenhouse.io/sumologic,greenhouse,sumologic,high,ok,"US product co, Noida + Bengaluru engineering (React/TS UI roles), added 2026-11-26; verified"
+Headout,2-india-startup,India/Global,https://job-boards.greenhouse.io/headoutcareers,greenhouse,headoutcareers,high,ok,"Prestigious Indian startup (Bengaluru), added 2026-11-26; verified (22 postings)"
+Pocket FM,2-india-startup,India/Global,https://jobs.lever.co/pocketfm,lever,pocketfm,high,ok,"Prestigious Indian startup (Bengaluru), added 2026-11-26; Lever board verified"

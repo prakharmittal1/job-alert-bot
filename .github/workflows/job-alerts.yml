@@ -20,6 +20,13 @@ on:
 permissions:
   contents: write             # so the workflow can commit updated seen_jobs.json
 
+# Every board runs every run with random pauses, so a run can take a while
+# (the first one after adding boards backfills them). Never let two runs
+# overlap: the next one waits instead of racing on seen_jobs.json.
+concurrency:
+  group: job-alerts
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
