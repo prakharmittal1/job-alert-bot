@@ -2042,7 +2042,12 @@ def fetch_bamboohr(slug):
     date in the list; seen_jobs.json dedupes."""
     out = []
     for j in _get(f"https://{slug}.bamboohr.com/careers/list").json().get("result") or []:
-        a = j.get("atsLocation") or j.get("location") or {}
+        # atsLocation is often present with every value null; it used to win
+        # over the real `location`, so every BambooHR role read as blank =
+        # unqualified remote (FISPAN, Showpass, Explorance). Merge both.
+        a = {k: v for d in (j.get("location") or {}, j.get("atsLocation") or {})
+             for k, v in d.items() if v}
+        a.setdefault("state", a.get("province"))
         out.append({
             "id": str(j.get("id")), "title": j.get("jobOpeningName", ""),
             "location": _join_locations(", ".join(x for x in (a.get("city"), a.get("state"),

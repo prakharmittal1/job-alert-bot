@@ -1,6 +1,6 @@
 # CLAUDE.md — Job Alert Bot
 
-Personal bot: watches ~550 target companies' job boards and emails NEW roles that
+Personal bot: watches ~760 target companies' job boards and emails NEW roles that
 match title + location + profile, REFERRAL companies first, then by match score.
 Single-file Python + a CSV of targets. Keep it that way.
 
@@ -171,6 +171,24 @@ Single-file Python + a CSV of targets. Keep it that way.
   US and saw 5 of India's 373 software roles. ByteDance's own site uses the
   same supplier API as TikTok (`_fetch_bytedance_supplier`); `fetch_bytedance`
   skips roles also listed on lifeattiktok.com.
+- Canada (owner, 2026-11-26: "all companies that hire in Canada"): ~280
+  Canada employers were added 2026-11-26/27 by parallel research agents and
+  verified through the bot's own fetchers. Job Bank has two rows: `noc:` =
+  employers accepting candidates without a work permit (fglo=1), `any:noc:`
+  = every employer (skips postings the first row already has). Keyword
+  searches on Job Bank return nothing since 2026-11 — use NOC codes.
+  `fetch_successfactors(host)` reads SAP SuccessFactors career sites
+  (Scotiabank, TELUS, Rogers, Canada Life, Celestica, Canada Post…).
+  Province codes ("London, ON, CA", "Dundas (ON)") are Canada keywords — "London,
+  ON" was being filed as the UK. No fetcher yet for classic iCIMS (Kinaxis),
+  UKG UltiPro (Co-operators), Dayforce HCM (WestJet, Dayforce — Cloudflare
+  403 anyway), Jobvite, JazzHR, Breezy; those rows are `broken` with notes.
+- BambooHR sends `atsLocation` with every value null; `fetch_bamboohr` merges
+  it with `location` (reading only atsLocation blanked every BambooHR role).
+- `_request()` also retries `ChunkedEncodingError` (connection reset
+  mid-response — Canada Post).
+- Workflow persist step rebases and retries the push: a code push landing
+  mid-run used to reject it, losing the run's alert history (2026-11-26).
 - Fallback sources when there's no ATS API (2026-10-25): page-embedded data
   (`fetch_deel_careers` reads deel.com/careers' Next.js payload), Attrax
   server-rendered tiles (`fetch_attrax`, Wise), Radancy (NetApp uses `<h3>`),
