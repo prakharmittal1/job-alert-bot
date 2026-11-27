@@ -61,6 +61,16 @@ jobs:
             exit 1
           fi
 
+      # Workday job descriptions are fetched once and reused (Workday's edge
+      # allows ~1 request per 20-30 s per IP). Kept in the Actions cache, not
+      # git: a multi-MB file committed every 6 h would bloat the repo.
+      - name: Restore Workday description cache
+        uses: actions/cache/restore@v4
+        with:
+          path: workday_cache.json
+          key: workday-cache-${{ github.run_id }}
+          restore-keys: workday-cache-
+
       - name: Run job alert bot
         env:
           SMTP_HOST: smtp.gmail.com
@@ -69,6 +79,13 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           EMAIL_TO:  ${{ secrets.EMAIL_TO }}
         run: python job_alert_bot.py
+
+      - name: Save Workday description cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: workday_cache.json
+          key: workday-cache-${{ github.run_id }}
 
       - name: Persist seen-jobs state
         if: always()

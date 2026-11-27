@@ -321,6 +321,29 @@ def portal_cases():
             ("step-up says why it's open to you", rec["step_up"].startswith("Germany's federal job portal"))]
 
 
+def workday_sitemap_cases():
+    """Workday's siteMap.xml URLs carry place, title and req id; the req id
+    must match the API's bulletFields so seen_jobs keys don't change."""
+    xml = ('<urlset><url><loc>https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/'
+           'India-Bengaluru/Senior-Frontend-Engineer---Omniverse_JR2030662</loc></url>'
+           '<url><loc>https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/'
+           '2-Locations/Staff-Software-Engineer_JR2031000</loc></url></urlset>')
+    class R:
+        text = xml
+    real = bot._request
+    bot._request = lambda *a, **k: R()
+    try:
+        jobs = bot._workday_sitemap("nvidia.wd5.myworkdayjobs.com", "NVIDIAExternalCareerSite")
+    finally:
+        bot._request = real
+    return [("sitemap: two postings", len(jobs) == 2),
+            ("sitemap: req id kept", jobs[0]["id"] == "JR2030662"),
+            ("sitemap: title from slug", jobs[0]["title"] == "Senior Frontend Engineer Omniverse"),
+            ("sitemap: place from slug", jobs[0]["location"] == "India, Bengaluru"),
+            ("sitemap: multi-site flagged for details", jobs[1]["location"] == "2 Locations"),
+            ("sitemap: job page url", jobs[0]["url"].endswith("/en-US/NVIDIAExternalCareerSite/job/India-Bengaluru/Senior-Frontend-Engineer---Omniverse_JR2030662"))]
+
+
 def reason_cases():
     """The digest's rejection reasons name the rule that fired."""
     j = lambda t, loc, d: {"title": t, "location": loc, "description": d, "posted": NOW, "id": "x", "url": ""}
@@ -338,7 +361,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases()
     for name, ok in extra:
         if not ok:
             failed += 1

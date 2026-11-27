@@ -16,3 +16,6 @@ venv/
 # local HTML preview of the email digest
 digest_preview.html
 digest_full_preview.html
+
+# Workday description cache (restored between CI runs by actions/cache)
+workday_cache.json

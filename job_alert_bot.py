@@ -887,7 +887,9 @@ HOST_GAP_MIN, HOST_GAP_MAX = 0.3, 8.0
 # one pacing key with a slower base gap (~1.2-3.2 s between requests after
 # _pace's jitter) and run one at a time in their own lane. A board that still
 # gets 429s is retried once at the end of the run, after WORKDAY_COOLDOWN.
-WORKDAY_KEY, WORKDAY_GAP_MIN = "myworkdayjobs.com", 2.0
+# Workday's edge allowed ~1 request per 20-30 s per IP in 2026-11 tests, so
+# its shared key paces at 20 s (12-32 s with jitter) and may slow to 60 s.
+WORKDAY_KEY, WORKDAY_GAP_MIN, WORKDAY_GAP_MAX = "myworkdayjobs.com", 20.0, 60.0
 WORKDAY_RETRIES = 3                 # per request; the end-of-run pass covers the rest
 WORKDAY_COOLDOWN = (60, 150)        # seconds, random, before that second pass
 
@@ -914,7 +916,8 @@ def _pace(url):
 
 def _slow_down(host):
     with _HOST_LOCK:
-        _HOST_GAP[host] = min(HOST_GAP_MAX, _HOST_GAP.get(host, _base_gap(host)) * 2.5)
+        cap = WORKDAY_GAP_MAX if host == WORKDAY_KEY else HOST_GAP_MAX
+        _HOST_GAP[host] = min(cap, _HOST_GAP.get(host, _base_gap(host)) * 2.5)
 
 
 def _speed_up(host):
@@ -1208,7 +1211,135 @@ def _workday_country_facet(facets):
     return walk(facets) or city_level
 
 
+# Workday's edge now allows roughly one request per 20-30 s per IP (2026-11:
+# 68 of 79 boards ended in 429 from GitHub's runners). So the primary source
+# is each site's public sitemap - ONE request, the newest ~100 postings, title
+# and location in the URL - and a job's description is fetched once and kept
+# in WORKDAY_CACHE_PATH (restored between CI runs by actions/cache, not
+# committed). Only new candidate jobs cost a detail call. The API listing is
+# the fallback (no sitemap) and the first-check backfill when the sitemap is
+# truncated; a 429 there falls back to the sitemap's postings.
+WORKDAY_CACHE_PATH = HERE / "workday_cache.json"
+WORKDAY_CACHE_DAYS = 45
+WORKDAY_SITEMAP_CAP = 100            # a sitemap this long is truncated (newest only)
+_WD_CACHE, _WD_CACHE_LOCK = None, threading.Lock()
+
+
+def _wd_cache():
+    global _WD_CACHE
+    with _WD_CACHE_LOCK:
+        if _WD_CACHE is None:
+            try:
+                _WD_CACHE = json.loads(WORKDAY_CACHE_PATH.read_text())
+            except (OSError, ValueError):
+                _WD_CACHE = {}
+    return _WD_CACHE
+
+
+def save_workday_cache():
+    """Write the description cache, dropping jobs not seen for a while."""
+    if _WD_CACHE is None:
+        return
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=WORKDAY_CACHE_DAYS)).date().isoformat()
+    with _WD_CACHE_LOCK:
+        keep = {k: v for k, v in _WD_CACHE.items() if v.get("seen", "") >= cutoff}
+    WORKDAY_CACHE_PATH.write_text(json.dumps(keep, separators=(",", ":")))
+
+
+def _workday_sitemap(host, site):
+    """Postings from {host}/{site}/siteMap.xml: /job/<Place>/<Title-Words>_<ReqId>.
+    The req id is the same one the API's bulletFields carry, so seen_jobs keys
+    stay stable across the two sources."""
+    xml = _request("GET", f"https://{host}/{site}/siteMap.xml",
+                   headers={**BROWSER_UA, "Accept": "application/xml"}).text
+    out = []
+    for loc in re.findall(r"<loc>([^<]+)</loc>", xml):
+        m = re.search(rf"/{re.escape(site)}(/job/([^/]+)/([^/?#]+))$", html.unescape(loc), re.I)
+        if not m:
+            continue
+        ext, place, slug = m.groups()
+        words, _, req = slug.rpartition("_")
+        if not words:
+            words, req = slug, slug
+        many = re.match(r"^(\d+)-Locations?$", place, re.I)
+        out.append({
+            "id": req, "title": re.sub(r"\s+", " ", words.replace("-", " ")).strip(),
+            "location": f"{many.group(1)} Locations" if many else place.replace("-", ", "),
+            "url": f"https://{host}/en-US/{site}{ext}", "description": "", "posted": None,
+            "_ext": ext,
+        })
+    return out
+
+
+def _workday_details(host, site, job, cache, today):
+    """Fill a sitemap posting from the cache, or with one detail call when it
+    is a candidate the cache hasn't seen. Returns True when it made a call."""
+    hit = cache.get(job["url"])
+    if hit:
+        job.update(title=hit.get("t") or job["title"], location=hit.get("l") or job["location"],
+                   description=hit.get("d", ""), posted=hit.get("p"))
+        hit["seen"] = today
+        return False
+    if not (_worth_details(job["title"]) and _location_may_match(job["location"])):
+        return False
+    # The public job page embeds a schema.org JobPosting (title, datePosted,
+    # every location with its country, description) and answers when the cxs
+    # API is rate-limiting; the API detail call is only the fallback.
+    d = _jsonld_job(f"https://{host}/{site}{job['_ext']}")
+    if d.get("description"):
+        job["title"] = d.get("title") or job["title"]
+        job["location"] = _join_locations(_jsonld_location(d), job["location"])
+        job["description"] = _strip_html(d.get("description", ""))
+        job["posted"] = d.get("datePosted")
+    else:
+        tenant = host.split(".")[0]
+        info = _get(f"https://{host}/wday/cxs/{tenant}/{site}{job['_ext']}").json().get("jobPostingInfo") or {}
+        job["title"] = info.get("title") or job["title"]
+        job["location"] = _join_locations(
+            info.get("location"), info.get("additionalLocations") or [],
+            (info.get("country") or {}).get("descriptor")) or job["location"]
+        job["description"] = _strip_html(info.get("jobDescription", ""))
+        job["posted"] = info.get("startDate") or info.get("postedOn")
+    with _WD_CACHE_LOCK:
+        cache[job["url"]] = {"t": job["title"], "l": job["location"], "d": job["description"][:12000],
+                             "p": job["posted"], "seen": today}
+    return True
+
+
 def fetch_workday(host, site):
+    """Sitemap first (see WORKDAY_CACHE_PATH); the API listing as fallback."""
+    first_check = getattr(_DETAIL, "max_age", None) is not None
+    try:
+        jobs = _workday_sitemap(host, site)
+    except requests.HTTPError as e:
+        if _workday_rate_limited(e):
+            raise                # the end-of-run retry pass handles it; don't spend another call
+        jobs = []
+    except Exception:
+        jobs = []
+    if not jobs or (first_check and len(jobs) >= WORKDAY_SITEMAP_CAP):
+        try:
+            return _fetch_workday_listing(host, site)
+        except Exception:
+            if not jobs:
+                raise
+            print(f"  {host}: listing failed; using its sitemap's {len(jobs)} newest", flush=True)
+    cache, today = _wd_cache(), datetime.now(timezone.utc).date().isoformat()
+    for job in jobs:
+        try:
+            _workday_details(host, site, job, cache, today)
+        except requests.HTTPError as e:
+            if _workday_rate_limited(e):     # stop spending calls; keep slug data
+                print(f"  {host}: rate-limited during details; rest wait for the next run", flush=True)
+                break
+        except Exception:
+            pass
+    for job in jobs:
+        job.pop("_ext", None)
+    return jobs
+
+
+def _fetch_workday_listing(host, site):
     """Workday's cxs API reports `total` on the FIRST page only.
 
     Every later page returns total=0, so reading it each time made the loop
@@ -2919,6 +3050,7 @@ def fetch_sitemap_jobs(token):
 
 
 SUCCESSFACTORS_MAX_POSTINGS = 1500
+CANADA_PROVINCES = {"ON", "QC", "BC", "AB", "MB", "SK", "NS", "NB", "NL", "PE", "YT", "NT", "NU"}
 
 
 def fetch_successfactors(host):
@@ -2952,10 +3084,18 @@ def fetch_successfactors(host):
                 continue
             seen_ids.add(link.group(2)); new += 1
             loc = re.search(r'class="jobLocation"[^>]*>(.*?)</span>', row, re.S)
-            date = re.search(r'class="jobDate"[^>]*>(.*?)</span>', row, re.S)
+            date = (re.search(r'class="jobDate"[^>]*>(.*?)</span>', row, re.S)
+                    or re.search(r'class="section-field date[^"]*"[^>]*>(.*?)</div>', row, re.S))
+            place = _strip_html(loc.group(1)) if loc else ""
+            if not place:
+                # newer-skin tiles (Canada Post) show no location; the slug ends
+                # in the province: /job/Boisbriand-...-Relief-QC/608412917/
+                prov = re.search(r"-([A-Z]{2})/\d+/$", link.group(1))
+                if prov and prov.group(1) in CANADA_PROVINCES:
+                    place = f"{prov.group(1)}, CA"
             out.append({
                 "id": link.group(2), "title": _strip_html(link.group(3)),
-                "location": _strip_html(loc.group(1)) if loc else "",
+                "location": place,
                 "url": f"https://{host}{html.unescape(link.group(1))}",
                 "description": "", "posted": _strip_html(date.group(1)) if date else None,
             })
@@ -4010,6 +4150,7 @@ def main():
     send_email(new_matches, boards=len(companies), notes=notes)
     save_seen(seen)
     save_health(health)
+    save_workday_cache()
     print(f"\nDone. {len(new_matches)} new, {len(seen)} tracked total.")
 
 
@@ -4051,6 +4192,7 @@ def dry_run(cache=None, samples=10):
                 rejected.append((row["company"], j, why))
     items = ranked_matches(found)
     print(render_text(items[:samples * 3]))
+    save_workday_cache()
     page, _ = render_html(items, len(companies))
     (HERE / "digest_preview.html").write_text(page, encoding="utf-8")
     titled = [r for r in rejected if _role_title(r[1]["title"])]
