@@ -1222,7 +1222,17 @@ def _workday_country_facet(facets):
 WORKDAY_CACHE_PATH = HERE / "workday_cache.json"
 WORKDAY_CACHE_DAYS = 45
 WORKDAY_SITEMAP_CAP = 100            # a sitemap this long is truncated (newest only)
+# Description fetches are the slow part (20-30 s each at Workday's limit). A
+# first check of 79 boards needed thousands and the 2026-11-27 run hit
+# GitHub's 6 h limit with nothing sent. So each run spends a budget: a few per
+# board (frontend/full-stack titles first), the rest carried to later runs by
+# the cache. Every board is still read every run; only uncached descriptions
+# wait. ~90 x 22 s is ~35 min, in the Workday lane beside the other boards.
+WORKDAY_DETAIL_BUDGET = 90
+WORKDAY_DETAILS_PER_BOARD = 8
+WORKDAY_CACHE_SAVE_EVERY = 10
 _WD_CACHE, _WD_CACHE_LOCK = None, threading.Lock()
+_WD_SPENT = [0]
 
 
 def _wd_cache():
@@ -1306,9 +1316,18 @@ def _workday_details(host, site, job, cache, today):
     return True
 
 
+def _workday_candidate(job):
+    """Worth a description fetch: a searched title, and a target-region place
+    from the URL or a multi-site "N Locations" (the URL only shows one)."""
+    if not _worth_details(job["title"]):
+        return False
+    loc = job["location"]
+    return bool(re.match(r"\d+ Locations", loc)) or bool(eligible_regions(loc, job["title"]))
+
+
 def fetch_workday(host, site):
-    """Sitemap first (see WORKDAY_CACHE_PATH); the API listing as fallback."""
-    first_check = getattr(_DETAIL, "max_age", None) is not None
+    """Sitemap first (see WORKDAY_CACHE_PATH); the API listing only when a
+    site has no usable sitemap."""
     try:
         jobs = _workday_sitemap(host, site)
     except requests.HTTPError as e:
@@ -1317,7 +1336,7 @@ def fetch_workday(host, site):
         jobs = []
     except Exception:
         jobs = []
-    if not jobs or (first_check and len(jobs) >= WORKDAY_SITEMAP_CAP):
+    if not jobs:
         try:
             return _fetch_workday_listing(host, site)
         except Exception:
@@ -1325,15 +1344,31 @@ def fetch_workday(host, site):
                 raise
             print(f"  {host}: listing failed; using its sitemap's {len(jobs)} newest", flush=True)
     cache, today = _wd_cache(), datetime.now(timezone.utc).date().isoformat()
+    # cached ones first (free), then new candidates in priority order:
+    # frontend/full-stack titles, then other searched titles
     for job in jobs:
-        try:
+        if job["url"] in cache:
             _workday_details(host, site, job, cache, today)
+    new = [j for j in jobs if j["url"] not in cache and _workday_candidate(j)]
+    new.sort(key=lambda j: not _has_token(j["title"], FRONTEND_TITLE_TERMS))
+    spent = 0
+    for job in new:
+        if spent >= WORKDAY_DETAILS_PER_BOARD or _WD_SPENT[0] >= WORKDAY_DETAIL_BUDGET:
+            break
+        try:
+            if _workday_details(host, site, job, cache, today):
+                spent += 1
+                _WD_SPENT[0] += 1
+                if _WD_SPENT[0] % WORKDAY_CACHE_SAVE_EVERY == 0:
+                    save_workday_cache()      # a run cut short keeps its progress
         except requests.HTTPError as e:
             if _workday_rate_limited(e):     # stop spending calls; keep slug data
                 print(f"  {host}: rate-limited during details; rest wait for the next run", flush=True)
                 break
         except Exception:
             pass
+    if len(new) > spent:
+        print(f"  {host}: {len(new) - spent} new candidate(s) wait for a later run's detail budget", flush=True)
     for job in jobs:
         job.pop("_ext", None)
     return jobs
@@ -1391,20 +1426,36 @@ def _fetch_workday_listing(host, site):
     # (Adobe, NVIDIA, Salesforce, Cisco...). It also has no description, so
     # experience/sponsorship/fit never saw Workday roles. One detail call per
     # candidate fixes both.
+    cache, today, spent = _wd_cache(), datetime.now(timezone.utc).date().isoformat(), 0
     for job in out:
+        hit = cache.get(job["url"])
+        if hit:                                   # same cache as the sitemap path
+            job.update(title=hit.get("t") or job["title"], location=hit.get("l") or job["location"],
+                       description=hit.get("d", ""), posted=job["posted"] or hit.get("p"))
+            hit["seen"] = today
+            continue
         if not _worth_details(job["title"], job["posted"]):
             continue
+        # same per-run budget as the sitemap path (Nike has no usable sitemap)
+        if spent >= WORKDAY_DETAILS_PER_BOARD or _WD_SPENT[0] >= WORKDAY_DETAIL_BUDGET:
+            continue
         try:
-            info = _get(f"https://{host}/wday/cxs/{tenant}/{site}{job.pop('_ext')}"
+            info = _get(f"https://{host}/wday/cxs/{tenant}/{site}{job['_ext']}"
                         ).json().get("jobPostingInfo") or {}
         except Exception:
             continue
+        spent += 1
+        _WD_SPENT[0] += 1
         job["location"] = _join_locations(
             info.get("location"), info.get("additionalLocations") or [],
             (info.get("country") or {}).get("descriptor")) or job["location"]
         job["description"] = _strip_html(info.get("jobDescription", ""))
         job["posted"] = job["posted"] or info.get("startDate") or info.get("postedOn")
-        time.sleep(0.1)
+        with _WD_CACHE_LOCK:
+            cache[job["url"]] = {"t": job["title"], "l": job["location"], "d": job["description"][:12000],
+                                 "p": job["posted"], "seen": today}
+        if _WD_SPENT[0] % WORKDAY_CACHE_SAVE_EVERY == 0:
+            save_workday_cache()
     for job in out:
         job.pop("_ext", None)
     return out
