@@ -892,6 +892,16 @@ HOST_GAP_MIN, HOST_GAP_MAX = 0.3, 8.0
 WORKDAY_KEY, WORKDAY_GAP_MIN, WORKDAY_GAP_MAX = "myworkdayjobs.com", 20.0, 60.0
 WORKDAY_RETRIES = 3                 # per request; the end-of-run pass covers the rest
 WORKDAY_COOLDOWN = (60, 150)        # seconds, random, before that second pass
+# The rest of the boards finish in ~10 minutes, but from GitHub's runners the
+# Workday edge refused ~60% of sitemap requests even at 20-60 s gaps, and the
+# one-board-at-a-time lane ran for 5 h: every run from 2026-11-28 to 12-03
+# hit the step timeout and sent NO email. So the lane gets a wall-clock
+# budget; boards it doesn't reach are reported and go first next run (least
+# recently fetched first, referral boards always first). After
+# WORKDAY_BREAKER rate-limited boards in a row it pauses WORKDAY_BREAK.
+WORKDAY_LANE_MINUTES = float(os.environ.get("WORKDAY_LANE_MINUTES", 90))
+WORKDAY_BREAKER, WORKDAY_BREAK = 3, (180, 360)
+_WD_DEADLINE = [float("inf")]       # time.time() after which no new Workday request starts
 
 
 def _rate_key(url):
@@ -1353,7 +1363,8 @@ def fetch_workday(host, site):
     new.sort(key=lambda j: not _has_token(j["title"], FRONTEND_TITLE_TERMS))
     spent = 0
     for job in new:
-        if spent >= WORKDAY_DETAILS_PER_BOARD or _WD_SPENT[0] >= WORKDAY_DETAIL_BUDGET:
+        if (spent >= WORKDAY_DETAILS_PER_BOARD or _WD_SPENT[0] >= WORKDAY_DETAIL_BUDGET
+                or time.time() >= _WD_DEADLINE[0]):
             break
         try:
             if _workday_details(host, site, job, cache, today):
@@ -1437,7 +1448,8 @@ def _fetch_workday_listing(host, site):
         if not _worth_details(job["title"], job["posted"]):
             continue
         # same per-run budget as the sitemap path (Nike has no usable sitemap)
-        if spent >= WORKDAY_DETAILS_PER_BOARD or _WD_SPENT[0] >= WORKDAY_DETAIL_BUDGET:
+        if (spent >= WORKDAY_DETAILS_PER_BOARD or _WD_SPENT[0] >= WORKDAY_DETAIL_BUDGET
+                or time.time() >= _WD_DEADLINE[0]):
             continue
         try:
             info = _get(f"https://{host}/wday/cxs/{tenant}/{site}{job['_ext']}"
@@ -3814,7 +3826,7 @@ def check_health(results, health, today=None):
             # follows recent postings, not board size: a drop there means nothing.
             if prev >= 20 and n < prev * HEALTH_DROP_RATIO and not _is_workday(row):
                 drops.append(f"{name} {prev}→{n}")
-        health[name] = {"count": n, "nonzero": n or last_good,
+        health[name] = {"count": n, "nonzero": n or last_good, "ok_at": today,
                         "nonzero_at": today if n else rec.get("nonzero_at"), "zero_since": since}
     notes = []
     if zeros:
@@ -4097,29 +4109,75 @@ def _workday_rate_limited(err):
             and urlparse(resp.url or "").netloc.endswith("." + WORKDAY_KEY))
 
 
-def fetch_all(companies, known):
-    """Fetch every board. Owner rule (2026-11-26): every page runs every run —
-    nothing is skipped to save time. Boards go out in a fresh random order each
-    run; Workday boards run one at a time in their own lane alongside the
-    FETCH_WORKERS pool. Any Workday board that still ended in 429 is retried
-    once, after a random cooldown. Results come back in CSV order."""
-    order = random.sample(range(len(companies)), len(companies))
-    futures = {}
-    with ThreadPoolExecutor(FETCH_WORKERS) as pool, ThreadPoolExecutor(1) as wd_lane:
-        for i in order:
-            r = companies[i]
-            futures[i] = (wd_lane if _is_workday(r) else pool).submit(
-                _fetch_row, r, r["company"] not in known)
-        results = [futures[i].result() for i in range(len(companies))]
-    retry = [i for i, (_, _, err) in enumerate(results) if err and _workday_rate_limited(err)]
-    if retry:
+class WorkdayDeferred(Exception):
+    """A Workday board the lane didn't reach before WORKDAY_LANE_MINUTES."""
+
+
+def _workday_priority(items, health):
+    """Referral boards first, then least recently fetched (never = first)."""
+    def key(item):
+        name = item[1]["company"]
+        k = name.strip().lower()
+        referral = k in STRONG_REFERRALS or k in REFERRAL_GROUP
+        return (not referral, (health.get(name) or {}).get("ok_at", ""), random.random())
+    return sorted(items, key=key)
+
+
+def _sleep_until(seconds, deadline):
+    time.sleep(max(0.0, min(seconds, deadline - time.time())))
+
+
+def _workday_lane(items, known, results, deadline):
+    """Workday boards one at a time until the deadline; rate-limited ones get
+    a second try after a cooldown if time is left."""
+    def run(batch):
+        streak = 0
+        for i, r in batch:
+            if time.time() >= deadline:
+                results[i] = (r, [], WorkdayDeferred("Workday time budget used; next run"))
+                continue
+            results[i] = _fetch_row(r, r["company"] not in known)
+            limited = results[i][2] is not None and _workday_rate_limited(results[i][2])
+            streak = streak + 1 if limited else 0
+            if streak >= WORKDAY_BREAKER:
+                wait = random.uniform(*WORKDAY_BREAK)
+                print(f"Workday refused {streak} boards in a row; pausing {wait:.0f}s", flush=True)
+                _sleep_until(wait, deadline)
+                streak = 0
+    run(items)
+    retry = [(i, r) for i, r in items if results[i][2] is not None
+             and _workday_rate_limited(results[i][2])]
+    if retry and time.time() < deadline:
         wait = random.uniform(*WORKDAY_COOLDOWN)
         print(f"Workday rate-limited {len(retry)} board(s); retrying them after {wait:.0f}s",
               flush=True)
-        time.sleep(wait)
-        for i in random.sample(retry, len(retry)):
-            r = companies[i]
-            results[i] = _fetch_row(r, r["company"] not in known)
+        _sleep_until(wait, deadline)
+        run(random.sample(retry, len(retry)))
+
+
+def fetch_all(companies, known, health=None):
+    """Fetch every board. Boards go out in a fresh random order each run with
+    random pauses (owner rule, 2026-11-26: every board runs every run). The
+    one exception is forced by Workday's per-IP limit: Workday boards run one
+    at a time in their own lane alongside the FETCH_WORKERS pool, for at most
+    WORKDAY_LANE_MINUTES, least recently fetched first, so the digest always
+    goes out and every Workday board is reached over a few runs. Results come
+    back in CSV order."""
+    health = load_health() if health is None else health
+    deadline = time.time() + WORKDAY_LANE_MINUTES * 60
+    _WD_DEADLINE[0] = deadline
+    order = random.sample(range(len(companies)), len(companies))
+    workday = _workday_priority([(i, companies[i]) for i in order if _is_workday(companies[i])],
+                                health)
+    results = [None] * len(companies)
+    with ThreadPoolExecutor(FETCH_WORKERS) as pool, ThreadPoolExecutor(1) as wd_lane:
+        lane = wd_lane.submit(_workday_lane, workday, known, results, deadline)
+        futures = {i: pool.submit(_fetch_row, companies[i], companies[i]["company"] not in known)
+                   for i in order if not _is_workday(companies[i])}
+        for i, f in futures.items():
+            results[i] = f.result()
+        lane.result()
+    _WD_DEADLINE[0] = float("inf")
     return results
 
 
@@ -4127,7 +4185,12 @@ def error_notes(results):
     """Email notes for boards that errored. Workday 429s collapse into one
     line: 36 "Couldn't check" lines for a single cause buried the digest."""
     notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
-             for row, _, err in results if err and not _workday_rate_limited(err)]
+             for row, _, err in results
+             if err and not _workday_rate_limited(err) and not isinstance(err, WorkdayDeferred)]
+    later = [row["company"] for row, _, err in results if isinstance(err, WorkdayDeferred)]
+    if later:
+        notes.append(f"Workday boards not reached this run — they go first next run "
+                     f"({len(later)}): {', '.join(later)}.")
     limited = [row["company"] for row, _, err in results if err and _workday_rate_limited(err)]
     if limited:
         notes.append(f"Workday rate-limited these even after a retry ({len(limited)}): "
@@ -4172,11 +4235,11 @@ def main():
     # once it has been checked under the current CHECKED_MARK; bumping the mark
     # re-backfills every board once (done when the matching rules changed).
     known = {k.rsplit(":", 1)[0] for k in seen if k.endswith(":" + CHECKED_MARK)}
-    results = fetch_all(companies, known)
+    health = load_health()
+    results = fetch_all(companies, known, health)
     # A source that errors is named in the email, so a broken fetcher is
     # noticed instead of silently shrinking the digest.
     notes = error_notes(results)
-    health = load_health()
     notes += check_health(results, health)
     for n in notes:
         print(f"NOTE: {n}", flush=True)

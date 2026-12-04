@@ -268,7 +268,14 @@ Single-file Python + a CSV of targets. Keep it that way.
   2026-08-15, mostly Workday rows whose `careers_url` was a marketing page, so
   `parse_workday_url()` returned None and they skipped in silence.
 - Every board runs every run (owner rule, 2026-11-26) — never skip boards to
-  save time. `fetch_all` submits boards in a fresh random order; pauses are
+  save time. One forced exception: the Workday lane has a wall-clock budget
+  (`WORKDAY_LANE_MINUTES`, 90). Every other board finishes in ~10 min, but
+  the Workday edge refuses ~60% of requests from GitHub's runners, and an
+  unbounded lane hit the 5 h step timeout on every run from 2026-11-28 to
+  12-03, so no email was sent. Boards the lane doesn't reach become
+  `WorkdayDeferred` (one email note; health and CHECKED_MARK untouched) and
+  go first next run: referral boards always first, then the oldest
+  `source_health.json` `ok_at`. `fetch_all` submits boards in a fresh random order; pauses are
   random (`BOARD_PAUSE`, per-host jitter in `_pace`). Polite pacing only: no
   proxies, disguise or challenge-solving.
 - Workday rate limit: every tenant shares one per-IP limit at Workday's edge,

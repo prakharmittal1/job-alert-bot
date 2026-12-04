@@ -353,6 +353,44 @@ def reason_cases():
             ("match has no reason", r(j("Senior Frontend Engineer", "Toronto", FE)) is None)]
 
 
+def workday_lane_cases():
+    """The Workday lane: referral boards first, least recently fetched next,
+    boards past the deadline deferred (not errors), a pause after a streak
+    of 429s, and the deferral note in the email."""
+    import requests
+    rows = [{"company": c, "ats": "workday"} for c in ("Old", "Fresh", "NVIDIA", "Never", "Late")]
+    health = {"Old": {"ok_at": "2026-11-01"}, "Fresh": {"ok_at": "2026-12-03"},
+              "Late": {"ok_at": "2026-12-04"}}
+    order = [r["company"] for _, r in bot._workday_priority(list(enumerate(rows)), health)]
+    clock, calls, sleeps = [0.0], [], []
+
+    def fake_fetch(r, first):
+        calls.append(r["company"])
+        clock[0] += 100
+        resp = requests.Response()
+        resp.status_code, resp.url = 429, "https://x.wd1.myworkdayjobs.com/s/siteMap.xml"
+        return r, [], requests.HTTPError("429", response=resp)
+
+    saved = bot._fetch_row, bot.time.time, bot.time.sleep
+    bot._fetch_row, bot.time.time = fake_fetch, lambda: clock[0]
+    bot.time.sleep = lambda s: (sleeps.append(s), clock.__setitem__(0, clock[0] + s))
+    try:
+        results = [None] * len(rows)
+        items = bot._workday_priority(list(enumerate(rows)), health)
+        bot._workday_lane(items, set(), results, deadline=250)
+    finally:
+        bot._fetch_row, bot.time.time, bot.time.sleep = saved
+    deferred = [r["company"] for r, _, e in results if isinstance(e, bot.WorkdayDeferred)]
+    notes = bot.error_notes(results)
+    return [("lane: referral first, then never/oldest", order[:3] == ["NVIDIA", "Never", "Old"]),
+            ("lane: freshest last", order[-1] == "Late"),
+            ("lane: runs until the deadline", calls == ["NVIDIA", "Never", "Old"]),
+            ("lane: pause after 3 refusals, capped at deadline", sleeps and clock[0] <= 300),
+            ("lane: rest deferred", sorted(deferred) == ["Fresh", "Late"]),
+            ("lane: one deferral note", sum("not reached" in n for n in notes) == 1
+             and not any("Couldn't check Fresh" in n for n in notes))]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -361,7 +399,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + workday_lane_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
