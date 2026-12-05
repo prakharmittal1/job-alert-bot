@@ -1855,14 +1855,18 @@ def fetch_oracle_hcm(token):
 
 
 def fetch_radancy(host):
-    """Radancy / TalentBrew career sites (Intuit). The search page's own AJAX
+    """Radancy / TalentBrew career sites (Intuit, NetApp, Barclays, Palo Alto
+    Networks). token = host, or host + language prefix when the site's paths
+    carry one ("jobs.paloaltonetworks.com/en"). The search page's own AJAX
     call returns results as an HTML fragment — title, city and link only — so
     the posted date and description come from each job page's JSON-LD, fetched
     just for candidates in a target region."""
-    out, page, total = [], 1, None
+    site = f"https://{host}"
+    root = f"https://{host.split('/')[0]}"
+    out, seen, page, total = [], set(), 1, None
     while page <= 30:
         frag = _bget(
-            f"https://{host}/search-jobs/results?ActiveFacetID=0&CurrentPage={page}"
+            f"{site}/search-jobs/results?ActiveFacetID=0&CurrentPage={page}"
             "&RecordsPerPage=100&Distance=50&RadiusUnitType=0&Keywords=&Location="
             "&ShowRadius=False&IsPagination=False&CustomFacetName=&FacetTerm=&FacetType=0"
             "&SearchResultsModuleName=Search+Results&SearchFiltersModuleName=Search+Filters"
@@ -1871,22 +1875,30 @@ def fetch_radancy(host):
         if total is None:
             m = re.search(r'data-total-results="(\d+)"', frag)
             total = int(m.group(1)) if m else 0
-        blocks = re.findall(r"<li[^>]*>(.*?)</li>", frag, re.S)
-        for b in blocks:
-            href = re.search(r'href="(/job/[^"]+)"', b)
-            if not href:
+        # One tile per job link, up to the next one: Intuit/NetApp/PANW wrap
+        # tiles in <li>, Barclays in <div class="list-item">.
+        links = list(re.finditer(r'<a[^>]+href="((?:/[a-z]{2}(?:-[a-z]{2})?)?/job/[^"]+)"[^>]*>', frag))
+        new = 0
+        for k, a in enumerate(links):
+            tile = frag[a.start():links[k + 1].start() if k + 1 < len(links) else len(frag)]
+            href = a.group(1)
+            jid = href.rstrip("/").split("/")[-1]
+            if jid in seen:
                 continue
-            # Intuit uses <h2>, NetApp <h3> and "job-location job-default"
-            title = re.search(r"<h[23][^>]*>(.*?)</h[23]>", b, re.S)
-            loc = re.search(r'class="job-location[^"]*"[^>]*>(.*?)</span>', b, re.S)
+            seen.add(jid)
+            new += 1
+            # Intuit uses <h2>, NetApp <h3>, Barclays <strong> inside the link
+            title = (re.search(r"<h[23][^>]*>(.*?)</h[23]>", tile, re.S)
+                     or re.search(r"<a[^>]*>(.*?)</a>", tile, re.S))
+            loc = re.search(r'class="job-location[^"]*"[^>]*>(.*?)</(?:span|div)>', tile, re.S)
             out.append({
-                "id": href.group(1).rstrip("/").split("/")[-1],
+                "id": jid,
                 "title": _strip_html(title.group(1)) if title else "",
-                "location": _strip_html(loc.group(1)) if loc else "",
-                "url": f"https://{host}{href.group(1)}",
+                "location": _strip_html(loc.group(1)).replace("; ", " | ") if loc else "",
+                "url": f"{root}{href}",
                 "description": "", "posted": None,
             })
-        if len(blocks) < 100 or page * 100 >= total:
+        if new < 100 or page * 100 >= total:
             break
         page += 1
     for job in out:
@@ -1898,6 +1910,12 @@ def fetch_radancy(host):
             job["posted"] = d.get("datePosted")
             job["description"] = _strip_html(d.get("description", ""))
             job["location"] = _join_locations(job["location"], _jsonld_location(d))
+            # The page's "Job ID" is the employer's requisition id (Barclays
+            # "JR-0000142026") — the id seen_jobs.json has from the Workday
+            # board these rows used, so a moved board doesn't re-alert.
+            ident = d.get("identifier")
+            if isinstance(ident, dict) and ident.get("value"):
+                job["id"] = str(ident["value"])
             time.sleep(0.1)
     return out
 

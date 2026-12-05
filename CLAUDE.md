@@ -285,6 +285,19 @@ Single-file Python + a CSV of targets. Keep it that way.
   `WORKDAY_COOLDOWN`. `fetch_workday` stops paging once a whole page is older
   than the freshness cutoff (not on a first check). Workday counts are exempt
   from the health drop alert; 429'd boards collapse into one email note.
+- Workday from GitHub's runners is close to unusable (2026-12: 5-16 of ~79
+  boards per run got through; the very first request of a run is often a
+  429 — the shared Azure IP pool is throttled, not us), while the same
+  requests from a home connection answer in ~2 s. So boards with ANOTHER
+  public front read that instead (19 moved on 2026-12-05): Eightfold PCSX
+  (NVIDIA, Autodesk, PayPal, Morgan Stanley, HP, Micron), Phenom (Adobe,
+  King, Cisco, Mastercard, HPE, Philips `global/en`, RBC, BMO, eBay) and
+  Radancy (BlackRock, Barclays, Palo Alto Networks `/en`, Capital One). They
+  report the same requisition ids as Workday (Eightfold `displayJobId`,
+  Phenom `jobId`, Radancy's JSON-LD "Job ID"), so seen_jobs.json still
+  dedupes. Check for such a front before adding a Workday row. Broadcom /
+  VMware, Salesforce, Fidelity, Visa, Intel, CrowdStrike and ~50 others have
+  none found.
 - Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. Right
   host+tenant with a wrong SITE returns **404 (errorCode S21)**; a wrong host or
   tenant returns **422** (re-verified 2026-10-06 — this note previously had it
