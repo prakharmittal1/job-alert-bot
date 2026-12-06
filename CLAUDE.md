@@ -270,7 +270,7 @@ Single-file Python + a CSV of targets. Keep it that way.
 - Every board runs every run (owner rule, 2026-11-26) — never skip boards to
   save time. One forced exception: the Workday lane has a wall-clock budget
   (`WORKDAY_LANE_MINUTES`, 90). Every other board finishes in ~10 min, but
-  the Workday edge refuses ~60% of requests from GitHub's runners, and an
+  while bot-check 429s were treated as rate limits (retries, backoff) an
   unbounded lane hit the 5 h step timeout on every run from 2026-11-28 to
   12-03, so no email was sent. Boards the lane doesn't reach become
   `WorkdayDeferred` (one email note; health and CHECKED_MARK untouched) and
@@ -278,43 +278,38 @@ Single-file Python + a CSV of targets. Keep it that way.
   `source_health.json` `ok_at`. `fetch_all` submits boards in a fresh random order; pauses are
   random (`BOARD_PAUSE`, per-host jitter in `_pace`). Polite pacing only: no
   proxies, disguise or challenge-solving.
-- Workday rate limit: every tenant shares one per-IP limit at Workday's edge,
-  so `_rate_key` paces all `*.myworkdayjobs.com` hosts as one key
-  (`WORKDAY_GAP_MIN`, `WORKDAY_RETRIES`), Workday rows run in a one-thread
-  lane, and boards that still end in 429 get one more pass after a random
-  `WORKDAY_COOLDOWN`. `fetch_workday` stops paging once a whole page is older
-  than the freshness cutoff (not on a first check). Workday counts are exempt
-  from the health drop alert; 429'd boards collapse into one email note.
-- Workday from GitHub's runners is close to unusable (2026-12: 5-16 of ~79
-  boards per run got through; the very first request of a run is often a
-  429 — the shared Azure IP pool is throttled, not us), while the same
-  requests from a home connection answer in ~2 s. So boards with ANOTHER
-  public front read that instead (19 moved on 2026-12-05): Eightfold PCSX
-  (NVIDIA, Autodesk, PayPal, Morgan Stanley, HP, Micron), Phenom (Adobe,
-  King, Cisco, Mastercard, HPE, Philips `global/en`, RBC, BMO, eBay) and
-  Radancy (BlackRock, Barclays, Palo Alto Networks `/en`, Capital One). They
-  report the same requisition ids as Workday (Eightfold `displayJobId`,
-  Phenom `jobId`, Radancy's JSON-LD "Job ID"), so seen_jobs.json still
-  dedupes. Check for such a front before adding a Workday row. Broadcom /
-  VMware, Salesforce, Fidelity, Visa, Intel, CrowdStrike and ~50 others have
-  none found.
-- Workday feed from the owner's Mac (owner, 2026-12-06) for the ~60 boards
-  with no other front: `scripts/install_workday_mac.sh` (one-time) clones the
-  repo to `~/.job-alert-bot` (launchd can't read ~/Desktop) and installs the
-  launchd agent `com.jobalertbot.workday` (04/10/16/22 h local). It runs
-  `scripts/workday_export.sh`: pull, `--workday-export` (one lane, ~1
-  request/min, bigger detail budget), then
-  `gh release upload workday-feed workday_feed.json.gz --clobber` — a
-  release asset, not a commit. CI downloads it; `fetch_all` uses each board
-  the Mac read within `WORKDAY_FEED_MAX_HOURS` (30) and sends only the rest
-  through the lane. Log: ~/Library/Logs/job-alert-workday.log.
-- Workday's limit (measured 2026-12-06, home line): ~2-3 requests pass, then
-  EVERY endpoint and tenant answers 429 until the IP has been quiet ~1-2 min;
-  requests sent while refused keep it shut, and even a rested IP is refused
-  often (3 of 12 at 30 s+ spacing). So `_request` answers a Workday 429 with
-  a 90-150 s silence on the whole Workday key (`WORKDAY_PENALTY`) — never a
-  quick retry. ProtonVPN exits are throttled like GitHub's runners. Don't
-  re-measure by hammering: each probe burst extends the penalty.
+- Workday pacing: `_rate_key` paces all `*.myworkdayjobs.com` hosts as one
+  key (`WORKDAY_GAP_MIN`, `WORKDAY_RETRIES`) and Workday rows run in a
+  one-thread lane — polite either way, though the refusals since 2026-11-16
+  turned out to be a bot check, not this limit (next note). Boards read via
+  sitemap + JSON-LD (`fetch_workday`, description cache `workday_cache.json`).
+  Workday counts are exempt from the health drop alert; refused boards
+  collapse into one email note per cause.
+- **Workday's bot check (since 2026-11-16).** Most Workday 429s are not rate
+  limits: Workday's Cloudflare serves a managed challenge as HTTP 429 with
+  `cf-mitigated: challenge` to non-browser clients, per tenant and on and
+  off (Visa refused, then fine 10 min later; Salesforce/Zendesk mostly
+  fine), from GitHub's runners and a home line alike — pacing, waiting or
+  another IP change nothing. Last good run 2026-11-16 04:13 UTC, first bad
+  14:28, no code change between; other job tools hit it the same day
+  (github.com/career-ops-hq/career-ops/issues/7182, #7785 — some now strip
+  TLS ALPN to look like curl). **Owner policy: never get past a bot check** —
+  no TLS/fingerprint tweaks, impersonation libraries, challenge solving or
+  proxies. So `_request` fails a challenged request at once (no retry, no
+  penalty), `fetch_workday` doesn't fall back to more calls, the lane asks
+  refused boards again in up to `WORKDAY_RETRY_ROUNDS` end passes, and the
+  email names them as "bot check". A real 429 (no header) still gets
+  `WORKDAY_PENALTY` of silence. A Mac-side export was tried and removed
+  (2026-12-06): same client, same challenge.
+- Boards with ANOTHER public front read that instead of Workday (19 moved
+  on 2026-12-05): Eightfold PCSX (NVIDIA, Autodesk, PayPal, Morgan Stanley,
+  HP, Micron), Phenom (Adobe, King, Cisco, Mastercard, HPE, Philips
+  `global/en`, RBC, BMO, eBay) and Radancy (BlackRock, Barclays, Palo Alto
+  Networks `/en`, Capital One). They report the same requisition ids as
+  Workday (Eightfold `displayJobId`, Phenom `jobId`, Radancy's JSON-LD "Job
+  ID"), so seen_jobs.json still dedupes. Check for such a front before
+  adding a Workday row. Broadcom / VMware, Salesforce, Fidelity, Visa,
+  Intel, CrowdStrike and ~50 others have none found.
 - Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. Right
   host+tenant with a wrong SITE returns **404 (errorCode S21)**; a wrong host or
   tenant returns **422** (re-verified 2026-10-06 — this note previously had it

@@ -24,7 +24,6 @@ Fill the CONFIG block + SMTP env vars first. Runs without SMTP too (prints diges
 import base64
 import collections
 import csv
-import gzip
 import html
 import io
 import json
@@ -890,18 +889,20 @@ HOST_GAP_MIN, HOST_GAP_MAX = 0.3, 8.0
 # gets 429s is retried once at the end of the run, after WORKDAY_COOLDOWN.
 # Workday's edge allowed ~1 request per 20-30 s per IP in 2026-11 tests, so
 # its shared key paces at 20 s (12-32 s with jitter) and may slow to 60 s.
-# (env overrides are for the owner's Mac, where Workday answers normally:
-# scripts/workday_export.sh)
-WORKDAY_KEY, WORKDAY_GAP_MAX = "myworkdayjobs.com", 60.0
-WORKDAY_GAP_MIN = float(os.environ.get("WORKDAY_GAP_MIN", 20))
+WORKDAY_KEY, WORKDAY_GAP_MIN, WORKDAY_GAP_MAX = "myworkdayjobs.com", 20.0, 60.0
 WORKDAY_RETRIES = 3                 # per request; the end-of-run pass covers the rest
-# Measured from a home connection on 2026-12-06: Workday's Cloudflare rule
-# lets ~2-3 requests through, then refuses EVERYTHING (sitemap, cxs API, job
-# pages, every tenant) until the IP has been quiet for about a minute;
-# requests sent while refused keep it shut (30 s spacing stayed refused for
-# 6 min). So a 429 silences the whole Workday key for WORKDAY_PENALTY before
-# the retry, instead of 5/15 s backoff, and the Mac paces ~1 request/min.
-WORKDAY_PENALTY = (90, 150)         # seconds of silence after a Workday 429
+# Since 2026-11-16 most Workday 429s are NOT rate limits: Workday's
+# Cloudflare serves a bot check ("managed challenge") as HTTP 429 with
+# `cf-mitigated: challenge`, per tenant, to non-browser clients — Broadcom,
+# Visa, TD, CIBC get it, Salesforce and Zendesk don't, from the same machine
+# in the same minute; slowing down or another IP changes nothing (also hit
+# other job tools: github.com/career-ops-hq/career-ops/issues/7182). Owner
+# policy: never get past a bot check (no fingerprint tweaks, no challenge
+# solving), so a challenged request fails at once — no retry, no wait — and
+# the board is named in the email. A real 429 (no such header) still gets
+# WORKDAY_PENALTY of silence on the whole Workday key before its retry.
+WORKDAY_PENALTY = (90, 150)         # seconds of silence after a real Workday 429
+WORKDAY_RETRY_ROUNDS = 2            # end-of-lane passes over refused boards
 WORKDAY_COOLDOWN = (60, 150)        # seconds, random, before that second pass
 # The rest of the boards finish in ~10 minutes, but from GitHub's runners the
 # Workday edge refused ~60% of sitemap requests even at 20-60 s gaps, and the
@@ -972,6 +973,8 @@ def _request(method, url, retries=None, **kw):
         if r.status_code not in (429, 503):
             _speed_up(host)
             break
+        if _cf_challenge(r):              # a bot check, not a rate limit: retrying can't pass it
+            break
         if attempt == retries - 1:
             break
         _slow_down(host)
@@ -985,6 +988,10 @@ def _request(method, url, retries=None, **kw):
         time.sleep(min(base, 150) * random.uniform(0.8, 1.4))
     r.raise_for_status()
     return r
+
+
+def _cf_challenge(resp):
+    return resp is not None and resp.headers.get("cf-mitigated", "").lower() == "challenge"
 
 
 def _get(url, **kw):
@@ -1254,8 +1261,8 @@ WORKDAY_SITEMAP_CAP = 100            # a sitemap this long is truncated (newest 
 # board (frontend/full-stack titles first), the rest carried to later runs by
 # the cache. Every board is still read every run; only uncached descriptions
 # wait. ~90 x 22 s is ~35 min, in the Workday lane beside the other boards.
-WORKDAY_DETAIL_BUDGET = int(os.environ.get("WORKDAY_DETAIL_BUDGET", 90))
-WORKDAY_DETAILS_PER_BOARD = int(os.environ.get("WORKDAY_DETAILS_PER_BOARD", 8))
+WORKDAY_DETAIL_BUDGET = 90
+WORKDAY_DETAILS_PER_BOARD = 8
 WORKDAY_CACHE_SAVE_EVERY = 10
 _WD_CACHE, _WD_CACHE_LOCK = None, threading.Lock()
 _WD_SPENT = [0]
@@ -1357,8 +1364,8 @@ def fetch_workday(host, site):
     try:
         jobs = _workday_sitemap(host, site)
     except requests.HTTPError as e:
-        if _workday_rate_limited(e):
-            raise                # the end-of-run retry pass handles it; don't spend another call
+        if _workday_rate_limited(e) or _workday_challenged(e):
+            raise                # retry pass / bot check: don't spend another call here
         jobs = []
     except Exception:
         jobs = []
@@ -1389,8 +1396,9 @@ def fetch_workday(host, site):
                 if _WD_SPENT[0] % WORKDAY_CACHE_SAVE_EVERY == 0:
                     save_workday_cache()      # a run cut short keeps its progress
         except requests.HTTPError as e:
-            if _workday_rate_limited(e):     # stop spending calls; keep slug data
-                print(f"  {host}: rate-limited during details; rest wait for the next run", flush=True)
+            if _workday_rate_limited(e) or _workday_challenged(e):   # stop; keep slug data
+                print(f"  {host}: {'bot check' if _workday_challenged(e) else 'rate-limited'} "
+                      f"during details; rest wait for the next run", flush=True)
                 break
         except Exception:
             pass
@@ -4139,76 +4147,13 @@ def _is_workday(row):
 
 def _workday_rate_limited(err):
     resp = getattr(err, "response", None)
-    return (resp is not None and resp.status_code == 429
+    return (resp is not None and resp.status_code == 429 and not _cf_challenge(resp)
             and urlparse(resp.url or "").netloc.endswith("." + WORKDAY_KEY))
 
 
-# Workday feed (owner, 2026-12-06). Workday's edge refuses GitHub's runners
-# but answers a home connection in ~2 s, so the owner's Mac reads the Workday
-# boards (`--workday-export`, run by launchd via scripts/workday_export.sh)
-# and uploads WORKDAY_FEED_PATH as an asset of the `workday-feed` release
-# (an asset, not a commit: a multi-MB file every 6 h would bloat the repo).
-# The cloud run downloads it and uses every board read within
-# WORKDAY_FEED_MAX_HOURS; only the rest go through the Workday lane.
-WORKDAY_FEED_PATH = HERE / "workday_feed.json.gz"
-WORKDAY_FEED_MAX_HOURS = 30
-
-
-def load_workday_feed(path=None):
-    try:
-        with gzip.open(path or WORKDAY_FEED_PATH, "rt", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError, EOFError):
-        return {}
-
-
-def fresh_feed_boards(feed, now=None):
-    """{company: (jobs, age_hours)} for boards the Mac read recently enough."""
-    now = now or datetime.now(timezone.utc)
-    out = {}
-    for name, b in (feed.get("boards") or {}).items():
-        try:
-            age = (now - datetime.fromisoformat(b["fetched"])).total_seconds() / 3600
-        except (KeyError, TypeError, ValueError):
-            continue
-        if 0 <= age <= WORKDAY_FEED_MAX_HOURS:
-            out[name] = (b.get("jobs") or [], age)
-    return out
-
-
-def export_workday_feed(seen_path=None, minutes=150):
-    """--workday-export: read every Workday board from THIS machine and write
-    WORKDAY_FEED_PATH. Boards that fail keep their previous copy (the cloud
-    ignores copies older than WORKDAY_FEED_MAX_HOURS). Never touches
-    seen_jobs.json or sends email."""
-    seen = set(json.loads(Path(seen_path).read_text())) if seen_path else load_seen()
-    known = {k.rsplit(":", 1)[0] for k in seen if k.endswith(":" + CHECKED_MARK)}
-    rows = [r for r in load_companies() if _is_workday(r)]
-    items = random.sample(list(enumerate(rows)), len(rows))
-    results = [None] * len(rows)
-    deadline = time.time() + minutes * 60
-    _WD_DEADLINE[0] = deadline
-    _workday_lane(items, known, results, deadline)
-    _WD_DEADLINE[0] = float("inf")
-    save_workday_cache()
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    boards = load_workday_feed().get("boards") or {}
-    ok = 0
-    for r, jobs, err in results:
-        if err is None:
-            boards[r["company"]] = {"fetched": now, "jobs": jobs}
-            ok += 1
-    names = {r["company"] for r in rows}
-    boards = {k: v for k, v in boards.items() if k in names}
-    tmp = WORKDAY_FEED_PATH.with_suffix(".tmp")
-    with gzip.open(tmp, "wt", encoding="utf-8") as f:
-        json.dump({"generated": now, "boards": boards}, f, separators=(",", ":"), default=str)
-    tmp.replace(WORKDAY_FEED_PATH)
-    failed = [r["company"] for r, _, err in results if err is not None]
-    print(f"Workday feed: {ok}/{len(rows)} boards read now, {len(boards)} in the feed "
-          f"({WORKDAY_FEED_PATH.stat().st_size // 1024} KB)."
-          + (f" Not read: {', '.join(failed)}." if failed else ""), flush=True)
-    return 0 if ok else 1
+def _workday_challenged(err):
+    resp = getattr(err, "response", None)
+    return _cf_challenge(resp) and urlparse(resp.url or "").netloc.endswith("." + WORKDAY_KEY)
 
 
 class WorkdayDeferred(Exception):
@@ -4247,17 +4192,21 @@ def _workday_lane(items, known, results, deadline):
                 _sleep_until(wait, deadline)
                 streak = 0
     run(items)
-    retry = [(i, r) for i, r in items if results[i][2] is not None
-             and _workday_rate_limited(results[i][2])]
-    if retry and time.time() < deadline:
+    # Workday's bot check comes and goes per tenant (Visa refused, then fine
+    # ten minutes later), so refused boards are simply asked again — same
+    # client, one request each — up to WORKDAY_RETRY_ROUNDS times.
+    for _ in range(WORKDAY_RETRY_ROUNDS):
+        retry = [(i, r) for i, r in items if results[i][2] is not None
+                 and (_workday_rate_limited(results[i][2]) or _workday_challenged(results[i][2]))]
+        if not retry or time.time() >= deadline:
+            break
         wait = random.uniform(*WORKDAY_COOLDOWN)
-        print(f"Workday rate-limited {len(retry)} board(s); retrying them after {wait:.0f}s",
-              flush=True)
+        print(f"Workday refused {len(retry)} board(s); asking again after {wait:.0f}s", flush=True)
         _sleep_until(wait, deadline)
         run(random.sample(retry, len(retry)))
 
 
-def fetch_all(companies, known, health=None, feed=None):
+def fetch_all(companies, known, health=None):
     """Fetch every board. Boards go out in a fresh random order each run with
     random pauses (owner rule, 2026-11-26: every board runs every run). The
     one exception is forced by Workday's per-IP limit: Workday boards run one
@@ -4266,25 +4215,12 @@ def fetch_all(companies, known, health=None, feed=None):
     goes out and every Workday board is reached over a few runs. Results come
     back in CSV order."""
     health = load_health() if health is None else health
-    feed = fresh_feed_boards(load_workday_feed()) if feed is None else feed
     deadline = time.time() + WORKDAY_LANE_MINUTES * 60
     _WD_DEADLINE[0] = deadline
     order = random.sample(range(len(companies)), len(companies))
     results = [None] * len(companies)
-    lane = []
-    for i in order:
-        r = companies[i]
-        if not _is_workday(r):
-            continue
-        if r["company"] in feed:                       # read from the owner's Mac
-            jobs, age = feed[r["company"]]
-            results[i] = (r, jobs, None)
-            print(f"  ✓ {r['company']}: {len(jobs)} postings (Workday feed, {age:.0f}h old)", flush=True)
-        else:
-            lane.append((i, r))
-    if feed:
-        print(f"Workday feed covered {len(feed)} board(s); {len(lane)} left for the lane", flush=True)
-    workday = _workday_priority(lane, health)
+    workday = _workday_priority([(i, companies[i]) for i in order if _is_workday(companies[i])],
+                                health)
     with ThreadPoolExecutor(FETCH_WORKERS) as pool, ThreadPoolExecutor(1) as wd_lane:
         lane = wd_lane.submit(_workday_lane, workday, known, results, deadline)
         futures = {i: pool.submit(_fetch_row, companies[i], companies[i]["company"] not in known)
@@ -4301,7 +4237,12 @@ def error_notes(results):
     line: 36 "Couldn't check" lines for a single cause buried the digest."""
     notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
              for row, _, err in results
-             if err and not _workday_rate_limited(err) and not isinstance(err, WorkdayDeferred)]
+             if err and not _workday_rate_limited(err) and not _workday_challenged(err)
+             and not isinstance(err, WorkdayDeferred)]
+    checked = [row["company"] for row, _, err in results if err and _workday_challenged(err)]
+    if checked:
+        notes.append(f"Workday's Cloudflare bot check refused these — not a rate limit; the bot "
+                     f"doesn't try to get past it ({len(checked)}): {', '.join(checked)}.")
     later = [row["company"] for row, _, err in results if isinstance(err, WorkdayDeferred)]
     if later:
         notes.append(f"Workday boards not reached this run — they go first next run "
@@ -4443,6 +4384,4 @@ if __name__ == "__main__":
     if "--dry-run" in sys.argv:
         dry_run(arg("--cache"), int(arg("--samples") or 10))
         sys.exit(0)
-    if "--workday-export" in sys.argv:
-        sys.exit(export_workday_feed(arg("--seen"), float(arg("--minutes") or 150)))
     sys.exit(main())
