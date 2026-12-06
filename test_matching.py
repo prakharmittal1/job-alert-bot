@@ -391,6 +391,53 @@ def workday_lane_cases():
              and not any("Couldn't check Fresh" in n for n in notes))]
 
 
+def workday_feed_cases():
+    """The Mac's Workday feed: boards read within WORKDAY_FEED_MAX_HOURS are
+    used as-is and never touch Workday; older or missing ones go to the lane."""
+    now = datetime(2026, 12, 6, 12, tzinfo=timezone.utc)
+    feed = {"boards": {
+        "Broadcom": {"fetched": "2026-12-06T09:00:00+00:00", "jobs": [{"id": "R1", "title": "t"}]},
+        "Visa": {"fetched": "2026-12-04T09:00:00+00:00", "jobs": [{"id": "R2"}]},
+        "Bad": {"jobs": []}}}
+    fresh = bot.fresh_feed_boards(feed, now)
+    rows = [{"company": "Broadcom", "ats": "workday"}, {"company": "Visa", "ats": "workday"},
+            {"company": "Stripe", "ats": "greenhouse"}]
+    called = []
+    saved = bot._fetch_row
+    bot._fetch_row = lambda r, first: (called.append(r["company"]) or (r, [], None))
+    try:
+        res = bot.fetch_all(rows, known=set(), health={}, feed=fresh)
+    finally:
+        bot._fetch_row = saved
+    return [("feed: 3h-old board fresh", "Broadcom" in fresh and round(fresh["Broadcom"][1]) == 3),
+            ("feed: 51h-old board stale", "Visa" not in fresh),
+            ("feed: entry without date ignored", "Bad" not in fresh),
+            ("feed: fresh board not fetched", "Broadcom" not in called),
+            ("feed: stale board and others fetched", sorted(called) == ["Stripe", "Visa"]),
+            ("feed: jobs passed through", res[0][1] == [{"id": "R1", "title": "t"}] and res[0][2] is None)]
+
+
+def workday_penalty_cases():
+    """A Workday 429 silences the Workday key for WORKDAY_PENALTY before the
+    retry (Cloudflare keeps refusing while requests keep coming)."""
+    import requests
+    codes, sleeps, clock = [429, 200], [], [1000.0]
+    def fake(method, url, **kw):
+        r = requests.Response(); r.status_code = codes.pop(0); r.url = url
+        return r
+    saved = (bot.requests.request, bot.time.time, bot.time.sleep, dict(bot._HOST_NEXT), dict(bot._HOST_GAP))
+    bot.requests.request, bot.time.time = fake, lambda: clock[0]
+    bot.time.sleep = lambda x: (sleeps.append(x), clock.__setitem__(0, clock[0] + x))
+    try:
+        r = bot._request("GET", "https://visa.wd5.myworkdayjobs.com/visa/siteMap.xml")
+    finally:
+        (bot.requests.request, bot.time.time, bot.time.sleep) = saved[:3]
+        bot._HOST_NEXT.clear(); bot._HOST_NEXT.update(saved[3])
+        bot._HOST_GAP.clear(); bot._HOST_GAP.update(saved[4])
+    return [("penalty: retried after 429", r.status_code == 200),
+            ("penalty: waited >= 90 s before retry", max(sleeps or [0]) >= 90)]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -399,7 +446,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + workday_lane_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + workday_lane_cases() + workday_feed_cases() + workday_penalty_cases()
     for name, ok in extra:
         if not ok:
             failed += 1

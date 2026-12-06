@@ -19,3 +19,5 @@ digest_full_preview.html
 
 # Workday description cache (restored between CI runs by actions/cache)
 workday_cache.json
+workday_feed.json.gz
+workday_feed.json.tmp

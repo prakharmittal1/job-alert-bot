@@ -71,6 +71,15 @@ jobs:
           key: workday-cache-${{ github.run_id }}
           restore-keys: workday-cache-
 
+      # Workday refuses GitHub's runners, so the owner's Mac reads the Workday
+      # boards and uploads them as an asset of the `workday-feed` release
+      # (scripts/workday_export.sh). Boards it read in the last 30 h skip the
+      # Workday lane. No feed yet / Mac asleep: the lane tries them as before.
+      - name: Download Workday feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download workday-feed -p workday_feed.json.gz --clobber || echo "no Workday feed - the lane will try Workday directly"
+
       - name: Run job alert bot
         # GitHub kills a job at 6 h; stop the bot at 5 h so the cache and
         # seen-jobs steps below always get to run (the 2026-11-27 run was

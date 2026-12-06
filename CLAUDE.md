@@ -298,6 +298,23 @@ Single-file Python + a CSV of targets. Keep it that way.
   dedupes. Check for such a front before adding a Workday row. Broadcom /
   VMware, Salesforce, Fidelity, Visa, Intel, CrowdStrike and ~50 others have
   none found.
+- Workday feed from the owner's Mac (owner, 2026-12-06) for the ~60 boards
+  with no other front: `scripts/install_workday_mac.sh` (one-time) clones the
+  repo to `~/.job-alert-bot` (launchd can't read ~/Desktop) and installs the
+  launchd agent `com.jobalertbot.workday` (04/10/16/22 h local). It runs
+  `scripts/workday_export.sh`: pull, `--workday-export` (one lane, ~1
+  request/min, bigger detail budget), then
+  `gh release upload workday-feed workday_feed.json.gz --clobber` — a
+  release asset, not a commit. CI downloads it; `fetch_all` uses each board
+  the Mac read within `WORKDAY_FEED_MAX_HOURS` (30) and sends only the rest
+  through the lane. Log: ~/Library/Logs/job-alert-workday.log.
+- Workday's limit (measured 2026-12-06, home line): ~2-3 requests pass, then
+  EVERY endpoint and tenant answers 429 until the IP has been quiet ~1-2 min;
+  requests sent while refused keep it shut, and even a rested IP is refused
+  often (3 of 12 at 30 s+ spacing). So `_request` answers a Workday 429 with
+  a 90-150 s silence on the whole Workday key (`WORKDAY_PENALTY`) — never a
+  quick retry. ProtonVPN exits are throttled like GitHub's runners. Don't
+  re-measure by hammering: each probe burst extends the penalty.
 - Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. Right
   host+tenant with a wrong SITE returns **404 (errorCode S21)**; a wrong host or
   tenant returns **422** (re-verified 2026-10-06 — this note previously had it
