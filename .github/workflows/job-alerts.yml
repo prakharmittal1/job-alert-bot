@@ -31,7 +31,13 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
+      # Check out the branch TIP, not the commit that triggered the run: a run
+      # queued behind another (concurrency above) would otherwise start from
+      # the seen_jobs.json of before that run and re-alert what it sent
+      # (2026-12-06: the manual run started from d318549 after 7c19873 landed).
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
@@ -105,19 +111,45 @@ jobs:
           fi
           # -f because seen_jobs.json is gitignored for local hygiene; the cloud
           # run still needs it committed or every run re-alerts the whole board.
-          git add -f seen_jobs.json
-          # per-source posting counts, so a board that silently drops to 0 is flagged
-          [ -f source_health.json ] && git add -f source_health.json
-          git commit -m "update seen jobs [skip ci]" || { echo "no changes"; exit 0; }
-          # A code push that lands while the bot runs (40+ min on a backfill)
-          # used to make this push fail as non-fast-forward, so the run's alert
-          # history was lost and its emails were sent again next run. Rebase onto
-          # the new commits (they never touch these two files) and retry.
+          # Someone else may have pushed while the bot ran: a code change, or
+          # another run's seen_jobs.json (2026-12-06 — a git rebase then
+          # conflicted on both files and this run's history was lost). So never
+          # rebase these files: take origin/main as it is now and MERGE this
+          # run's state into it — seen keys are a union, and for health this
+          # run's per-source entries win (it is the newer read).
+          mkdir -p "$RUNNER_TEMP/state"
+          cp seen_jobs.json "$RUNNER_TEMP/state/"
+          [ -f source_health.json ] && cp source_health.json "$RUNNER_TEMP/state/"
           for attempt in 1 2 3 4; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python - "$RUNNER_TEMP/state" <<'PY'
+          import json, os, sys
+          d = sys.argv[1]
+          def load(p, empty):
+              try:
+                  with open(p) as f:
+                      return json.load(f)
+              except (OSError, ValueError):
+                  return empty
+          seen = set(load("seen_jobs.json", [])) | set(load(os.path.join(d, "seen_jobs.json"), []))
+          with open("seen_jobs.json", "w") as f:
+              json.dump(sorted(seen), f)
+          ours = os.path.join(d, "source_health.json")
+          if os.path.exists(ours):
+              health = load("source_health.json", {})
+              health.update(load(ours, {}))
+              with open("source_health.json", "w") as f:
+                  json.dump(health, f, indent=1, sort_keys=True)
+          PY
+            git add -f seen_jobs.json
+            # per-source posting counts, so a board that silently drops to 0 is flagged
+            [ -f source_health.json ] && git add -f source_health.json
+            git diff --cached --quiet && { echo "no changes"; exit 0; }
+            git commit -q -m "update seen jobs [skip ci]"
             git push && exit 0
-            echo "push rejected (attempt $attempt) - rebasing onto origin/main"
+            echo "push rejected (attempt $attempt) - merging onto the new origin/main"
             sleep $((attempt * 5))
-            git pull --rebase origin main || { git rebase --abort; exit 1; }
           done
           echo "::error::could not push seen_jobs.json after 4 attempts"
           exit 1

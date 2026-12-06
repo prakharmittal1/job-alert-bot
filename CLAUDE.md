@@ -187,8 +187,13 @@ Single-file Python + a CSV of targets. Keep it that way.
   it with `location` (reading only atsLocation blanked every BambooHR role).
 - `_request()` also retries `ChunkedEncodingError` (connection reset
   mid-response — Canada Post).
-- Workflow persist step rebases and retries the push: a code push landing
-  mid-run used to reject it, losing the run's alert history (2026-11-26).
+- Workflow persist step never rebases the state files: it resets to the
+  current origin/main and merges this run's state in (seen keys unioned,
+  this run's health entries win), then pushes, up to 4 tries. A code push
+  (2026-11-26) or another run's state commit (2026-12-06, a rebase conflict)
+  landing mid-run used to lose the run's alert history. Checkout uses
+  `ref: github.ref_name` (the branch tip) — the default, the triggering SHA,
+  made a run queued behind another start from stale seen_jobs.json.
 - Fallback sources when there's no ATS API (2026-10-25): page-embedded data
   (`fetch_deel_careers` reads deel.com/careers' Next.js payload), Attrax
   server-rendered tiles (`fetch_attrax`, Wise), Radancy (NetApp uses `<h3>`),
