@@ -1210,6 +1210,14 @@ def parse_workday_url(url):
         return None
 
 
+def _workday_tenant(host):
+    """Tenant id for the CXS API path. Tenant ids use underscores, which DNS
+    can't carry, so the host spells them as hyphens: osv-rubicon.wd5... is
+    tenant osv_rubicon (Magnite), vhr-genband.wd1... is vhr_genband (Ribbon).
+    With the hyphen the API answers 422."""
+    return host.split(".")[0].replace("-", "_")
+
+
 def _workday_country_facet(facets):
     """{facetParameter: [ids]} that narrows a Workday board to the target
     regions. A real country facet (NVIDIA's locationHierarchy1) is used when
@@ -1335,7 +1343,7 @@ def _workday_details(host, site, job, cache, today):
         job["description"] = _strip_html(d.get("description", ""))
         job["posted"] = d.get("datePosted")
     else:
-        tenant = host.split(".")[0]
+        tenant = _workday_tenant(host)
         info = _get(f"https://{host}/wday/cxs/{tenant}/{site}{job['_ext']}").json().get("jobPostingInfo") or {}
         job["title"] = info.get("title") or job["title"]
         job["location"] = _join_locations(
@@ -1417,7 +1425,7 @@ def _fetch_workday_listing(host, site):
     2,000 postings, we were seeing 40). Capture it once. limit is capped at 20
     by the API — 50 and 100 both 400.
     """
-    tenant = host.split(".")[0]
+    tenant = _workday_tenant(host)
     api = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
     out, offset, total, facets = [], 0, None, {}
     while True:
@@ -2732,6 +2740,21 @@ def fetch_zerodha(_token=None):
     return out
 
 
+def _phenom_location(j):
+    """A Phenom job's places. Most sites fill multi_location / cityStateCountry;
+    eBay leaves both empty and keeps the place only in
+    standardised_multi_location ("Toronto,Ontario,Canada"), which its search
+    list doesn't carry, so fetch_phenom also reads it off the job page."""
+    std = []
+    for x in j.get("standardised_multi_location") or []:
+        if isinstance(x, dict):
+            q = x.get("standardisedMapQueryLocation") or ", ".join(filter(None, (
+                x.get("standardisedCity"), x.get("standardisedState"), x.get("standardisedCountry"))))
+            std.append(re.sub(r",\s*", ", ", q or ""))
+    return _join_locations(j.get("multi_location") or [],
+                           j.get("cityStateCountry") or j.get("location"), std)
+
+
 def fetch_phenom(token):
     """Phenom People career sites (G42, TII, Majid Al Futtaim). token =
     "host/country/lang" as in the site's URL (careers.g42.ai/global/en).
@@ -2755,8 +2778,7 @@ def fetch_phenom(token):
         for j in jobs:
             out.append({
                 "id": str(j.get("jobId") or j.get("reqId")), "title": j.get("title", ""),
-                "location": _join_locations(j.get("multi_location") or [],
-                                            j.get("cityStateCountry") or j.get("location")),
+                "location": _phenom_location(j),
                 "url": f"{site}/job/{j.get('jobId')}",
                 "description": "", "posted": j.get("postedDate") or j.get("dateCreated"),
             })
@@ -2769,7 +2791,9 @@ def fetch_phenom(token):
             try:
                 page = _bget(job["url"], headers=_HTML).text
                 ddo = json.loads(re.search(r"phApp\.ddo\s*=\s*(\{.*?\});\s*phApp\.", page, re.S).group(1))
-                job["description"] = _strip_html(ddo["jobDetail"]["data"]["job"].get("description") or "")
+                dj = ddo["jobDetail"]["data"]["job"]
+                job["description"] = _strip_html(dj.get("description") or "")
+                job["location"] = _join_locations(job["location"], _phenom_location(dj))
             except Exception:
                 pass
             time.sleep(0.2)

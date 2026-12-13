@@ -441,6 +441,22 @@ def workday_challenge_cases():
             ("challenge: own email note", any("bot check" in n and "Broadcom" in n for n in notes))]
 
 
+def source_fix_cases():
+    """Board-address fixes of 2026-12-14: hyphenated Workday tenants and
+    eBay's Phenom locations."""
+    ebay = {"title": "Lead Full Stack Engineer", "location": "", "multi_location": [],
+            "cityStateCountry": "", "standardised_multi_location": [
+                {"standardisedMapQueryLocation": "Toronto,Ontario,Canada", "standardisedCity": "Toronto"}]}
+    loc = bot._phenom_location(ebay)
+    return [("workday tenant: hyphen -> underscore", bot._workday_tenant("osv-rubicon.wd5.myworkdayjobs.com") == "osv_rubicon"),
+            ("workday tenant: plain unchanged", bot._workday_tenant("td.wd3.myworkdayjobs.com") == "td"),
+            ("phenom: standardised location read", loc == "Toronto, Ontario, Canada"),
+            ("phenom: standardised location is eligible", bool(bot.eligible_regions(loc))),
+            ("phenom: usual fields still read", bot._phenom_location(
+                {"multi_location": ["Bengaluru, Karnataka, India"], "cityStateCountry": "Bengaluru, Karnataka, India"})
+                == "Bengaluru, Karnataka, India")]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -449,7 +465,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases()
     for name, ok in extra:
         if not ok:
             failed += 1

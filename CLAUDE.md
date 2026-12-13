@@ -213,7 +213,8 @@ Single-file Python + a CSV of targets. Keep it that way.
   register it in `ATS_FETCHERS` (or `CUSTOM_FETCHERS`).
 - Workday needs host + site: add to `WORKDAY_BOARDS`, or just put the company's
   `*.myworkdayjobs.com` URL in the CSV `careers_url` — `parse_workday_url()`
-  resolves it.
+  resolves it. A hyphen in the host is an underscore in the CXS tenant
+  (`osv-rubicon` host → `osv_rubicon`; the hyphen 422s): `_workday_tenant()`.
 - **Never commit secrets or resumes.** SMTP creds come from env vars
   (`SMTP_USER`/`SMTP_PASS`/`EMAIL_TO`). `resumes/` and `seen_jobs.json` are gitignored.
 - CI can't see `resumes/` (gitignored, and the PDFs are ~5x over GitHub's 48 KB
@@ -241,7 +242,8 @@ Single-file Python + a CSV of targets. Keep it that way.
 - UAE coverage (tier `8-uae`, added 2026-10-06; UAE stopped being eligible on
   2026-10-24, so rows with no India/Canada/DE/SE/FI postings were dropped): talabat/Instashop come through
   the Delivery Hero SmartRecruiters row. Phenom ignores its "Most recent" sort,
-  so `fetch_phenom` pages everything (cap `PHENOM_MAX_POSTINGS`). Emirates'
+  so `fetch_phenom` pages everything (cap `PHENOM_MAX_POSTINGS`). eBay's list has no
+  locations; `_phenom_location()` reads `standardised_multi_location` off the job page. Emirates'
   Avature RSS feed is the 20 OLDEST roles — use its JSON API (`fetch_emirates`).
   Revolut People job pages sit behind a Cloudflare check headless Chrome can't
   pass; the API is open. Anghami (Zenats, ~4 roles) and Emaar were skipped. LinkedIn's own row
