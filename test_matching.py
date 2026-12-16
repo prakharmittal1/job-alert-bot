@@ -353,6 +353,43 @@ def reason_cases():
             ("match has no reason", r(j("Senior Frontend Engineer", "Toronto", FE)) is None)]
 
 
+def catchup_cases():
+    """A board back from an outage is judged over the whole gap since its last
+    good read, capped; a silent 0 counts from its last nonzero day."""
+    rows = [{"company": c} for c in ("Fine", "TD Bank", "Spotify", "Ancient", "New", "NoHealth")]
+    health = {"Fine": {"ok_at": "2026-12-15"},
+              "TD Bank": {"ok_at": "2026-12-07"},
+              "Spotify": {"ok_at": "2026-12-16", "zero_since": "2026-12-09", "nonzero_at": "2026-12-08"},
+              "Ancient": {"ok_at": "2026-08-01"},
+              "New": {"ok_at": "2026-12-01"}}
+    known = {"Fine", "TD Bank", "Spotify", "Ancient", "NoHealth"}
+    w = bot.catchup_windows(rows, known, health, today="2026-12-16")
+    job = {"title": "Senior Frontend Engineer", "posted": None}
+    old = (bot.datetime.now(bot.timezone.utc) - bot.timedelta(days=8)).isoformat()
+    bot._DETAIL.max_age = 10
+    try:
+        wide_cutoff = (bot.datetime.now(bot.timezone.utc) - bot._cutoff()).days
+        wide_details = bot._worth_details("Senior Frontend Engineer", old)
+        not_backfill = not bot._backfilling()
+    finally:
+        bot._DETAIL.max_age = None
+    normal_cutoff = (bot.datetime.now(bot.timezone.utc) - bot._cutoff()).days
+    results = [({"company": "TD Bank"}, [], None), ({"company": "Spotify"}, [], RuntimeError("x"))]
+    note = bot.catchup_note(results, w)
+    return [("catch-up: board read yesterday gets none", "Fine" not in w),
+            ("catch-up: Workday board blocked 9 days reads 10", w.get("TD Bank") == 10),
+            ("catch-up: silent zero counts from last nonzero day", w.get("Spotify") == 9),
+            ("catch-up: capped", w.get("Ancient") == bot.CATCHUP_MAX_DAYS),
+            ("catch-up: unknown (first check) board left to backfill", "New" not in w),
+            ("catch-up: no health record, no window", "NoHealth" not in w),
+            ("catch-up: newest-first paging goes back with it", wide_cutoff >= 11 and normal_cutoff <= 6),
+            ("catch-up: detail calls cover the gap", wide_details and not_backfill),
+            ("catch-up: 8-day-old role passes a 10-day window",
+             bot.is_fresh({"posted": old}, 10) and not bot.is_fresh({"posted": old})),
+            ("catch-up: note names only boards that came back",
+             len(note) == 1 and "TD Bank (10 days)" in note[0] and "Spotify" not in note[0])]
+
+
 def workday_lane_cases():
     """The Workday lane: referral boards first, least recently fetched next,
     boards past the deadline deferred (not errors), a pause after a streak
@@ -364,7 +401,7 @@ def workday_lane_cases():
     order = [r["company"] for _, r in bot._workday_priority(list(enumerate(rows)), health)]
     clock, calls, sleeps = [0.0], [], []
 
-    def fake_fetch(r, first):
+    def fake_fetch(r, first, catchup=None):
         calls.append(r["company"])
         clock[0] += 100
         resp = requests.Response()
@@ -457,6 +494,102 @@ def source_fix_cases():
                 == "Bengaluru, Karnataka, India")]
 
 
+def blocked_source_cases():
+    """Fixes of 2026-12-16 for sources that were failing: Shopify's rmx-data
+    JSON, sitemap boards keyed by requisition id (Criteo, Loblaw) behind a
+    sitemap index, classic iCIMS, UltiPro, and a dead Greenhouse board."""
+    import requests
+
+    class R:
+        def __init__(self, text="", js=None):
+            self.text, self._js = text, js
+        def json(self):
+            return self._js
+
+    shop = ('<script type="application/json" id="brochure-analytics">{"dux":{}}</script>'
+            '<script type="application/json" id="rmx-data">{"h":{"x":{"props":{"roles":['
+            '{"id":"9f16","title":"Senior Frontend Developer","location":"Remote - Americas",'
+            '"locations":["Remote - Americas","Remote - Europe"],"href":"/careers/senior-frontend_9f16",'
+            '"description":"Build <b>React</b> apps"},{"id":"9f16","title":"dup","href":"/careers/x"},'
+            '{"slug":"product","label":"Build the product"}]}}}}</script>')
+    index = '<sitemapindex><sitemap><loc>https://c.example/sitemap-abc-en.xml</loc></sitemap></sitemapindex>'
+    child = ('<urlset><url><loc>https://c.example/senior-software-engineer-react/job/R2000719901</loc>'
+             '<lastmod>2026-12-15T10:00:00+00:00</lastmod></url>'
+             '<url><loc>https://c.example/meat-clerk-part-time-day/job/R2000700000</loc>'
+             '<lastmod>2026-12-15T10:00:00+00:00</lastmod></url>'
+             '<url><loc>https://c.example/senior-frontend-engineer/job/R2000600000</loc>'
+             '<lastmod>2025-01-01T00:00:00+00:00</lastmod></url></urlset>')
+    page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Senior Software Engineer, React",'
+            '"datePosted":"2026-12-14","description":"<p>React</p>","jobLocation":{"address":'
+            '{"addressLocality":"Toronto","addressRegion":"ON","addressCountry":"CA"}}}</script>')
+    icims = ('<li class="iCIMS_JobCardItem"><span class="sr-only field-label">Location</span>\n<span >\nCA-ON-Ottawa</span>'
+             '<a href="https://careers-x.icims.com/jobs/35590/senior-frontend-developer/job?in_iframe=1" class="iCIMS_Anchor">'
+             '<h3 >\nSenior Frontend Developer</h3></a></li> Page 1 of 1')
+    ulti = {"totalCount": 1, "opportunities": [{"Id": "3a8e", "Title": "Senior Front End Developer",
+            "RequisitionNumber": "DEV001", "PostedDate": "2026-12-15T00:00:00Z", "BriefDescription": "React",
+            "Locations": [{"Address": {"City": "Guelph", "State": {"Code": "ON"}, "Country": {"Name": "Canada"}}}]}]}
+    calls = []
+
+    def fake(method, url, **kw):
+        calls.append(url)
+        if "shopify.com" in url:
+            return R(shop)
+        if url.endswith("/sitemap.xml"):
+            return R(index)
+        if "sitemap-abc" in url:
+            return R(child)
+        if "/job/R2000719901" in url:
+            return R(page)
+        if "icims.com/jobs/search" in url:
+            return R(icims)
+        if "icims.com/jobs/35590" in url:
+            return R(page)
+        if "ultipro" in url:
+            return R(js=ulti)
+        if "eu.greenhouse" in url:
+            raise requests.ConnectionError("Failed to resolve")
+        resp = requests.Response()
+        resp.status_code, resp.url = 404, url
+        raise requests.HTTPError("404", response=resp)
+
+    saved = bot._request
+    bot._request = fake
+    try:
+        shopify = bot.fetch_shopify()
+        sm = bot.fetch_sitemap_jobs("https://c.example/sitemap.xml /job/")
+        ic = bot.fetch_icims("careers-x.icims.com")
+        ul = bot.fetch_ultipro("COO5000COOP/1633-guid")
+        try:
+            bot.fetch_greenhouse("gone")
+            gh = ""
+        except Exception as e:
+            gh = str(e)
+    finally:
+        bot._request = saved
+    by = {j["id"]: j for j in sm}
+    fe = by.get("R2000719901", {})
+    return [("shopify: roles read from rmx-data JSON, deduped", len(shopify) == 1
+             and shopify[0]["url"].endswith("/careers/senior-frontend_9f16")
+             and "Remote - Europe" in shopify[0]["location"]),
+            ("sitemap: index followed, req id kept as job id", set(by) == {"R2000719901", "R2000700000", "R2000600000"}),
+            ("sitemap: title guessed from the slug before /job/", by["R2000700000"]["title"] == "Meat Clerk Part Time Day"),
+            ("sitemap: JSON-LD fills title, place, date", fe.get("title") == "Senior Software Engineer, React"
+             and "Toronto" in fe.get("location", "") and fe.get("posted") == "2026-12-14"),
+            ("sitemap: stale lastmod gets no page call", not any("R2000600000" in u for u in calls)),
+            ("sitemap: non-candidate title gets no page call", not any("R2000700000" in u for u in calls)),
+            ("sitemap: criteo-style /r21002/<slug>/ id",
+             bot._sitemap_id_title("https://careers.criteo.com/en/jobs/r21002/finance-operations-associate/", "/en/jobs/")
+             == ("R21002", "Finance Operations Associate")),
+            ("sitemap: framer-style slug id unchanged",
+             bot._sitemap_id_title("https://www.framer.com/careers/staff-product-engineer", "/careers/")
+             == ("staff-product-engineer", "Staff Product Engineer")),
+            ("icims: card read, details from JSON-LD", len(ic) == 1 and ic[0]["id"] == "35590"
+             and ic[0]["posted"] == "2026-12-14" and "Toronto" in ic[0]["location"]),
+            ("ultipro: opportunity read", len(ul) == 1 and ul[0]["id"] == "DEV001"
+             and ul[0]["location"].startswith("Guelph, ON, Canada") and "opportunityId=3a8e" in ul[0]["url"]),
+            ("greenhouse: dead board says not found, not a DNS error", "not found (404)" in gh)]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -465,7 +598,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
