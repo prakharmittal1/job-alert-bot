@@ -686,6 +686,43 @@ def india_feed_cases():
              and bot._role_excluded(j[1]["title"]))]
 
 
+def format_tier_linkedin_cases():
+    """2026-12-16: star instead of REFERRAL/network, no AI boost / Step up
+    lines, the "lead" pay tier, and the LinkedIn search filters."""
+    m = {"company": "NVIDIA", "title": "Senior Frontend Engineer", "url": "https://x", "fit": 90,
+         "age": 1, "region": "india", "referral": True, "referral_via": None, "network": False,
+         "locations": ["Bengaluru, India"], "count": 1, "step_up": "Top pay",
+         "why": {"skills": ["React"], "ai": ["MCP"], "level": "Senior", "years": 5, "years_ok": True}}
+    n = dict(m, company="Google", referral=False, network=True)
+    plain = dict(m, company="Stripe", referral=False, network=False)
+    text = bot.render_text([m, n, plain])
+    page, _ = bot.render_html([m, n, plain], 10)
+    lead_job = lambda t: {"title": t, "location": "Bengaluru, India", "id": "1", "url": "",
+                          "posted": NOW, "description": "Required: React, TypeScript. 6+ years."}
+    tiers = {"examplebankindia": "lead", "walmartglobaltech": "high"}
+    keep = lambda emp, title, loc="Bengaluru, Karnataka, India": bot._linkedin_keep(
+        {"title": title, "location": loc, "employer": emp, "via": "x", "id": "1", "url": ""}, tiers)
+    return [("email: star for referral and network, no words", "⭐ NVIDIA" in text and "⭐ Google" in text
+             and "REFERRAL" not in text and "★" not in text and "\n3. Stripe" in text),
+            ("email: no AI boost or Step up lines", "AI boost" not in text and "Step up" not in text
+             and "AI boost" not in page and "Step up" not in page),
+            ("lead tier: India Lead/VP title passes", bot.matches(lead_job("Lead Software Engineer - React"), pay_tier="lead")),
+            ("lead tier: India Senior title held back", not bot.matches(lead_job("Senior Software Engineer - React"), pay_tier="lead")),
+            ("lead tier: outside India any level", bot.matches(dict(lead_job("Senior Frontend Engineer"), location="London, UK"), pay_tier="lead")),
+            ("linkedin: unknown Indian employer dropped", not keep("Some Startup Pvt", "Senior Frontend Engineer")),
+            ("linkedin: India employer rated high kept", keep("Walmart Global Tech India", "Senior Frontend Engineer")),
+            ("linkedin: lead-tier employer needs a Lead title in India", keep("Example Bank India", "Vice President - Frontend Engineer")
+             and not keep("Example Bank India", "Senior Frontend Engineer")),
+            ("linkedin: a company whose board we read is a duplicate", not keep("Goldman Sachs", "Vice President - Frontend Engineer")),
+            ("linkedin: staffing firm dropped", not keep("ABC Staffing Solutions", "Senior React Developer", "Toronto, Ontario, Canada")),
+            ("linkedin: unknown employer abroad kept", keep("Small Product Co", "Senior React Developer", "Toronto, Ontario, Canada")),
+            ("linkedin: US role dropped", not keep("Small Product Co", "Senior React Developer", "Austin, TX")),
+            ("portal dup: a broken board isn't 'read directly'",
+             not bot._read_directly({"ats": "custom", "confidence": "broken", "notes": "bot wall"})
+             and bot._read_directly({"ats": "custom", "confidence": "broken", "notes": "Folded into Broadcom - covered by the Broadcom row"})
+             and bot._read_directly({"ats": "greenhouse", "confidence": "ok", "notes": ""}))]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -694,7 +731,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
