@@ -3434,7 +3434,9 @@ def fetch_makemytrip(_token=None):
     """careers.makemytrip.com: /api/jobs lists every role (Darwinbox data);
     /api/jobDetails?jobId= has the description, fetched for candidates."""
     base = "https://careers.makemytrip.com"
-    data = _get(f"{base}/api/jobs").json()
+    # the site hangs (no answer in 90 s) for the bot's own UA and answers in
+    # 3 s for a browser's, like the other sites _bget exists for
+    data = _bget(f"{base}/api/jobs").json()
     out = []
     for j in data.get("allJobs") or []:
         if str(j.get("post_on_careers_page", 1)) != "1":
@@ -3452,7 +3454,7 @@ def fetch_makemytrip(_token=None):
     for job in out:
         if _worth_details(job["title"], job["posted"]):
             try:
-                d = _get(f"{base}/api/jobDetails", params={"jobId": job["id"]}).json().get("data") or {}
+                d = _bget(f"{base}/api/jobDetails", params={"jobId": job["id"]}).json().get("data") or {}
                 job["description"] += _strip_html(d.get("job_decription") or d.get("job_description") or "")
             except Exception:
                 pass
