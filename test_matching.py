@@ -679,6 +679,11 @@ def india_feed_cases():
              bot.eligible_regions("Bristol, UK") == {"europe"} and bot.eligible_regions("Dublin, Ireland") == {"europe"}
              and bot.eligible_regions("Bengaluru, KA, IN") == {"india"} and bot.eligible_regions("Berlin, DE") == {"germany"}
              and bot.region_for("Toronto, ON, CA") == "canada"),
+<<<<<<< HEAD
+=======
+            ("manager abbreviation 'Mgr' is a people-manager title",
+             bot._role_excluded("Mgr, Software Engineering") and not bot._role_excluded("Senior Product Software Engineer I")),
+>>>>>>> more-companies
             ("juspay: closed roles dropped, interns marked, city gets India",
              [x["id"] for x in j] == ["DEV-FE02", "DEV-FE09"] and j[0]["location"] == "Mumbai, India"
              and bot._role_excluded(j[1]["title"]))]

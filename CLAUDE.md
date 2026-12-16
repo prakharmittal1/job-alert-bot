@@ -288,6 +288,31 @@ Single-file Python + a CSV of targets. Keep it that way.
   Revolut People job pages sit behind a Cloudflare check headless Chrome can't
   pass; the API is open. Anghami (Zenats, ~4 roles) and Emaar were skipped. LinkedIn's own row
   may get 429/999 from CI IPs; that shows up in the email footer.
+- Company review (2026-12-16, owner: "more India GCCs and mainstream tech,
+  prestige and high pay"): 32 rows added. India: JioStar/JioHotstar
+  (Workday `jiostar` wd102), Netskope, Innovaccer (Workable
+  `innovaccer-analytics`, Noida), MakeMyTrip, Urban Company, ShareChat,
+  Myntra, Juspay, Target (Workday), Disney (Phenom, Bengaluru), WBD,
+  Nasdaq, LSEG, MSCI (classic iCIMS). Quant: QRT, XTX, Man Group. EU/APAC:
+  Checkout.com (Ashby `checkout.com`), Intercom, GoCardless, Ocado, Qonto,
+  Pennylane, Dataiku, Contentsquare, Wayflyer, bunq, Squarespace, Airtable,
+  Retool, Culture Amp, Linktree. AlphaGrep's real board is Greenhouse
+  `alphagrepsecurities`. No public feed (rows `broken`, reason in notes):
+  Millennium (403 to CI), G-Research, Two Sigma, Starling, Skyscanner,
+  Rokt. Dropped after checking: Lowe's (Phenom list is US stores), Gemini
+  (US-only Greenhouse board), "Maven" on Ashby (a course marketplace).
+- India feeds found by logging each site's XHRs in a browser (all public):
+  `fetch_makemytrip` (careers.makemytrip.com/api/jobs + /api/jobDetails;
+  hangs for the bot UA, so `_bget`), `fetch_urbancompany` (POST
+  urbanclap.com platform-gateway getAllJobs), `fetch_sharechat`
+  (sharechat.com/api/careersList; jobs open on mynexthire with a base64
+  state), `fetch_spire2grow("WORKSPACE host")` (Myntra: workspaceId header,
+  pages /jobs/<displayId>), `fetch_juspay` (joinus.juspay.in feed;
+  opening_status false = closed). Several are Darwinbox underneath.
+- `_drop_us_places()` runs before both region matchers: "Bristol, CT, USA"
+  and "Dublin, OH, USA" were filed as UK/Ireland (Disney). Two-letter state
+  codes count only with an explicit USA after them (IN/DE/CA are also India,
+  Germany, Canada).
 - Closed, not blocked (2026-12-16): Cursor ("No open positions", now Grok
   Build), xAI (careers redirect to SpaceX), Automattic (no board), Spotify
   (0 positions on lifeatspotify.com too — a pause; row kept).
