@@ -482,7 +482,7 @@ CATCHUP_MAX_DAYS = 30
 # add rows (and bump the mark) whenever a row's source changes.
 RECHECK_MARK = "__source_2026-12-16__"
 RECHECK = {"Kinaxis", "Co-operators", "Criteo", "Manulife", "Upgrade (acquired Uplift)",
-           "LayerZero Labs", "AlphaGrep"}
+           "LayerZero Labs", "AlphaGrep", "ServiceNow"}
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -3696,7 +3696,7 @@ ATS_FETCHERS = {
     "phenom": fetch_phenom, "revolut_people": fetch_revolut_people,
     **PORTAL_FETCHERS, "attrax": fetch_attrax, "sitemap_jobs": fetch_sitemap_jobs,
     "successfactors": fetch_successfactors, "icims": fetch_icims, "ultipro": fetch_ultipro,
-    "spire2grow": fetch_spire2grow,
+    "spire2grow": fetch_spire2grow, "jobs_xml": fetch_jobs_xml,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
