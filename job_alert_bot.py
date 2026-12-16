@@ -3649,9 +3649,7 @@ def fetch_successfactors(host):
 # (or "lead" with a Lead/Staff/VP title) — an unknown Indian employer can't
 # be checked against it. A refusal (429/999/authwall) stops the search and is
 # named in the email; nothing tries to get past it, and nothing logs in.
-LINKEDIN_SEARCH_KEYWORDS = (
-    'frontend OR "front end" OR "front-end" OR react OR "full stack" OR fullstack '
-    'OR "full-stack" OR "ui engineer" OR typescript OR "next.js"')
+LINKEDIN_SEARCH_KEYWORDS = 'frontend OR "front end" OR react OR "full stack" OR fullstack OR typescript'
 LINKEDIN_SEARCH_LOCATIONS = [
     "India", "Canada", "United Kingdom", "Ireland", "Germany", "Netherlands", "Sweden",
     "Finland", "Denmark", "Norway", "France", "Spain", "Portugal", "Switzerland", "Belgium",
@@ -3661,6 +3659,11 @@ LINKEDIN_SEARCH_PAGES = 5        # per country, 10 cards a page, newest first
 LINKEDIN_SEARCH_DETAILS = 60     # description fetches per run (sponsorship, stack, years)
 LINKEDIN_SEARCH_DAYS = 2         # a run every 6 h; catch-up widens it, backfill caps at 14
 LINKEDIN_SEARCH_MINUTES = 8      # wall-clock budget; the rest of the run never waits on it
+# LinkedIn throttles datacenter IPs at random (2026-12-16 from GitHub's
+# runners: the same request 200 one time, 429 the next). A refusal skips that
+# country after a short pause; this many refusals end the run's search.
+LINKEDIN_SEARCH_MAX_REFUSALS = 6
+LINKEDIN_REFUSAL_PAUSE = (15, 30)
 RUN_NOTES = []                   # fetchers' own notes for the email footer
 
 
@@ -3702,7 +3705,7 @@ def fetch_linkedin_search(_token=None):
     w = _window()
     days = LINKEDIN_SEARCH_DAYS if w is None else min(max(w, LINKEDIN_SEARCH_DAYS), 14)
     tiers = _employer_tiers()
-    out, seen = [], set()
+    out, seen, refused, skipped = [], set(), 0, []
     deadline = time.time() + LINKEDIN_SEARCH_MINUTES * 60
     # Locations in a fresh order each run, so a refusal or the time budget
     # cuts a different country short each time instead of always the last.
@@ -3713,17 +3716,25 @@ def fetch_linkedin_search(_token=None):
                                  f"budget; {len(out)} postings kept.")
                 return _linkedin_search_describe(out, deadline + 120)
             try:
-                # one attempt: a 429/999 from LinkedIn ends the search for this
-                # run — no backoff-and-retry (that kept a test run waiting 25 min)
+                # one attempt per request — no exponential backoff (5/15/45/135 s
+                # waits kept a test run going 25 min); a refusal skips this
+                # country after a short pause, and enough of them end the search
                 cards = _linkedin_cards({"keywords": LINKEDIN_SEARCH_KEYWORDS, "location": loc,
                                          "f_TPR": f"r{days * 86400}", "f_E": "3,4",
                                          "sortBy": "DD", "start": page * 10}, retries=1)
             except Exception as e:
-                if not out:
-                    raise
-                RUN_NOTES.append(f"LinkedIn job search stopped at {loc} ({str(e)[:60]}); "
-                                 f"{len(out)} postings kept from before that.")
-                return _linkedin_search_describe(out, deadline + 120)
+                refused += 1
+                skipped.append(loc)
+                print(f"  LinkedIn search: {loc} refused ({str(e)[:50]})", flush=True)
+                if refused >= LINKEDIN_SEARCH_MAX_REFUSALS:
+                    if not out:
+                        raise RuntimeError(f"LinkedIn refused {refused} searches in a row "
+                                           f"(HTTP 429 to GitHub's servers)") from None
+                    RUN_NOTES.append(f"LinkedIn job search: LinkedIn refused {refused} requests, so "
+                                     f"it stopped early; {len(out)} postings kept.")
+                    return _linkedin_search_describe(out, deadline + 120)
+                time.sleep(random.uniform(*LINKEDIN_REFUSAL_PAUSE))
+                break
             for c in cards:
                 if c["id"] in seen:
                     continue
@@ -3735,7 +3746,10 @@ def fetch_linkedin_search(_token=None):
                   f"{len(out)} kept so far", flush=True)
             if len(cards) < 10:
                 break
-            time.sleep(random.uniform(1.0, 2.5))
+            time.sleep(random.uniform(2.0, 4.0))
+    if skipped:
+        RUN_NOTES.append(f"LinkedIn job search: LinkedIn refused {len(skipped)} of the country "
+                         f"searches this run ({', '.join(skipped)}); they're read next run.")
     return _linkedin_search_describe(out, deadline + 120)
 
 
@@ -3743,8 +3757,9 @@ def _linkedin_search_describe(jobs, deadline):
     """The card has no description; the smart gate, experience and — outside
     India — the no-sponsorship check need it. Newest candidates first."""
     jobs.sort(key=lambda j: j.get("posted") or "", reverse=True)
+    refused = 0
     for job in jobs[:LINKEDIN_SEARCH_DETAILS]:
-        if time.time() >= deadline:
+        if time.time() >= deadline or refused >= 3:
             break
         try:
             page = _bget(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job['id']}",
@@ -3752,8 +3767,10 @@ def _linkedin_search_describe(jobs, deadline):
             m = re.search(r'show-more-less-html__markup[^>]*>(.*?)</div>', page, re.S)
             job["description"] = _strip_html(m.group(1)) if m else ""
         except Exception:
-            break                       # refused: keep the cards, stop asking
-        time.sleep(random.uniform(0.8, 1.6))
+            refused += 1                # keep the card; pause before the next one
+            time.sleep(random.uniform(8, 15))
+            continue
+        time.sleep(random.uniform(1.5, 3.0))
     return jobs
 
 

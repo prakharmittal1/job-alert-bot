@@ -26,9 +26,20 @@ Single-file Python + a CSV of targets. Keep it that way.
   Emirates' and Deriv's own job APIs) → data embedded in the page
   (Shopify's Remix turbo-stream, SAP's results JSON, D. E. Shaw / Zalando /
   Citadel HTML, schema.org JSON-LD for Intuit/Deel/Optiver).
-  Never anything behind a login. **Owner rule: LinkedIn is not a job board here**
-  — the only LinkedIn row is LinkedIn's own openings (referral network); never
-  add LinkedIn search or LinkedIn-sourced rows for other companies. The owner approved going
+  Never anything behind a login. **LinkedIn (owner, 2026-12-16, replacing the
+  earlier "not a job board" rule): the "LinkedIn job search" row
+  (`ats=linkedin_search`) reads LinkedIn's public, logged-out guest search
+  for every employer** — frontend/full-stack keywords, one query per target
+  country, newest first, `LINKEDIN_SEARCH_PAGES` pages each, 8-minute
+  budget, one attempt per request (a 429/999/authwall ends that run's search
+  and is named in the email; no retries-with-backoff, no login — the owner
+  offered his account and was told no: LinkedIn bans logged-in scraping and
+  restricts accounts). Treated like a portal: `employer` from the card,
+  portal_skip() drops staffing/IT services and companies read directly. India
+  results only for employers the CSV rates top/high (or `lead` with a
+  Lead/Staff/VP title). `_read_directly()`: a `broken` row isn't read
+  directly unless its notes say another row covers it, so LinkedIn and the
+  portals can surface Walmart, Zepto, Clio etc. The owner approved going
   past "APIs only" on 2026-10-06 to reach dream companies.
 - Official government job portals (tier `9-gov-portal`, owner 2026-10-24) are
   search sources, not one company's board: the token is the keyword list
@@ -146,10 +157,13 @@ Single-file Python + a CSV of targets. Keep it that way.
 - `_parse_date()` handles epoch s/ms, ISO with nanoseconds or "+0000", RFC 822,
   "… UTC", Workday "Posted 3 Days Ago". TikTok/Kula/BambooHR/Pinpoint expose no
   date: those roles surface once and `seen_jobs.json` dedupes them.
-- Email: one list, `ranked_matches()` = REFERRAL first, then match score.
+- Email: one list, `ranked_matches()` = referrals first, then match score.
   Each role: company, title, location, link, score/100, core skills matched
-  (`explain_match`), AI boost terms, REFERRAL tag, and a one-line step-up
-  reason (`step_up_reason`, from tier + pay_tier + Staff/relocation/remote).
+  (`explain_match`). Referral and referral-network companies get a ⭐
+  (`STAR`, owner 2026-12-16: an emoji instead of "REFERRAL"/"★ network";
+  the subject counts them). The "AI boost" and "Step up" lines were dropped
+  from the email on 2026-12-16 (owner); AI terms still add to the score and
+  `step_up_reason` is still computed, just not printed.
   `_group_matches()` merges identical postings across cities. One resume
   (`RESUME_FILE`) for every region. With SMTP unset the bot prints the text
   and writes `digest_preview.html` (gitignored).
@@ -168,8 +182,13 @@ Single-file Python + a CSV of targets. Keep it that way.
   in the same sentence still counts), and hardware/compiler "sensor/analog/RF
   front-ends". Diff any rule change against a saved sweep before shipping:
   the 2026-10-06 change moved 4 of 645 sweep matches, all backend roles.
+- Pay tier `lead` (owner, 2026-12-16): Visa, Goldman Sachs, JPMorgan,
+  Morgan Stanley, Mastercard, Sprinklr pay 50 LPA+ in India only from
+  Lead/Staff/VP (levels.fyi, in each row's notes), so their India roles count
+  only with a `LEAD_LEVEL_TERMS` title. Oracle stays mid: its 50 LPA level is
+  Principal MTS, which ROLE_EXCLUDE drops anyway.
 - Referrals: `STRONG_REFERRALS` (Broadcom, NVIDIA, DoorDash — owner,
-  2026-10-24) are tagged REFERRAL and listed first; `REFERRAL_GROUP` extends
+  2026-10-24) are starred and listed first; `REFERRAL_GROUP` extends
   the tag to Wolt and Deliveroo (DoorDash) and VMware (Broadcom).
   `REFERRAL_NETWORK` (Google, Microsoft, LinkedIn…) gets a ★ and
   `NETWORK_BONUS`. Dedup via `seen_jobs.json` (keys `"Company:jobid"`).
