@@ -47,3 +47,8 @@ for code in T.get("py", []):
         exec(code, {"b": b, "S": S, "re": re, "json": json, "show": show})
     except Exception:
         traceback.print_exc(limit=2)
+
+if T.get("dry_rows"):
+    want = set(T["dry_rows"])
+    b.load_companies = lambda: [r for r in csv.DictReader(open("career-pages.csv")) if r["company"] in want]
+    b.dry_run(samples=15)

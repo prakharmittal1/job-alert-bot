@@ -1,17 +1,3 @@
-{
- "window": 30,
- "hl": "software|developer|front|full.?stack|engineer|digital",
- "urls": [],
- "rows": [
-  "Shopify",
-  {"company": "Framer", "ats": "sitemap_jobs", "token": "https://www.framer.com/sitemap.xml /careers/"},
-  {"company": "Upgrade (acquired Uplift)", "ats": "ashby", "token": "upgrade"},
-  {"company": "LayerZero Labs", "ats": "ashby", "token": "layerzerolabs"},
-  {"company": "Criteo", "ats": "sitemap_jobs", "token": "https://careers.criteo.com/en/jobs/sitemap.xml /en/jobs/"},
-  {"company": "Shoppers Drug Mart / Loblaw", "ats": "sitemap_jobs", "token": "https://careers.loblaw.ca/sitemap.xml /job/"},
-  {"company": "Kinaxis", "ats": "icims", "token": "careers-kinaxis.icims.com"},
-  {"company": "Co-operators", "ats": "ultipro", "token": "COO5000COOP/163383cc-cbae-4201-956e-c5e437bbfeb3"},
-  "Automattic"
- ],
- "py": []
-}
+{"urls": [], "rows": [], "py": [],
+ "dry_rows": ["Shopify", "Framer", "Upgrade (acquired Uplift)", "LayerZero Labs", "Manulife", "Criteo",
+              "Shoppers Drug Mart / Loblaw corporate", "Kinaxis", "Co-operators", "TELUS"]}
