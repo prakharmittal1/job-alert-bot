@@ -1,24 +1,15 @@
 {
  "urls": [
-  {"url": "https://api-dot-new-spotifyjobs-com.nw.r.appspot.com/wp-json/animal/v1/job/search?l=&c=&j=&q=", "n": 600},
-  {"url": "https://job-boards.greenhouse.io/upgrade", "n": 200},
-  {"url": "https://www.upgrade.com/careers/", "grep": "https://[a-z.]*(ashbyhq|greenhouse|lever|workable|gem\\.com|rippling|smartrecruiters|myworkdayjobs)[^\"' <]*", "n": 150},
-  {"url": "https://careers.criteo.com/en/jobs/sitemap.xml", "n": 800},
-  {"url": "https://careers.criteo.com/en/jobs/r21416", "grep": "\"@type\"\\s*:\\s*\"JobPosting\"|datePosted\"\\s*:\\s*\"[^\"]+|\"title\"\\s*:\\s*\"[^\"]{5,80}", "n": 100},
-  {"url": "https://careers.loblaw.ca/sitemap-31957fc0-en.xml", "n": 1500},
-  {"url": "https://careers-kinaxis.icims.com/jobs/35590/forward-deployed-engineer/job?in_iframe=1", "grep": "\"@type\"\\s*:\\s*\"JobPosting\"|datePosted\"\\s*:\\s*\"[^\"]+|iCIMS_JobHeaderData|Job Locations?", "n": 100},
-  {"method": "POST", "url": "https://recruiting.ultipro.com/COO5000COOP/JobBoard/163383cc-cbae-4201-956e-c5e437bbfeb3/JobBoardView/LoadSearchResults", "headers": {"Content-Type": "application/json; charset=utf-8", "Accept": "application/json"}, "body": {"opportunitySearch": {"Top": 3, "Skip": 0, "QueryString": "", "OrderBy": [{"Value": "postedDateDesc", "PropertyName": "PostedDate", "Ascending": false}], "Filters": [{"t": "TermsSearchFilterDto", "fieldName": 4, "extra": null, "values": []}, {"t": "TermsSearchFilterDto", "fieldName": 5, "extra": null, "values": []}, {"t": "TermsSearchFilterDto", "fieldName": 6, "extra": null, "values": []}]}, "matchCriteria": {"PreferredJobs": [], "Educations": [], "LicenseAndCertifications": [], "Skills": [], "hasNoLicenses": false, "SkippedSkills": []}}, "n": 2500},
-  {"url": "https://careers.td.com/wp-json/", "n": 300},
-  {"url": "https://www.applyboard.com/careers", "grep": "https://[a-z.]*(ashbyhq|greenhouse|lever|workable|myworkdayjobs|phenom|eightfold)[^\"' <]*", "n": 100},
-  {"url": "https://www.moneris.com/en/about-moneris/careers", "grep": "https://[a-z.]*(ashbyhq|greenhouse|lever|workable|myworkdayjobs|phenom|eightfold)[^\"' <]*", "n": 100},
-  {"url": "https://rbbn.com/company/careers/", "grep": "https://[a-z.]*(ashbyhq|greenhouse|lever|workable|myworkdayjobs|phenom|eightfold)[^\"' <]*", "n": 100}
+  {"url": "https://careers.td.com/wp-json/cws/v1", "n": 3000},
+  {"url": "https://api.lifeatspotify.com/wp-json/animal/v1/job/search", "n": 400},
+  {"url": "https://careers.loblaw.ca/meat-clerk-part-time-day/job/R2000719901", "grep": "\"@type\"\\s*:\\s*\"JobPosting\"|datePosted\"\\s*:\\s*\"[^\"]+|phApp|talentbrew|eightfold|jibe|avature", "n": 300}
  ],
- "rows": [{"company": "Manulife", "ats": "phenom", "token": "careers.manulife.com/global/en"}],
+ "rows": [],
  "py": [
-  "t=S.get('https://www.shopify.com/careers',headers=b.BROWSER_UA).text\nfor pat in ['enqueue\\\\(','__reactRouter[A-Za-z]*','__remix[A-Za-z]*','turbo-stream','type=\"application/json\"','self.__next_f','\"roles\"','\\\\\\\\\"roles\\\\\\\\\"','window.__[A-Za-z_]+ *=']:\n  print(pat, len(re.findall(pat,t)), [m.start() for m in re.finditer(pat,t)][:5])\ni=t.find('applied-machine-learning-engineers_')\nprint(repr(t[i-1500:i+300]))",
-  "t=S.get('https://www.framer.com/sitemap.xml',headers=b.BROWSER_UA).text\nprint([u for u in re.findall(r'<loc>([^<]+)</loc>',t) if 'career' in u][:60])",
-  "t=S.get('https://careers.criteo.com/en/jobs/',headers=b.BROWSER_UA).text\ni=t.find('r21416')\nprint(repr(t[i-800:i+400]))\nprint('next_f', t.count('self.__next_f'), '__NEXT_DATA__' in t)",
-  "t=S.get('https://careers.td.com/',headers=b.BROWSER_UA).text\nprint(sorted(set(re.findall(r'https://careers\\.td\\.com/[a-z0-9/_-]*(?:job|search)[a-z0-9/_-]*',t)))[:30])\nprint(sorted(set(re.findall(r'admin-ajax[^\"]*|wp-json/[a-z0-9/_-]+',t)))[:20])",
-  "t=S.get('https://careers-kinaxis.icims.com/jobs/search?ss=1&in_iframe=1&pr=0',headers=b.BROWSER_UA).text\ni=t.find('/jobs/35590/')\nprint(repr(t[i-600:i+1500]))\nprint(re.findall(r'pr=\\d+',t)[:10], re.findall(r'Page \\d+ of \\d+|of \\d+ results?',t)[:5])"
+  "t=S.get('https://www.shopify.com/careers',headers=b.BROWSER_UA).text\nfor m in re.finditer(r'<script[^>]*type=\"application/json\"[^>]*>',t):\n  print('SCRIPT at',m.start(),repr(t[m.start():m.start()+700]))\nfor m in re.finditer('\"roles\"',t):\n  print('ROLES at',m.start(),repr(t[m.start()-300:m.start()+900]))",
+  "t=S.get('https://www.upgrade.com/careers/',headers=b.BROWSER_UA).text\nprint(sorted(set(re.findall(r'https://[a-z.]*ashbyhq\\.com[^\"\\' <]*',t))))",
+  "t=S.get('https://cursor.com/careers',headers=b.BROWSER_UA).text\nfor w in ['Engineer','engineer','job','Job','posting','ashby','greenhouse','api/','careers/']:\n  print(w,t.count(w))\ni=t.find('Engineer')\nprint(repr(t[i-600:i+600]))\nprint(sorted(set(re.findall(r'/_next/static/chunks/[^\"]+\\.js',t)))[:40])",
+  "t=S.get('https://www.lifeatspotify.com/jobs',headers=b.BROWSER_UA).text\nprint(sorted(set(re.findall(r'/_next/static/[^\"]+\\.js',t)))[:30])\nprint(re.findall(r'\"buildId\":\"[^\"]+\"',t))\nprint(repr(t[-1500:]))",
+  "t=S.get('https://careers.criteo.com/en/jobs/',headers=b.BROWSER_UA).text\nprint('ids in page', len(set(re.findall(r'\\\\\"id\\\\\":\\\\\"(r\\d+)\\\\\"',t))), 'sitemap', len(re.findall('<loc>',S.get('https://careers.criteo.com/en/jobs/sitemap.xml',headers=b.BROWSER_UA).text)))\nj=S.get('https://careers.criteo.com/en/jobs/r21002/finance-operations-associate/',headers=b.BROWSER_UA)\nprint(j.status_code, len(j.text), re.findall(r'\"@type\"\\s*:\\s*\"JobPosting\"|datePosted\"\\s*:\\s*\"[^\"]+',j.text)[:3])"
  ]
 }
