@@ -30,11 +30,19 @@ Single-file Python + a CSV of targets. Keep it that way.
   earlier "not a job board" rule): the "LinkedIn job search" row
   (`ats=linkedin_search`) reads LinkedIn's public, logged-out guest search
   for every employer** — frontend/full-stack keywords, one query per target
-  country, newest first, `LINKEDIN_SEARCH_PAGES` pages each, 8-minute
-  budget, one attempt per request (a 429/999/authwall ends that run's search
-  and is named in the email; no retries-with-backoff, no login — the owner
-  offered his account and was told no: LinkedIn bans logged-in scraping and
-  restricts accounts). Treated like a portal: `employer` from the card,
+  country (random order), newest first, `LINKEDIN_SEARCH_PAGES` pages each,
+  8-minute budget. LinkedIn throttles GitHub's runners at random (the same
+  request 200, then 429 seconds later), so each request gets one attempt; a
+  refusal skips that country after a 15-30 s pause and 6 refusals end the
+  search (first live run: 72 kept, 42 matches, before stopping). The email
+  is told only when a run gets nothing. Description calls are mostly refused
+  too, so LinkedIn roles usually arrive without one: they score low and the
+  no-sponsorship check can't run on them. No retries-with-backoff (that held
+  a test run 25 min), no login — the owner offered his account and was told
+  no: LinkedIn bans logged-in scraping and restricts accounts.
+  PORTAL_EMPLOYER_EXCLUDE gained the aggregators/agencies/consultancies the
+  first run surfaced (Jobgether, Maxwell Bond, Franklin Fitch, PwC, Tieto,
+  Grid Dynamics, common UK/EU recruiters). Treated like a portal: `employer` from the card,
   portal_skip() drops staffing/IT services and companies read directly. India
   results only for employers the CSV rates top/high (or `lead` with a
   Lead/Staff/VP title). `_read_directly()`: a `broken` row isn't read

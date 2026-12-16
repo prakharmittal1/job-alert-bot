@@ -3712,8 +3712,8 @@ def fetch_linkedin_search(_token=None):
     for loc in random.sample(LINKEDIN_SEARCH_LOCATIONS, len(LINKEDIN_SEARCH_LOCATIONS)):
         for page in range(LINKEDIN_SEARCH_PAGES):
             if time.time() >= deadline:
-                RUN_NOTES.append(f"LinkedIn job search used its {LINKEDIN_SEARCH_MINUTES}-minute "
-                                 f"budget; {len(out)} postings kept.")
+                print(f"  LinkedIn search: {LINKEDIN_SEARCH_MINUTES}-minute budget used, "
+                      f"{len(out)} kept", flush=True)
                 return _linkedin_search_describe(out, deadline + 120)
             try:
                 # one attempt per request — no exponential backoff (5/15/45/135 s
@@ -3727,11 +3727,11 @@ def fetch_linkedin_search(_token=None):
                 skipped.append(loc)
                 print(f"  LinkedIn search: {loc} refused ({str(e)[:50]})", flush=True)
                 if refused >= LINKEDIN_SEARCH_MAX_REFUSALS:
-                    if not out:
-                        raise RuntimeError(f"LinkedIn refused {refused} searches in a row "
+                    if not out:      # only a run that got nothing is worth an email note
+                        raise RuntimeError(f"LinkedIn refused {refused} searches "
                                            f"(HTTP 429 to GitHub's servers)") from None
-                    RUN_NOTES.append(f"LinkedIn job search: LinkedIn refused {refused} requests, so "
-                                     f"it stopped early; {len(out)} postings kept.")
+                    print(f"  LinkedIn search: {refused} refusals, stopping with {len(out)} kept",
+                          flush=True)
                     return _linkedin_search_describe(out, deadline + 120)
                 time.sleep(random.uniform(*LINKEDIN_REFUSAL_PAUSE))
                 break
@@ -3747,9 +3747,8 @@ def fetch_linkedin_search(_token=None):
             if len(cards) < 10:
                 break
             time.sleep(random.uniform(2.0, 4.0))
-    if skipped:
-        RUN_NOTES.append(f"LinkedIn job search: LinkedIn refused {len(skipped)} of the country "
-                         f"searches this run ({', '.join(skipped)}); they're read next run.")
+    if skipped:                 # countries come in a fresh order next run
+        print(f"  LinkedIn search: refused for {', '.join(skipped)}", flush=True)
     return _linkedin_search_describe(out, deadline + 120)
 
 
@@ -3813,7 +3812,16 @@ PORTAL_EMPLOYER_EXCLUDE = re.compile(
     r"\btng group\b|academic work|experis|nexer|knowit|tietoevry|\bcgi\b|eviden|reaktor|futurice|"
     # talent marketplaces and IT outsourcers seen on Canada's Job Bank (2026-11-26)
     r"^turing$|infotech|infoteck|\bpvt\b|private limited|nashtech|solutions corporati|it solutions|"
-    r"outsourc|staff augment|\bsource code\b|forgeahead|aarorn|caprileo|\bdcs technologies\b",
+    r"outsourc|staff augment|\bsource code\b|forgeahead|aarorn|caprileo|\bdcs technologies\b|"
+    # job aggregators, agencies and consultancies seen in LinkedIn's search (2026-12-16)
+    r"jobgether|hiredbuddy|maxwell bond|franklin fitch|\btieto\b|\bpwc\b|deloitte|\bkpmg\b|"
+    r"\bey\b|ernst & young|grid dynamics|\bepam\b|globallogic|endava|luxoft|thoughtworks|"
+    r"robert half|michael page|page group|hays\b|harnham|harvey nash|lorien|computer futures|"
+    r"sthree|real staffing|tenth revolution|jefferson frank|nigel frank|frank recruitment|"
+    r"la fosse|oliver bernard|burns sheehan|explore group|morgan mckinley|venturi|searchability|"
+    r"client server|\bsalt\b|gattaca|opus recruitment|understanding recruitment|hydrogen group|"
+    r"\btalentify\b|crossover|toptal|andela|\bturing\b|braintrust|remotehunter|dice\b|"
+    r"jobot|cyber ?coders|apex systems|insight global|teksystems|motion recruitment",
     re.I)
 
 
