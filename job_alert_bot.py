@@ -2235,9 +2235,9 @@ LINKEDIN_MAX_PAGES = 10     # 10 cards a page
 LINKEDIN_DETAIL_CAP = 15    # description fetches per call, generic titles only
 
 
-def _linkedin_cards(params):
+def _linkedin_cards(params, retries=None):
     r = _bget("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search",
-              params=params, headers=_HTML)
+              params=params, headers=_HTML, retries=retries)
     # A block is HTTP 999 (requests doesn't treat it as an error) or a bounce to
     # the login wall — both would otherwise read as a quiet "0 postings".
     if r.status_code != 200 or "authwall" in r.url:
@@ -3660,6 +3660,7 @@ LINKEDIN_SEARCH_LOCATIONS = [
 LINKEDIN_SEARCH_PAGES = 5        # per country, 10 cards a page, newest first
 LINKEDIN_SEARCH_DETAILS = 60     # description fetches per run (sponsorship, stack, years)
 LINKEDIN_SEARCH_DAYS = 2         # a run every 6 h; catch-up widens it, backfill caps at 14
+LINKEDIN_SEARCH_MINUTES = 8      # wall-clock budget; the rest of the run never waits on it
 RUN_NOTES = []                   # fetchers' own notes for the email footer
 
 
@@ -3702,18 +3703,27 @@ def fetch_linkedin_search(_token=None):
     days = LINKEDIN_SEARCH_DAYS if w is None else min(max(w, LINKEDIN_SEARCH_DAYS), 14)
     tiers = _employer_tiers()
     out, seen = [], set()
-    for loc in LINKEDIN_SEARCH_LOCATIONS:
+    deadline = time.time() + LINKEDIN_SEARCH_MINUTES * 60
+    # Locations in a fresh order each run, so a refusal or the time budget
+    # cuts a different country short each time instead of always the last.
+    for loc in random.sample(LINKEDIN_SEARCH_LOCATIONS, len(LINKEDIN_SEARCH_LOCATIONS)):
         for page in range(LINKEDIN_SEARCH_PAGES):
+            if time.time() >= deadline:
+                RUN_NOTES.append(f"LinkedIn job search used its {LINKEDIN_SEARCH_MINUTES}-minute "
+                                 f"budget; {len(out)} postings kept.")
+                return _linkedin_search_describe(out, deadline + 120)
             try:
+                # one attempt: a 429/999 from LinkedIn ends the search for this
+                # run — no backoff-and-retry (that kept a test run waiting 25 min)
                 cards = _linkedin_cards({"keywords": LINKEDIN_SEARCH_KEYWORDS, "location": loc,
                                          "f_TPR": f"r{days * 86400}", "f_E": "3,4",
-                                         "sortBy": "DD", "start": page * 10})
+                                         "sortBy": "DD", "start": page * 10}, retries=1)
             except Exception as e:
                 if not out:
                     raise
                 RUN_NOTES.append(f"LinkedIn job search stopped at {loc} ({str(e)[:60]}); "
-                                 f"{len(out)} postings read before that.")
-                return _linkedin_search_describe(out)
+                                 f"{len(out)} postings kept from before that.")
+                return _linkedin_search_describe(out, deadline + 120)
             for c in cards:
                 if c["id"] in seen:
                     continue
@@ -3721,20 +3731,24 @@ def fetch_linkedin_search(_token=None):
                 job = {**c, "employer": c.pop("company", ""), "via": "Found on LinkedIn"}
                 if _linkedin_keep(job, tiers):
                     out.append(job)
+            print(f"  LinkedIn search: {loc} page {page + 1}: {len(cards)} cards, "
+                  f"{len(out)} kept so far", flush=True)
             if len(cards) < 10:
                 break
             time.sleep(random.uniform(1.0, 2.5))
-    return _linkedin_search_describe(out)
+    return _linkedin_search_describe(out, deadline + 120)
 
 
-def _linkedin_search_describe(jobs):
+def _linkedin_search_describe(jobs, deadline):
     """The card has no description; the smart gate, experience and — outside
     India — the no-sponsorship check need it. Newest candidates first."""
     jobs.sort(key=lambda j: j.get("posted") or "", reverse=True)
     for job in jobs[:LINKEDIN_SEARCH_DETAILS]:
+        if time.time() >= deadline:
+            break
         try:
             page = _bget(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job['id']}",
-                         headers=_HTML).text
+                         headers=_HTML, retries=1).text
             m = re.search(r'show-more-less-html__markup[^>]*>(.*?)</div>', page, re.S)
             job["description"] = _strip_html(m.group(1)) if m else ""
         except Exception:
