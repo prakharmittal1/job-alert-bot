@@ -3,6 +3,7 @@
 Each case is a real title/location shape seen on a board, with the outcome the
 owner wants. Add a case whenever a filter change fixes or breaks something.
 """
+import json
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -596,6 +597,93 @@ def blocked_source_cases():
             ("greenhouse: dead board says not found, not a DNS error", "not found (404)" in gh)]
 
 
+def india_feed_cases():
+    """2026-12-16 India feeds: MakeMyTrip, Urban Company, ShareChat, Myntra
+    (Spire2Grow), Juspay — shapes as the live APIs returned them."""
+    class R:
+        def __init__(self, js):
+            self._js = js
+            self.text = json.dumps(js)
+        def json(self):
+            return self._js
+    mmt = {"allJobs": [{"job_id": "a68e", "job_title": "Senior Software Engineer I (Frontend)",
+                        "location": ["Bangalore, Karnataka, India (Bangalore_MMT)"], "location_country": "India",
+                        "post_on_careers_page": 1, "job_created_timestamp": "08-10-2025 16:17:50",
+                        "experience_from": "4", "experience_to": "7"},
+                       {"job_id": "zz", "job_title": "Hidden", "location": [], "post_on_careers_page": 0}]}
+    mmt_d = {"data": {"job_decription": "&lt;p&gt;React and TypeScript&lt;/p&gt;"}}
+    uc = {"jobs": [{"job_id": "6d41", "job_title": "Senior Frontend Engineer", "location_city": "Gurgaon",
+                    "location": "Gurgaon, Haryana, India", "job_description": "<p>React</p>"}]}
+    sc = {"data": {"careersList": [{"title": "Engineering", "data": [
+        {"requisitionId": 2520, "requisitionTitle": "SDE III - Frontend", "officeLocationNames": ["Bangalore"],
+         "yrsOfExpMin": 5, "yrsOfExpMax": 8, "createdDate": 1797320080932, "employmentType": "full_time"},
+        {"requisitionId": 2516, "requisitionTitle": "Promo Editor", "officeLocationNames": ["India"],
+         "employmentType": "contract"}]}]}}
+    sp = {"total": 1, "entities": [{"id": "r_8164", "displayId": "959429501", "jobTitle": "Senior Software Engineer - UI",
+          "requiredExperienceInMonths": {"from": 48, "to": 84},
+          "jobLocation": [{"fqLocationName": "Bangalore, Karnataka, India"}],
+          "jobPosting": {"startDate": 1797407929000}, "jobDescription": "<b>React</b>"}]}
+    js = {"allJobs": [{"job_id": "DEV-FE02", "job_title": "Software Development Engineer Frontend",
+                       "job_location": "Mumbai", "is_global": False, "opening_status": True, "job_type": "Full-Time",
+                       "experience_year": 3, "job_description_career": "React"},
+                      {"job_id": "DEV-FE01", "job_title": "Software Development Engineer Frontend",
+                       "job_location": "Bangalore", "opening_status": False},
+                      {"job_id": "DEV-FE09", "job_title": "Software Development Engineer Frontend",
+                       "job_location": "Bangalore", "opening_status": True, "job_type": "Intern"}]}
+    seen = []
+
+    def fake(method, url, **kw):
+        seen.append((method, url, kw.get("headers", {}).get("workspaceId")))
+        if "makemytrip.com/api/jobs" in url:
+            return R(mmt)
+        if "jobDetails" in url:
+            return R(mmt_d)
+        if "getAllJobs" in url:
+            return R(uc)
+        if "careersList" in url:
+            return R(sc)
+        if "spire2grow" in url:
+            return R(sp)
+        if "juspay" in url:
+            return R(js)
+        raise AssertionError(url)
+
+    saved = bot._request
+    bot._request = fake
+    bot._DETAIL.max_age = bot.BACKFILL_DAYS        # a first check: every open role
+    try:
+        m, u, c = bot.fetch_makemytrip(), bot.fetch_urbancompany(), bot.fetch_sharechat()
+        y, j = bot.fetch_spire2grow("MYNTRA-93as3 jobs.myntra.com"), bot.fetch_juspay()
+    finally:
+        bot._request = saved
+        bot._DETAIL.max_age = None
+    return [("makemytrip: careers-page roles only, date parsed, details read",
+             len(m) == 1 and m[0]["url"].endswith("/opportunity/a68e/senior-software-engineer-i-frontend")
+             and bot._parse_date(m[0]["posted"]).year == 2025 and "React" in m[0]["description"]
+             and m[0]["location"].startswith("Bangalore, Karnataka, India")),
+            ("makemytrip: experience range reaches the description", "4-7 years" in m[0]["description"]),
+            ("urbancompany: list read with its description", u[0]["url"].endswith("jobDetail?id=6d41")
+             and bot.eligible_regions(u[0]["location"], u[0]["title"]) == {"india"}),
+            ("sharechat: mynexthire link carries the requisition id",
+             '"reqId":2520' in bot.base64.b64decode(c[0]["url"].split("p=")[1]).decode()),
+            ("sharechat: contract role marked, so ROLE_EXCLUDE drops it", c[1]["title"].endswith("(Contract)")
+             and bot._role_excluded(c[1]["title"])),
+            ("spire2grow: workspace header sent, job page by displayId",
+             any(w == "MYNTRA-93as3" for _, _, w in seen) and y[0]["url"] == "https://jobs.myntra.com/jobs/959429501"
+             and "4-7 years" in y[0]["description"]),
+            ("region: US Bristol/Dublin are not the UK/Ireland",
+             not bot.eligible_regions("Bristol, CT, USA; New York, NY, USA")
+             and not bot.eligible_regions("Bristol, Connecticut, United States of America")
+             and not bot.eligible_regions("Dublin, OH, USA")),
+            ("region: real Bristol/Dublin and IN/DE/CA codes kept",
+             bot.eligible_regions("Bristol, UK") == {"europe"} and bot.eligible_regions("Dublin, Ireland") == {"europe"}
+             and bot.eligible_regions("Bengaluru, KA, IN") == {"india"} and bot.eligible_regions("Berlin, DE") == {"germany"}
+             and bot.region_for("Toronto, ON, CA") == "canada"),
+            ("juspay: closed roles dropped, interns marked, city gets India",
+             [x["id"] for x in j] == ["DEV-FE02", "DEV-FE09"] and j[0]["location"] == "Mumbai, India"
+             and bot._role_excluded(j[1]["title"]))]
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -604,7 +692,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
