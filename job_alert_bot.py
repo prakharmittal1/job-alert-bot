@@ -387,7 +387,7 @@ LEVEL_ONE_RE = re.compile(r"\b(?:engineer|developer|sde|mts|technologist)[\s-]*(
 # Canada) is an IC engineering role about a product called Ads Manager. So
 # these only reject when the title has no "engineer"/"developer" token —
 # "engineering" deliberately doesn't count, so Engineering Manager stays out.
-FUNCTION_EXCLUDE = ["manager", "management", "sales", "marketing", "support",
+FUNCTION_EXCLUDE = ["manager", "mgr", "management", "sales", "marketing", "support",
                     "recruiting", "designer", "researcher", "scientist",
                     "analyst", "consultant", "writer", "specialist"]
 SENIORITY_HINTS = ["senior", "sr.", "staff", "lead", "5+ years", "6+ years",
