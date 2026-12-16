@@ -701,7 +701,13 @@ NETWORK_BONUS = 5
 # frontier AI), high (well-funded product companies), mid (decent but rarely
 # 50 LPA in India), low (bank / financial-services GCCs, IT services).
 INDIA_PAY_TIERS = {"top", "high"}
-PAY_TIER_BONUS = {"top": 10, "high": 6, "mid": 2, "low": 0}
+# "lead" (owner, 2026-12-16): banks, card networks and Sprinklr pay 50 LPA+ in
+# India only from Lead / Staff / VP up (levels.fyi: Visa Staff ~57L, Goldman
+# VP ~67L, JPMorgan VP ~60L, Morgan Stanley VP ~58L, Mastercard Lead ~49L,
+# Sprinklr Lead ~70L; their Senior levels sit at 30-45L). Their India roles
+# count only when the title carries one of these levels.
+LEAD_LEVEL_TERMS = ["lead", "staff", "vice president", "vp", "senior staff", "lead product engineer"]
+PAY_TIER_BONUS = {"top": 10, "high": 6, "lead": 4, "mid": 2, "low": 0}
 
 RESUME_FILE = "resumes/Prakhar_Mittal.pdf"     # one resume for every region now
 # Country names as boards' location facets spell them (Workday filter)
@@ -2218,8 +2224,9 @@ def fetch_goldman(_token=None):
 # --- LinkedIn (the company) --------------------------------------------------- #
 # LinkedIn posts its own openings only on linkedin.com, so its row reads them
 # from the public guest job search filtered to LinkedIn's company id (1337).
-# The owner does NOT want LinkedIn used as a job board for other companies, so
-# only LinkedIn's own row (`ats=linkedin`, token 1337) should use this.
+# LinkedIn's own row (`ats=linkedin`, token 1337) uses it; since 2026-12-16
+# (owner: "search LinkedIn, it has a huge job dataset") the "LinkedIn job
+# search" row reads it for every employer too — fetch_linkedin_search below.
 LINKEDIN_KEYWORDS = (
     'frontend OR "front end" OR react OR "full stack" OR fullstack OR "ui engineer" '
     'OR "web developer" OR "web engineer" OR javascript OR typescript OR "next.js" '
@@ -3633,19 +3640,134 @@ def fetch_successfactors(host):
     return out
 
 
+# --- LinkedIn job search (owner, 2026-12-16) -------------------------------- #
+# The public, logged-out guest search (the same endpoint LinkedIn's own row
+# uses), every employer, newest first, one query per target country. Treated
+# like a government portal: `employer` from the card, staffing / IT-services
+# firms and companies whose own board we read are dropped (portal_skip).
+# India is held to the 50 LPA rule: only employers the CSV rates top/high
+# (or "lead" with a Lead/Staff/VP title) — an unknown Indian employer can't
+# be checked against it. A refusal (429/999/authwall) stops the search and is
+# named in the email; nothing tries to get past it, and nothing logs in.
+LINKEDIN_SEARCH_KEYWORDS = (
+    'frontend OR "front end" OR "front-end" OR react OR "full stack" OR fullstack '
+    'OR "full-stack" OR "ui engineer" OR typescript OR "next.js"')
+LINKEDIN_SEARCH_LOCATIONS = [
+    "India", "Canada", "United Kingdom", "Ireland", "Germany", "Netherlands", "Sweden",
+    "Finland", "Denmark", "Norway", "France", "Spain", "Portugal", "Switzerland", "Belgium",
+    "Austria", "Luxembourg", "Italy", "Singapore", "Australia", "Hong Kong SAR",
+    "United Arab Emirates"]
+LINKEDIN_SEARCH_PAGES = 5        # per country, 10 cards a page, newest first
+LINKEDIN_SEARCH_DETAILS = 60     # description fetches per run (sponsorship, stack, years)
+LINKEDIN_SEARCH_DAYS = 2         # a run every 6 h; catch-up widens it, backfill caps at 14
+RUN_NOTES = []                   # fetchers' own notes for the email footer
+
+
+def _employer_tiers():
+    """Normalised CSV company name -> pay tier, for judging LinkedIn's India
+    results by the employer's rating."""
+    return {_norm_company(r["company"]): (r.get("pay_tier") or "").strip().lower()
+            for r in load_companies() if len(_norm_company(r["company"])) >= 3}
+
+
+def _employer_tier(emp, tiers):
+    e = _norm_company(emp)
+    if not e:
+        return ""
+    if e in tiers:
+        return tiers[e]
+    for name, tier in tiers.items():          # "Goldman Sachs India" / "Visa Inc."
+        if len(name) >= 4 and (e.startswith(name) or name.startswith(e) and len(e) >= 4):
+            return tier
+    return ""
+
+
+def _linkedin_keep(job, tiers):
+    title = job["title"]
+    if not _role_title(title) or _role_excluded(title):
+        return False
+    if portal_skip(job):
+        return False
+    regions = eligible_regions(job["location"], title)
+    if regions == {"india"}:
+        tier = _employer_tier(job["employer"], tiers)
+        if tier in INDIA_PAY_TIERS:
+            return True
+        return tier == "lead" and _has_token(title.lower(), LEAD_LEVEL_TERMS)
+    return bool(regions)
+
+
+def fetch_linkedin_search(_token=None):
+    w = _window()
+    days = LINKEDIN_SEARCH_DAYS if w is None else min(max(w, LINKEDIN_SEARCH_DAYS), 14)
+    tiers = _employer_tiers()
+    out, seen = [], set()
+    for loc in LINKEDIN_SEARCH_LOCATIONS:
+        for page in range(LINKEDIN_SEARCH_PAGES):
+            try:
+                cards = _linkedin_cards({"keywords": LINKEDIN_SEARCH_KEYWORDS, "location": loc,
+                                         "f_TPR": f"r{days * 86400}", "f_E": "3,4",
+                                         "sortBy": "DD", "start": page * 10})
+            except Exception as e:
+                if not out:
+                    raise
+                RUN_NOTES.append(f"LinkedIn job search stopped at {loc} ({str(e)[:60]}); "
+                                 f"{len(out)} postings read before that.")
+                return _linkedin_search_describe(out)
+            for c in cards:
+                if c["id"] in seen:
+                    continue
+                seen.add(c["id"])
+                job = {**c, "employer": c.pop("company", ""), "via": "Found on LinkedIn"}
+                if _linkedin_keep(job, tiers):
+                    out.append(job)
+            if len(cards) < 10:
+                break
+            time.sleep(random.uniform(1.0, 2.5))
+    return _linkedin_search_describe(out)
+
+
+def _linkedin_search_describe(jobs):
+    """The card has no description; the smart gate, experience and — outside
+    India — the no-sponsorship check need it. Newest candidates first."""
+    jobs.sort(key=lambda j: j.get("posted") or "", reverse=True)
+    for job in jobs[:LINKEDIN_SEARCH_DETAILS]:
+        try:
+            page = _bget(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job['id']}",
+                         headers=_HTML).text
+            m = re.search(r'show-more-less-html__markup[^>]*>(.*?)</div>', page, re.S)
+            job["description"] = _strip_html(m.group(1)) if m else ""
+        except Exception:
+            break                       # refused: keep the cards, stop asking
+        time.sleep(random.uniform(0.8, 1.6))
+    return jobs
+
+
 PORTAL_FETCHERS = {"ba_jobsuche": fetch_ba_jobsuche, "jobbank": fetch_jobbank,
-                   "jobtech": fetch_jobtech, "tyomarkkinatori": fetch_tyomarkkinatori}
+                   "jobtech": fetch_jobtech, "tyomarkkinatori": fetch_tyomarkkinatori,
+                   "linkedin_search": fetch_linkedin_search}
 
 
 def _norm_company(name):
     return re.sub(r"[^a-z0-9]", "", (name or "").lower())
 
 
+def _read_directly(r):
+    """A row whose own board we actually read. A `broken` row isn't (Walmart,
+    Zepto, Clio...), so a portal or LinkedIn posting is the only way to see
+    its roles — unless the row says another row covers it (VMware/Broadcom)."""
+    if (r.get("ats") or "") in PORTAL_FETCHERS:
+        return False
+    if (r.get("confidence") or "") == "broken":
+        return bool(re.search(r"covered by|folded into|hires through", r.get("notes") or "", re.I))
+    return True
+
+
 @lru_cache(maxsize=1)
 def _board_companies():
-    """Normalised names of companies with their own board in the CSV."""
+    """Normalised names of companies whose own board we read."""
     return tuple(n for n in (_norm_company(r["company"]) for r in load_companies()
-                             if (r.get("ats") or "") not in PORTAL_FETCHERS) if len(n) >= 4)
+                             if _read_directly(r)) if len(n) >= 4)
 
 
 # Portals carry many staffing agencies and IT-services firms, which the owner
@@ -4227,9 +4349,12 @@ def reject_reason(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
         regions &= {"india"}
         if not regions:
             return "says no visa sponsorship (needed outside India)"
-    if pay_tier is not None and pay_tier not in INDIA_PAY_TIERS and "india" in regions:
+    if (pay_tier is not None and pay_tier not in INDIA_PAY_TIERS and "india" in regions
+            and not (pay_tier == "lead" and _has_token(title.lower(), LEAD_LEVEL_TERMS))):
         regions.discard("india")
         if not regions:
+            if pay_tier == "lead":
+                return "India role below Lead/Staff/VP at a company that pays 50 LPA only from there"
             return f"India role at a {pay_tier or 'unrated'}-pay company (below the 50 LPA tier)"
     best = region_for(job["location"])
     job["region"] = best if best in regions else min(
@@ -4375,6 +4500,7 @@ STEP_UP_BY_TIER = {
 STEP_UP_BY_PAY = {
     "top": "Top-of-market pay band and a stronger engineering brand",
     "high": "Pays above typical Noida senior bands at a strong product company",
+    "lead": "Pays 50 LPA+ at Lead/Staff/VP level",
     "mid": "Established product company",
     "low": "Large employer",
 }
@@ -4445,25 +4571,26 @@ def _region_counts(items):
     return " · ".join(f"{REGION_LABELS.get(r, r)} {n}" for r, n in sorted(c.items(), key=lambda kv: order(kv[0])))
 
 
+STAR = "⭐"
+
+
 def _tag(m):
-    if m.get("referral"):
-        return "REFERRAL" + (f" ({m['referral_via']} group)" if m.get("referral_via") else "")
-    return "★ network" if m.get("network") else ""
+    """A star for a referral company or one in the referral network (owner,
+    2026-12-16: an emoji to catch the eye instead of the words)."""
+    return STAR if m.get("referral") or m.get("network") else ""
 
 
 def render_text(items):
     total = len(items)
     lines = [f"{total} new role{'s' if total != 1 else ''} — {_region_counts(items)}",
-             f"Resume: {Path(RESUME_FILE).name} · REFERRAL first, then match score", ""]
+             f"Resume: {Path(RESUME_FILE).name} · {STAR} referral / network, referrals first, then match score", ""]
+    # owner, 2026-12-16: no "AI boost" or "Step up" lines — score, skills, link
     for n, m in enumerate(items, 1):
-        tag = f"[{_tag(m)}] " if _tag(m) else ""
+        tag = f"{_tag(m)} " if _tag(m) else ""
         lines.append(f"{n}. {tag}{m['company']} — {m['title']}")
         lines.append(f"   {_meta_line(m)}")
         if m["why"]["skills"]:
             lines.append(f"   Core skills: {', '.join(m['why']['skills'])}")
-        if m["why"]["ai"]:
-            lines.append(f"   AI boost: {', '.join(m['why']['ai'])}")
-        lines.append(f"   Step up: {m['step_up']}")
         lines.append(f"   {m['url']}")
         lines.append("")
     return "\n".join(lines)
@@ -4494,15 +4621,14 @@ def render_html(items, boards, max_bytes=None, notes=()):
     total = len(items)
     parts = [f"<html><body><h2>{total} new role{'s' if total != 1 else ''}</h2>"
              f"<p>{esc(_region_counts(items))}<br>{datetime.now().strftime('%A %d %b, %H:%M')}"
-             f" · REFERRAL first, then match score · resume: {esc(Path(RESUME_FILE).name)}</p><ol>"]
+             f" · {STAR} referral / network, referrals first, then match score · resume: "
+             f"{esc(Path(RESUME_FILE).name)}</p><ol>"]
     size, left_out = len(parts[0]), 0
     for i, m in enumerate(items):
-        tag = f"<b>{esc(_tag(m))}</b> · " if _tag(m) else ""
+        tag = f"{_tag(m)} " if _tag(m) else ""
         skills = (f"<br>Core skills: {esc(', '.join(m['why']['skills']))}" if m["why"]["skills"] else "")
-        ai = f"<br>AI boost: {esc(', '.join(m['why']['ai']))}" if m["why"]["ai"] else ""
         item = (f'<li>{tag}<a href="{esc(m["url"], quote=True)}"><b>{esc(m["title"])}</b></a> — '
-                f'{esc(m["company"])}<br>{esc(_meta_line(m))}{skills}{ai}'
-                f'<br>Step up: {esc(m["step_up"])}<br><br></li>')
+                f'{esc(m["company"])}<br>{esc(_meta_line(m))}{skills}<br><br></li>')
         if max_bytes and size + len(item) > max_bytes:
             left_out = total - i
             break
@@ -4537,10 +4663,10 @@ def send_email(new_matches, boards=0, notes=()):
               f"{left_out} roles only in the full digest)")
         return
 
-    referrals = sum(1 for m in items if m.get("referral"))
+    starred = sum(1 for m in items if _tag(m))
     msg = EmailMessage()
     msg["Subject"] = (f"[Job alerts] {total} new role{'s' if total != 1 else ''}"
-                      + (f" — {referrals} REFERRAL" if referrals else "")
+                      + (f" — {STAR} {starred}" if starred else "")
                       + f" — {_region_counts(items)}")
     msg["From"], msg["To"] = SMTP_USER, EMAIL_TO
     msg.set_content(body)
@@ -4789,6 +4915,7 @@ def main():
     notes = error_notes(results, health)
     notes += check_health(results, health)
     notes += catchup_note(results, catchup)
+    notes += RUN_NOTES
     for n in notes:
         print(f"NOTE: {n}", flush=True)
 
