@@ -482,7 +482,7 @@ CATCHUP_MAX_DAYS = 30
 # add rows (and bump the mark) whenever a row's source changes.
 RECHECK_MARK = "__source_2026-12-16__"
 RECHECK = {"Kinaxis", "Co-operators", "Criteo", "Manulife", "Upgrade (acquired Uplift)",
-           "LayerZero Labs"}
+           "LayerZero Labs", "AlphaGrep"}
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -3355,6 +3355,10 @@ def fetch_icims(host):
         job["posted"] = d.get("datePosted")
         job["description"] = _strip_html(d.get("description", ""))
         job["location"] = _jsonld_location(d) or job["location"]
+    for job in out:
+        # some iCIMS skins (MSCI) put no place on the card; a blank location
+        # counts as unqualified remote, so say so instead
+        job["location"] = job["location"] or "Location unknown"
     return out
 
 
@@ -3402,6 +3406,161 @@ def fetch_ultipro(token):
             break
         if not _backfilling() and _older_than_cutoff(opps[-1].get("PostedDate")):
             break
+    return out
+
+
+# --- India product companies whose careers sites read a JSON feed --------- #
+# (found 2026-12-16 by logging each site's XHRs in a browser; all public, no
+# login, no bot check). Several sit on Darwinbox behind their own proxy.
+
+def _ddmmyyyy(ts):
+    """'08-10-2025 16:17:50' -> ISO (MakeMyTrip's Darwinbox timestamps)."""
+    m = re.match(r"(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?", ts or "")
+    if not m:
+        return None
+    d, mo, y, hh, mm = m.groups()
+    return f"{y}-{mo}-{d}T{hh or '00'}:{mm or '00'}:00+05:30"
+
+
+def _exp_line(lo, hi):
+    """'Experience: 4-7 years' for feeds that carry the range as fields, so
+    years_required() sees it in the description."""
+    if lo in (None, "") and hi in (None, ""):
+        return ""
+    return f"Experience: {lo}-{hi} years. " if hi not in (None, "") else f"Experience: {lo}+ years. "
+
+
+def fetch_makemytrip(_token=None):
+    """careers.makemytrip.com: /api/jobs lists every role (Darwinbox data);
+    /api/jobDetails?jobId= has the description, fetched for candidates."""
+    base = "https://careers.makemytrip.com"
+    data = _get(f"{base}/api/jobs").json()
+    out = []
+    for j in data.get("allJobs") or []:
+        if str(j.get("post_on_careers_page", 1)) != "1":
+            continue
+        title = j.get("job_title") or ""
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+        places = [re.sub(r"\s*\([^)]*\)\s*$", "", x) for x in j.get("location") or []]
+        out.append({
+            "id": j.get("job_id"), "title": title,
+            "location": _join_locations(places[0] if places else j.get("location_country") or "", places),
+            "url": f"{base}/opportunity/{j.get('job_id')}/{slug}",
+            "description": _exp_line(j.get("experience_from"), j.get("experience_to")),
+            "posted": _ddmmyyyy(j.get("job_created_timestamp")),
+        })
+    for job in out:
+        if _worth_details(job["title"], job["posted"]):
+            try:
+                d = _get(f"{base}/api/jobDetails", params={"jobId": job["id"]}).json().get("data") or {}
+                job["description"] += _strip_html(d.get("job_decription") or d.get("job_description") or "")
+            except Exception:
+                pass
+    return out
+
+
+def fetch_urbancompany(_token=None):
+    """careers.urbancompany.com reads its list from Urban Company's platform
+    gateway (POST getAllJobs); descriptions come with the list."""
+    data = _request("POST", "https://www.urbanclap.com/api/v2/platform-gateway/getAllJobs",
+                    json={}, headers={**BROWSER_UA, "Content-Type": "application/json"}).json()
+    return [{
+        "id": j.get("job_id"), "title": j.get("job_title") or "",
+        "location": _join_locations(j.get("location_city") or "",
+                                    [j.get("location")] if isinstance(j.get("location"), str) else
+                                    j.get("location") or []),
+        "url": f"https://careers.urbancompany.com/jobDetail?id={j.get('job_id')}",
+        "description": _strip_html(j.get("job_description") or ""),
+        "posted": None,
+    } for j in data.get("jobs") or []]
+
+
+def fetch_sharechat(_token=None):
+    """sharechat.com/careers: /api/careersList groups requisitions by team;
+    each opens on ShareChat's mynexthire board (base64 page state with the
+    requisition id). The list has no description, only the experience range."""
+    data = _bget("https://sharechat.com/api/careersList", params={"limit": 500}).json()
+    out = []
+    for team in ((data.get("data") or {}).get("careersList") or []):
+        for j in team.get("data") or []:
+            rid = j.get("requisitionId")
+            state = json.dumps({"pageType": "jd", "cvSource": "careers", "reqId": rid,
+                                "requester": {"id": "", "code": "", "name": ""}, "page": "careers",
+                                "bufilter": -1, "customFields": {}}, separators=(",", ":"))
+            places = j.get("officeLocationNames") or []
+            out.append({
+                "id": str(rid), "title": j.get("requisitionTitle") or j.get("designation") or "",
+                "location": _join_locations(places[0] if places else "India", places),
+                "url": "https://sharechat.mynexthire.com/employer/jobs?src=careers&p="
+                       + base64.b64encode(state.encode()).decode(),
+                "description": _exp_line(j.get("yrsOfExpMin"), j.get("yrsOfExpMax"))
+                               + _strip_html(j.get("jobDescription") or ""),
+                "posted": j.get("approvedDate") or j.get("createdDate"),
+                "_type": j.get("employmentType"),
+            })
+    # contract roles are out (ROLE_EXCLUDE "contract"); say so in the title
+    for job in out:
+        if (job.pop("_type", "") or "").lower() == "contract":
+            job["title"] += " (Contract)"
+    return out
+
+
+SPIRE2GROW_MAX = 1000
+
+
+def fetch_spire2grow(token):
+    """Spire2Grow career portals (Myntra: jobs.myntra.com, a Flutter app).
+    token = "WORKSPACE-ID portal.host". The portal's own search call:
+    GET io.spire2grow.com/ies/v1/p/requisition/_search with a workspaceId
+    header, newest first; job pages are https://<host>/jobs/<displayId>."""
+    ws, host = token.split()
+    out, page = [], 1
+    while len(out) < SPIRE2GROW_MAX:
+        d = _bget("https://io.spire2grow.com/ies/v1/p/requisition/_search",
+                  params={"page": page, "size": 100, "selectedSortOrder": "desc",
+                          "selectedSortField": "postedOn"},
+                  headers={"workspaceId": ws}).json()
+        items = d.get("entities") or []
+        for j in items:
+            exp = j.get("requiredExperienceInMonths") or {}
+            lo, hi = exp.get("from"), exp.get("to")
+            places = [x.get("fqLocationName") or x.get("city") or "" for x in j.get("jobLocation") or []]
+            out.append({
+                "id": j.get("displayId") or j.get("id"), "title": j.get("jobTitle") or "",
+                "location": _join_locations(places[0] if places else "", places),
+                "url": f"https://{host}/jobs/{j.get('displayId') or j.get('id')}",
+                "description": _exp_line(lo // 12 if isinstance(lo, int) else None,
+                                         hi // 12 if isinstance(hi, int) else None)
+                               + _strip_html(j.get("jobDescription") or ""),
+                "posted": (j.get("jobPosting") or {}).get("startDate") or j.get("createdOn"),
+            })
+        page += 1
+        if not items or len(out) >= (d.get("total") or 0):
+            break
+    return out
+
+
+def fetch_juspay(_token=None):
+    """Juspay's openings: joinus.juspay.in/api/careerJobOpening (the feed
+    behind juspay.io/careers). opening_status false = closed; job_type
+    "Intern" = internship. No posting date."""
+    data = _get("https://joinus.juspay.in/api/careerJobOpening", params={"limit": 1000}).json()
+    out = []
+    for j in data.get("allJobs") or []:
+        if not j.get("opening_status"):
+            continue
+        title = j.get("job_title") or ""
+        if (j.get("job_type") or "").lower() == "intern":
+            title += " (Intern)"
+        loc = j.get("job_location") or ""
+        out.append({
+            "id": j.get("job_id"), "title": title,
+            "location": loc if j.get("is_global") or "india" in loc.lower() else f"{loc}, India",
+            "url": f"https://joinus.juspay.in/?jobId={j.get('job_id')}",
+            "description": _exp_line(j.get("experience_year"), None)
+                           + _strip_html(j.get("job_description_career") or ""),
+            "posted": None,
+        })
     return out
 
 
@@ -3535,6 +3694,7 @@ ATS_FETCHERS = {
     "phenom": fetch_phenom, "revolut_people": fetch_revolut_people,
     **PORTAL_FETCHERS, "attrax": fetch_attrax, "sitemap_jobs": fetch_sitemap_jobs,
     "successfactors": fetch_successfactors, "icims": fetch_icims, "ultipro": fetch_ultipro,
+    "spire2grow": fetch_spire2grow,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
@@ -3547,7 +3707,9 @@ CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "sea": fetch_sea, "bending_spoons": fetch_bending_spoons,
                    "deutschebank": fetch_deutschebank, "deriv": fetch_deriv,
                    "emirates": fetch_emirates, "deel_careers": fetch_deel_careers,
-                   "bytedance": fetch_bytedance}
+                   "bytedance": fetch_bytedance, "makemytrip": fetch_makemytrip,
+                   "urbancompany": fetch_urbancompany, "sharechat": fetch_sharechat,
+                   "juspay": fetch_juspay}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
