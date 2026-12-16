@@ -1,5 +1,5 @@
 company,tier,region,careers_url,ats,token,pay_tier,confidence,notes
-AlphaGrep,0-quant,India,https://www.alpha-grep.com/careers/,detect,alphagrep,top,verify,domain unverified
+AlphaGrep,0-quant,India,https://job-boards.greenhouse.io/alphagrepsecurities,greenhouse,alphagrepsecurities,top,ok,"2026-12-16: detect token alphagrep found nothing for months; its board is Greenhouse alphagrepsecurities (14 postings, Bengaluru/Gandhinagar) | domain unverified"
 Citadel Securities,0-quant,India/Global,https://www.citadelsecurities.com/careers/open-opportunities/,custom,www.citadelsecurities.com,top,broken,Re-checked 2026-10-25: answers 403 to GitHub Actions (datacenter) IPs by policy; works from a home connection - check manually or run fetch_citadel locally
 CoinSwitch,0-quant,India,https://coinswitch.co/in/careers,custom,coinswitch,mid,broken,Re-checked 2026-10-25: coinswitch.co/in/careers returns 404 - no public listing
 Graviton Research Capital,0-quant,India,https://boards.greenhouse.io/gravitonresearchcapital,greenhouse,gravitonresearchcapital,top,ok,Verified 2026-10-06 (19 postings; 14 in India/Canada/EU)
@@ -757,3 +757,41 @@ Avigilon (Motorola Solutions),4-canada,Canada,https://motorolasolutions.wd5.mywo
 Turo,4-canada,Canada,https://turo.wd12.myworkdayjobs.com/Turo_careers,workday,turo,high,verify,"Canada expansion 2026-11-27 (Vancouver/Calgary/Montreal/Quebec agent): Montreal; None Canada postings of None; Workday URL from careers-page links, not API-verified"
 EXFO,4-canada,Canada,https://exfo.wd10.myworkdayjobs.com/en-US/EXFO_Careers,workday,exfo,mid,verify,"Canada expansion 2026-11-27 (Vancouver/Calgary/Montreal/Quebec agent): Quebec City; None Canada postings of None; Workday URL from careers-page links, not API-verified"
 Akinox,4-canada,Canada,,bamboohr,akinox,mid,ok,Canada expansion 2026-11-27 (Vancouver/Calgary/Montreal/Quebec agent): Montreal; 3 Canada postings of 3
+Netskope,1-india-global,India/EU/Canada,https://job-boards.greenhouse.io/netskope,greenhouse,netskope,high,ok,"Added 2026-12-16: 135 postings verified from CI (15 India incl. Staff Engineer, Full-Stack UI)"
+JioStar (JioHotstar),1-india-global,India,https://jiostar.wd102.myworkdayjobs.com/JioStar,workday,jiostar,top,ok,Added 2026-12-16: careers.hotstar.com redirects here; 100+ India postings verified from CI incl. Staff/Senior SDE Web & Fullstack (Bengaluru). Workday bot check applies
+Disney,global,India/EU/APAC/Canada,https://join.disneycareers.com/global/en,phenom,join.disneycareers.com/global/en,high,ok,Added 2026-12-16: Phenom; 599 postings read (cap) incl. 52 India (Bangalore product engineering)
+Warner Bros. Discovery,global,India/EU/Canada,https://careers.wbd.com/global/en,phenom,careers.wbd.com/global/en,high,ok,"Added 2026-12-16: Phenom; 150 postings verified (Hyderabad/Pune, London UI roles)"
+Target,1-india-global,India,https://target.wd5.myworkdayjobs.com/targetcareers,workday,target,high,verify,Added 2026-12-16: Target in India (Bengaluru GCC) hires through this Workday site; bot check refused it from CI on the first try - catch-up reads it when it answers. Pay is borderline for the 50 LPA bar (Lead/Principal levels clear it)
+LSEG,global,India/EU,https://lseg.wd3.myworkdayjobs.com/Careers,workday,lseg,mid,verify,Added 2026-12-16: Workday (from lseg.com/careers); bot check refused it from CI on the first try. Bengaluru tech centre + London
+Nasdaq,global,India/Canada/EU,https://job-boards.greenhouse.io/nasdaq,greenhouse,nasdaq,mid,ok,"Added 2026-12-16: 136 postings verified from CI (16 India, 17 Canada)"
+MSCI,global,India/EU/APAC,https://careers.msci.com/,icims,globalcareers-msci.icims.com,mid,ok,Added 2026-12-16: classic iCIMS (non-US board); 76 postings verified from CI
+Qube Research & Technologies,0-quant,EU/APAC/India,https://job-boards.greenhouse.io/quberesearchandtechnologies,greenhouse,quberesearchandtechnologies,top,ok,"Added 2026-12-16: QRT; 210 postings verified from CI (London, Paris, Singapore, Mumbai)"
+XTX Markets,0-quant,EU/APAC,https://job-boards.greenhouse.io/xtxmarketstechnologies,greenhouse,xtxmarketstechnologies,top,ok,"Added 2026-12-16: 9 postings verified from CI (London, Singapore)"
+Man Group,0-quant,EU,https://job-boards.eu.greenhouse.io/mangroup,greenhouse,mangroup,top,ok,Added 2026-12-16: 50 postings verified from CI (London; Sofia roles are outside the target regions)
+Checkout.com,7-premium,EU/UAE/APAC,https://jobs.ashbyhq.com/checkout.com,ashby,checkout.com,top,ok,Added 2026-12-16: 155 postings verified from CI incl. Front end Engineer (London)
+Intercom,7-premium,EU,https://job-boards.greenhouse.io/intercom,greenhouse,intercom,top,ok,"Added 2026-12-16: Intercom/Fin; 151 postings verified from CI (Dublin, London, Berlin)"
+Airtable,global,EU,https://job-boards.greenhouse.io/airtable,greenhouse,airtable,top,ok,Added 2026-12-16: 11 postings verified from CI (mostly US; London)
+Retool,global,EU,https://retool.com/careers,gem,retool,top,ok,Added 2026-12-16: Gem board; 27 postings verified from CI (mostly SF; London)
+Squarespace,global,EU,https://job-boards.greenhouse.io/squarespace,greenhouse,squarespace,high,ok,"Added 2026-12-16: 24 postings verified from CI (NYC, Dublin)"
+GoCardless,5-eu,EU,https://boards.greenhouse.io/gocardless,greenhouse,gocardless,high,ok,"Added 2026-12-16: 26 postings verified from CI (London, Lisbon)"
+Ocado Technology,5-eu,EU,https://careers.ocadogroup.com/,greenhouse,ocadogroup,high,ok,"Added 2026-12-16: 57 postings verified from CI (Hatfield/London, Barcelona)"
+Qonto,5-eu,EU,https://jobs.ashbyhq.com/qonto,ashby,qonto,high,ok,"Added 2026-12-16: 59 postings verified from CI (Paris, Berlin, Barcelona)"
+Pennylane,5-eu,EU,https://jobs.ashbyhq.com/pennylane,ashby,pennylane,high,ok,"Added 2026-12-16: 211 postings verified from CI (Paris, remote France; Senior Fullstack roles)"
+Dataiku,5-eu,EU/Remote,https://job-boards.greenhouse.io/dataiku,greenhouse,dataiku,high,ok,"Added 2026-12-16: 31 postings verified from CI (Fullstack, remote Europe)"
+Contentsquare,5-eu,EU/APAC,https://jobs.lever.co/contentsquare,lever,contentsquare,high,ok,Added 2026-12-16: 21 postings verified from CI
+Wayflyer,5-eu,EU/Remote,https://jobs.ashbyhq.com/wayflyer,ashby,wayflyer,high,ok,Added 2026-12-16: 14 postings verified from CI incl. Frontend and Full Stack Software Engineer (remote Europe)
+bunq,3-netherlands,Netherlands/EU,https://careers.bunq.com/,recruitee,bunq,mid,ok,Added 2026-12-16: Recruitee; 20 postings verified from CI (Amsterdam)
+Culture Amp,global,APAC,https://boards.greenhouse.io/cultureamp,greenhouse,cultureamp,high,ok,Added 2026-12-16: 19 postings verified from CI (Melbourne)
+Linktree,global,APAC,https://linktr.ee/about/careers,gem,linktree,high,ok,Added 2026-12-16: Gem board; 20 postings verified from CI incl. Senior Full Stack Engineer (Melbourne / remote Australia)
+Innovaccer,2-india-startup,India,https://apply.workable.com/innovaccer-analytics/,workable,innovaccer-analytics,high,verify,Added 2026-12-16: innovaccer.com/careers/jobs links Workable account innovaccer-analytics (Noida HQ)
+MakeMyTrip,2-india-startup,India,https://careers.makemytrip.com/,custom,makemytrip,high,verify,"Added 2026-12-16: fetch_makemytrip - careers.makemytrip.com/api/jobs (57 roles incl. Senior SWE Frontend, Bengaluru); Gurugram HQ"
+Urban Company,2-india-startup,India,https://careers.urbancompany.com/,custom,urbancompany,high,verify,"Added 2026-12-16: fetch_urbancompany - platform-gateway getAllJobs (10 roles on 2026-12-16, none tech)"
+ShareChat,2-india-startup,India,https://sharechat.com/careers,custom,sharechat,high,verify,Added 2026-12-16: fetch_sharechat - sharechat.com/api/careersList; jobs open on sharechat.mynexthire.com
+Myntra,2-india-startup,India,https://jobs.myntra.com/home,spire2grow,MYNTRA-93as3 jobs.myntra.com,high,verify,Added 2026-12-16: Spire2Grow portal (Flutter); search API with workspaceId header - 58 roles
+Juspay,2-india-startup,India,https://juspay.io/careers,custom,juspay,high,verify,"Added 2026-12-16: fetch_juspay - joinus.juspay.in/api/careerJobOpening (104 roles incl. SDE Frontend, Bengaluru/Mumbai)"
+Millennium,0-quant,India/EU,https://www.mlp.com/careers/,custom,,top,broken,Added 2026-12-16: Eightfold PCSX at career.mlp.com answers 403 to CI requests - not bypassed
+G-Research,0-quant,EU,https://www.gresearch.com/join-us/vacancies/,custom,,top,broken,Added 2026-12-16: vacancies page lists no ATS link or feed in its HTML; check in a browser's XHR log
+Two Sigma,0-quant,EU,https://careers.twosigma.com/,custom,,top,broken,Added 2026-12-16: careers.twosigma.com has no ATS link or feed in its HTML; check in a browser's XHR log
+Starling Bank,5-eu,EU,https://www.starlingbank.com/careers/,custom,,high,broken,Added 2026-12-16: no ATS link or feed in the careers page HTML
+Skyscanner,5-eu,EU,https://www.skyscanner.net/jobs,custom,,high,broken,Added 2026-12-16: jobs page answers 403 to non-browser clients - not bypassed
+Rokt,global,APAC/EU,https://www.rokt.com/careers,custom,,top,broken,Added 2026-12-16: careers page 404s from CI; no board token found
