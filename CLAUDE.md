@@ -297,7 +297,9 @@ Single-file Python + a CSV of targets. Keep it that way.
   Checkout.com (Ashby `checkout.com`), Intercom, GoCardless, Ocado, Qonto,
   Pennylane, Dataiku, Contentsquare, Wayflyer, bunq, Squarespace, Airtable,
   Retool, Culture Amp, Linktree. AlphaGrep's real board is Greenhouse
-  `alphagrepsecurities`. No public feed (rows `broken`, reason in notes):
+  `alphagrepsecurities`. ServiceNow's SmartRecruiters board had emptied (2
+  postings); it now reads careers.servicenow.com's Indeed-style XML feed
+  (`ats=jobs_xml`, token = feed URL; 1,003 postings). No public feed (rows `broken`, reason in notes):
   Millennium (403 to CI), G-Research, Two Sigma, Starling, Skyscanner,
   Rokt. Dropped after checking: Lowe's (Phenom list is US stores), Gemini
   (US-only Greenhouse board), "Maven" on Ashby (a course marketplace).
