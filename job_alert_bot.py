@@ -137,6 +137,11 @@ ROLE_EXCLUDE = [
     "rtl", "asic", "vlsi", "fpga", "silicon", "physical design", "dft", "analog",
     "mixed signal", "wafer", "lithography", "etch", "fab", "front end planning",
     "front-end integration", "front-end design engineer",
+    # a grocery or pharmacy "front end" is the checkout lanes (Loblaw's
+    # careers sitemap, 2026-12-16: hundreds of "Front End Clerk/Supervisor"
+    # roles used up the page-call budget before the software roles)
+    "clerk", "cashier", "cashiers", "part time", "part-time", "store manager",
+    "department manager", "front end supervisor", "front end manager",
     # below your level (5+ yrs) — keeps new-grad/entry pipelines out of the digest
     "new grad", "new graduate", "graduate", "university grad", "campus",
     "trainee", "junior", "entry level", "entry-level", "graduate program",
@@ -470,6 +475,14 @@ CHECKED_MARK = "__checked_2026-10-26__"
 # months would otherwise flood the digest with roles long filled. Roles
 # already alerted stay deduped by seen_jobs.json.
 CATCHUP_MAX_DAYS = 30
+# Rows that just got a fetcher or moved to a new source were marked checked
+# while they returned nothing (a "custom" row with no fetcher still counts as
+# checked), so they would never show the roles already open. Each name here
+# gets one first check — every open matching role, any age — under the mark;
+# add rows (and bump the mark) whenever a row's source changes.
+RECHECK_MARK = "__source_2026-12-16__"
+RECHECK = {"Kinaxis", "Co-operators", "Criteo", "Manulife", "Upgrade (acquired Uplift)",
+           "LayerZero Labs"}
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -4497,17 +4510,32 @@ def fetch_all(companies, known, health=None, catchup=None):
     return results
 
 
-def error_notes(results):
+def _days_down(name, health, today=None):
+    """' (blocked 9 days)' when a board's last good read is older than
+    MAX_AGE_DAYS, so a chronic block stands out from a one-run blip."""
+    last = ((health or {}).get(name) or {}).get("ok_at")
+    if not last:
+        return " (never read yet)" if health is not None else ""
+    today = datetime.fromisoformat(today).date() if today else datetime.now(timezone.utc).date()
+    gap = (today - datetime.fromisoformat(last).date()).days
+    return f" (blocked {gap} days)" if gap > MAX_AGE_DAYS else ""
+
+
+def error_notes(results, health=None):
     """Email notes for boards that errored. Workday 429s collapse into one
-    line: 36 "Couldn't check" lines for a single cause buried the digest."""
+    line: 36 "Couldn't check" lines for a single cause buried the digest.
+    With `health`, chronically blocked boards show how long they've been
+    down; their missed roles are caught up once they answer."""
     notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
              for row, _, err in results
              if err and not _workday_rate_limited(err) and not _workday_challenged(err)
              and not isinstance(err, WorkdayDeferred)]
-    checked = [row["company"] for row, _, err in results if err and _workday_challenged(err)]
+    checked = [row["company"] + _days_down(row["company"], health)
+               for row, _, err in results if err and _workday_challenged(err)]
     if checked:
         notes.append(f"Workday's Cloudflare bot check refused these — not a rate limit; the bot "
-                     f"doesn't try to get past it ({len(checked)}): {', '.join(checked)}.")
+                     f"doesn't try to get past it, and reads every role they posted meanwhile "
+                     f"once they answer again ({len(checked)}): {', '.join(checked)}.")
     later = [row["company"] for row, _, err in results if isinstance(err, WorkdayDeferred)]
     if later:
         notes.append(f"Workday boards not reached this run — they go first next run "
@@ -4556,13 +4584,14 @@ def main():
     # once it has been checked under the current CHECKED_MARK; bumping the mark
     # re-backfills every board once (done when the matching rules changed).
     known = {k.rsplit(":", 1)[0] for k in seen if k.endswith(":" + CHECKED_MARK)}
+    known -= {c for c in RECHECK if f"{c}:{RECHECK_MARK}" not in seen}
     health = load_health()
     # read before check_health() moves ok_at to today
     catchup = catchup_windows(companies, known, health)
     results = fetch_all(companies, known, health, catchup)
     # A source that errors is named in the email, so a broken fetcher is
     # noticed instead of silently shrinking the digest.
-    notes = error_notes(results)
+    notes = error_notes(results, health)
     notes += check_health(results, health)
     notes += catchup_note(results, catchup)
     for n in notes:
@@ -4574,6 +4603,8 @@ def main():
         pay = (row.get("pay_tier") or "").strip().lower()
         if not err:
             seen.add(f"{row['company']}:{CHECKED_MARK}")
+            if row["company"] in RECHECK:
+                seen.add(f"{row['company']}:{RECHECK_MARK}")
         for j in jobs:
             if "via" in j and portal_skip(j):
                 continue

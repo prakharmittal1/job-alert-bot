@@ -386,6 +386,8 @@ def catchup_cases():
             ("catch-up: detail calls cover the gap", wide_details and not_backfill),
             ("catch-up: 8-day-old role passes a 10-day window",
              bot.is_fresh({"posted": old}, 10) and not bot.is_fresh({"posted": old})),
+            ("catch-up: chronic block shows its age", bot._days_down("TD Bank", health, today="2026-12-16") == " (blocked 9 days)"
+             and bot._days_down("Fine", health, today="2026-12-16") == ""),
             ("catch-up: note names only boards that came back",
              len(note) == 1 and "TD Bank (10 days)" in note[0] and "Spotify" not in note[0])]
 
