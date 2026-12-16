@@ -28,13 +28,15 @@ for u in T.get("urls", []):
         show(**u)
 
 rows = {r["company"]: r for r in csv.DictReader(open("career-pages.csv"))}
+b._DETAIL.max_age = T.get("window")
 for item in T.get("rows", []):
     row = dict(rows[item]) if isinstance(item, str) else {**rows.get(item.get("company"), {}), **item}
     t0 = time.time()
     try:
         jobs = b.fetch_for_row(row)
         print(f"\n=== ROW {row['company']} [{row.get('ats')}:{row.get('token')}] -> {len(jobs)} postings ({time.time()-t0:.0f}s)")
-        for j in jobs[:4]:
+        show_jobs = jobs[:4] + [j for j in jobs if re.search(T.get("hl","^$"), j["title"], re.I)][:12]
+        for j in show_jobs:
             print(f"   - {j['title'][:70]} | {str(j['location'])[:60]} | {j.get('posted')} | {j['url'][:90]} | desc {len(j.get('description') or '')}")
     except Exception as e:
         print(f"\n=== ROW {row['company']} -> ERROR {e!r}"[:500])

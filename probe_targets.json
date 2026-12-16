@@ -1,15 +1,17 @@
 {
- "urls": [
-  {"url": "https://careers.td.com/wp-json/cws/v1", "n": 3000},
-  {"url": "https://api.lifeatspotify.com/wp-json/animal/v1/job/search", "n": 400},
-  {"url": "https://careers.loblaw.ca/meat-clerk-part-time-day/job/R2000719901", "grep": "\"@type\"\\s*:\\s*\"JobPosting\"|datePosted\"\\s*:\\s*\"[^\"]+|phApp|talentbrew|eightfold|jibe|avature", "n": 300}
+ "window": 30,
+ "hl": "software|developer|front|full.?stack|engineer|digital",
+ "urls": [],
+ "rows": [
+  "Shopify",
+  {"company": "Framer", "ats": "sitemap_jobs", "token": "https://www.framer.com/sitemap.xml /careers/"},
+  {"company": "Upgrade (acquired Uplift)", "ats": "ashby", "token": "upgrade"},
+  {"company": "LayerZero Labs", "ats": "ashby", "token": "layerzerolabs"},
+  {"company": "Criteo", "ats": "sitemap_jobs", "token": "https://careers.criteo.com/en/jobs/sitemap.xml /en/jobs/"},
+  {"company": "Shoppers Drug Mart / Loblaw", "ats": "sitemap_jobs", "token": "https://careers.loblaw.ca/sitemap.xml /job/"},
+  {"company": "Kinaxis", "ats": "icims", "token": "careers-kinaxis.icims.com"},
+  {"company": "Co-operators", "ats": "ultipro", "token": "COO5000COOP/163383cc-cbae-4201-956e-c5e437bbfeb3"},
+  "Automattic"
  ],
- "rows": [],
- "py": [
-  "t=S.get('https://www.shopify.com/careers',headers=b.BROWSER_UA).text\nfor m in re.finditer(r'<script[^>]*type=\"application/json\"[^>]*>',t):\n  print('SCRIPT at',m.start(),repr(t[m.start():m.start()+700]))\nfor m in re.finditer('\"roles\"',t):\n  print('ROLES at',m.start(),repr(t[m.start()-300:m.start()+900]))",
-  "t=S.get('https://www.upgrade.com/careers/',headers=b.BROWSER_UA).text\nprint(sorted(set(re.findall(r'https://[a-z.]*ashbyhq\\.com[^\"\\' <]*',t))))",
-  "t=S.get('https://cursor.com/careers',headers=b.BROWSER_UA).text\nfor w in ['Engineer','engineer','job','Job','posting','ashby','greenhouse','api/','careers/']:\n  print(w,t.count(w))\ni=t.find('Engineer')\nprint(repr(t[i-600:i+600]))\nprint(sorted(set(re.findall(r'/_next/static/chunks/[^\"]+\\.js',t)))[:40])",
-  "t=S.get('https://www.lifeatspotify.com/jobs',headers=b.BROWSER_UA).text\nprint(sorted(set(re.findall(r'/_next/static/[^\"]+\\.js',t)))[:30])\nprint(re.findall(r'\"buildId\":\"[^\"]+\"',t))\nprint(repr(t[-1500:]))",
-  "t=S.get('https://careers.criteo.com/en/jobs/',headers=b.BROWSER_UA).text\nprint('ids in page', len(set(re.findall(r'\\\\\"id\\\\\":\\\\\"(r\\d+)\\\\\"',t))), 'sitemap', len(re.findall('<loc>',S.get('https://careers.criteo.com/en/jobs/sitemap.xml',headers=b.BROWSER_UA).text)))\nj=S.get('https://careers.criteo.com/en/jobs/r21002/finance-operations-associate/',headers=b.BROWSER_UA)\nprint(j.status_code, len(j.text), re.findall(r'\"@type\"\\s*:\\s*\"JobPosting\"|datePosted\"\\s*:\\s*\"[^\"]+',j.text)[:3])"
- ]
+ "py": []
 }
