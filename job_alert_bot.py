@@ -4122,11 +4122,34 @@ LEVEL_TOKENS = ["senior", "sr", "sr.", "staff", "lead", "ii", "iii", "iv", "2", 
                 "mts", "smts", "expert", "principal"]
 
 
+US_STATES = (
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
+    "delaware", "florida", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas",
+    "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota",
+    "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire",
+    "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio",
+    "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota",
+    "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia",
+    "wisconsin", "wyoming", "district of columbia")
+# A US town that shares a name with a target city — Disney's "Bristol, CT,
+# USA", "Dublin, OH, USA", "Bristol, Connecticut, United States of America"
+# (2026-12-16) — was filed as the UK or Ireland. Drop "<town>, <state>" and
+# "<town>, <XX>, USA" before matching. Two-letter codes count only with an
+# explicit USA after them: IN, DE and CA are also India, Germany and Canada.
+_US_PLACE_RE = re.compile(
+    r"[^;,·|/]+,\s*(?:(?:" + "|".join(US_STATES) + r")\b|[a-z]{2}\s*,\s*"
+    r"(?:usa|us|u\.s\.a?\.?|united states(?: of america)?)\b)")
+
+
+def _drop_us_places(loc):
+    return _US_PLACE_RE.sub(" usa ", loc)
+
+
 def eligible_regions(location, title=""):
     """Eligible regions a location string names: any of REGION_KEYWORDS, or
     "remote" for remote / umbrella areas (Europe, EMEA, DACH, Nordics, North
     America) that name no ineligible place. Empty set = not eligible."""
-    loc = (location or "").lower()
+    loc = _drop_us_places((location or "").lower())
     found = {r for r, kws in REGION_KEYWORDS.items() if _has_token(loc, kws)}
     if found:                         # a named eligible place always wins
         return found
@@ -4218,7 +4241,7 @@ def matches(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
 
 def region_for(location):
     # Longest matching place name wins: "London, Ontario" beats "london".
-    loc = (location or "").lower()
+    loc = _drop_us_places((location or "").lower())
     best, best_len = None, 0
     for region, kws in REGION_KEYWORDS.items():
         for kw in kws:
