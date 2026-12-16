@@ -491,6 +491,10 @@ def source_fix_cases():
             ("workday tenant: plain unchanged", bot._workday_tenant("td.wd3.myworkdayjobs.com") == "td"),
             ("phenom: standardised location read", loc == "Toronto, Ontario, Canada"),
             ("phenom: standardised location is eligible", bool(bot.eligible_regions(loc))),
+            ("phenom: object multi_location read as a place", bot._phenom_location(
+                {"multi_location": [{"country": "Canada", "cityStateCountry": "Toronto, Ontario, Canada",
+                                     "locationName": "Toronto, Canada"}], "cityStateCountry": ""})
+                == "Toronto, Ontario, Canada"),
             ("phenom: usual fields still read", bot._phenom_location(
                 {"multi_location": ["Bengaluru, Karnataka, India"], "cityStateCountry": "Bengaluru, Karnataka, India"})
                 == "Bengaluru, Karnataka, India")]

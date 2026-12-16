@@ -2829,8 +2829,16 @@ def _phenom_location(j):
             q = x.get("standardisedMapQueryLocation") or ", ".join(filter(None, (
                 x.get("standardisedCity"), x.get("standardisedState"), x.get("standardisedCountry"))))
             std.append(re.sub(r",\s*", ", ", q or ""))
-    return _join_locations(j.get("multi_location") or [],
-                           j.get("cityStateCountry") or j.get("location"), std)
+    def place(x):
+        # eBay and Manulife now send multi_location entries as objects
+        # ({"cityStateCountry": "Toronto, Ontario, Canada", ...}); printed
+        # as-is they put a raw dict in the email's location line
+        if isinstance(x, dict):
+            return (x.get("cityStateCountry") or x.get("locationName") or ", ".join(
+                filter(None, (x.get("city"), x.get("state"), x.get("country"))))) or ""
+        return x or ""
+    multi = [place(x) for x in j.get("multi_location") or []]
+    return _join_locations(multi, place(j.get("cityStateCountry") or j.get("location")), std)
 
 
 def fetch_phenom(token):

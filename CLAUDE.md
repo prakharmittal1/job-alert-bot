@@ -119,6 +119,22 @@ Single-file Python + a CSV of targets. Keep it that way.
   its widget has no `location_str`; city/country/`locations` are the fields). `REMOTE_ANYWHERE` words pass only when nothing in
   `LOCATION_EXCLUDE` hits ("Anywhere in the United States" is US). Owner is
   **not US work-authorised**.
+- **Catch-up after an outage (2026-12-16).** A board that was blocked
+  (Workday bot check), erroring, or silently returning 0 used to lose every
+  role posted while it was down — MAX_AGE_DAYS is 3, and TD Bank was refused
+  for 9 days. `catchup_windows()` (read from source_health.json before
+  `check_health` moves ok_at; `nonzero_at` when `zero_since` is set) gives a
+  returning board a window of days-since-last-good-read + 1, capped at
+  `CATCHUP_MAX_DAYS` (30). It flows through `_DETAIL.max_age`: detail calls,
+  `_cutoff()` (newest-first paging goes back as far) and `matches()`.
+  `_backfilling()` (window ≥ BACKFILL_DAYS) is what used to be "max_age is
+  not None". The email names boards that came back ("Back after an
+  outage…") and the bot-check note shows "(blocked N days)". This is how
+  "check everything that's blocked" is met without getting past a block.
+- `RECHECK` / `RECHECK_MARK`: rows that got a fetcher or a new source were
+  already marked checked (a `custom` row with no fetcher returns [] without
+  error, so it is marked), so they get one first check under the mark. Add
+  the row and bump the mark whenever a row's source changes.
 - First check of a company (no `"<Company>:<CHECKED_MARK>"` key in
   seen_jobs.json; the mark is `__checked_2026-10-26__` — bumping it
   re-backfills every board once, done when the rules changed): its matches
@@ -194,6 +210,30 @@ Single-file Python + a CSV of targets. Keep it that way.
   landing mid-run used to lose the run's alert history. Checkout uses
   `ref: github.ref_name` (the branch tip) — the default, the triggering SHA,
   made a run queued behind another start from stale seen_jobs.json.
+- New fetchers (2026-12-16): `fetch_icims(host)` (classic iCIMS iframe
+  search `?ss=1&in_iframe=1&pr=N` + JSON-LD job pages; Kinaxis),
+  `fetch_ultipro("TENANT/board-guid")` (UKG Pro LoadSearchResults POST;
+  Co-operators). `fetch_sitemap_jobs` follows a sitemap index, keys by an
+  id-like path segment (Criteo `/en/jobs/r21002/<slug>/`, Loblaw
+  `/<slug>/job/R2000719901` — upper-cased to match Workday req ids), uses
+  lastmod to skip stale roles before any page call, reads JSON-LD, and caps
+  page calls at `SITEMAP_DETAILS_MAX`. Grocery "front end" titles (clerk,
+  cashier, part time, department manager) are in ROLE_EXCLUDE: Loblaw's
+  store roles ate the page budget. Shopify's list moved into `<script
+  id="rmx-data">` JSON (Dec 2026); the turbo-stream parser is the fallback.
+  `boards-api.eu.greenhouse.io` stopped resolving: a board missing from the
+  US API now errors as "not found (404)" instead of a DNS error.
+- Workday rows moved to another front on 2026-12-16: Manulife (Phenom
+  careers.manulife.com), Criteo (careers.criteo.com sitemap). TELUS Health
+  is covered by the TELUS SuccessFactors row, Loblaw Digital by the
+  careers.loblaw.ca row. Checked and found Workday-only: TD (careers.td.com
+  search goes to Workday), CAE, BrowserStack; Sun Life (DataDome) and
+  Moneris (Cloudflare) wall their careers pages — those rely on catch-up.
+- Probing live sites: the sandbox and the Mac's shell can't reach job
+  boards. Push a `probe/*` branch with a `probe.yml` workflow (push trigger,
+  no secrets, contents: read) and a `probe.py` that GETs URLs / runs
+  `fetch_for_row` / `dry_run` on a subset; read it with `gh run view --log`.
+  Never merge the probe files into main.
 - Fallback sources when there's no ATS API (2026-10-25): page-embedded data
   (`fetch_deel_careers` reads deel.com/careers' Next.js payload), Attrax
   server-rendered tiles (`fetch_attrax`, Wise), Radancy (NetApp uses `<h3>`),
@@ -248,6 +288,9 @@ Single-file Python + a CSV of targets. Keep it that way.
   Revolut People job pages sit behind a Cloudflare check headless Chrome can't
   pass; the API is open. Anghami (Zenats, ~4 roles) and Emaar were skipped. LinkedIn's own row
   may get 429/999 from CI IPs; that shows up in the email footer.
+- Closed, not blocked (2026-12-16): Cursor ("No open positions", now Grok
+  Build), xAI (careers redirect to SpaceX), Automattic (no board), Spotify
+  (0 positions on lifeatspotify.com too — a pause; row kept).
 - Scraped-HTML fetchers (Zalando, D. E. Shaw, Citadel, Optiver, SAP, Shopify)
   break on a redesign; they raise or return 0, and the footer names them.
 - `fetch_jobs_xml()` handles Indeed-style `<source><job>` feeds (Nutanix) —
