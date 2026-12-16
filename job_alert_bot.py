@@ -462,6 +462,14 @@ BACKFILL_DAYS = 10_000   # i.e. no age limit — the board still lists the role
 # titles, NVIDIA beyond its first 600, DoorDash Canada/India) get alerted.
 # Roles already alerted stay deduped by their own keys.
 CHECKED_MARK = "__checked_2026-10-26__"
+# A board that was blocked or broken (Workday's bot check, an error, a parser
+# that silently returned 0) misses every role posted while it was down: once
+# it answers again, MAX_AGE_DAYS alone would show only the last 3 days. So a
+# returning board is judged over the whole gap since its last good read
+# (source_health.json ok_at / nonzero_at) — capped, since a board down for
+# months would otherwise flood the digest with roles long filled. Roles
+# already alerted stay deduped by seen_jobs.json.
+CATCHUP_MAX_DAYS = 30
 
 # --- Experience band ------------------------------------------------------- #
 # 3-7 years is the *ideal* overlap, not a hard requirement: a role that overlaps
@@ -1006,6 +1014,17 @@ def _post(url, payload):
 _DETAIL = threading.local()     # per fetch thread: widened window on a first check
 
 
+def _window():
+    """This thread's freshness window in days: None = MAX_AGE_DAYS, a catch-up
+    window after an outage, or BACKFILL_DAYS on a company's first check."""
+    return getattr(_DETAIL, "max_age", None)
+
+
+def _backfilling():
+    w = _window()
+    return w is not None and w >= BACKFILL_DAYS
+
+
 def _worth_details(title, posted=None):
     """Spend a per-posting detail request only on roles that could reach the
     digest: role-keyword title, not level/function-excluded, and fresh (or of
@@ -1013,12 +1032,15 @@ def _worth_details(title, posted=None):
     check. Keeps detail-fetching boards to a handful of calls a run."""
     if not _role_title(title) or _role_excluded(title):
         return False
-    return posted is None or is_fresh({"posted": posted}, getattr(_DETAIL, "max_age", None))
+    return posted is None or is_fresh({"posted": posted}, _window())
 
 
 def _cutoff():
-    """Newest-first boards stop paging once postings are older than this."""
-    return datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS + 2)
+    """Newest-first boards stop paging once postings are older than this —
+    further back while a returning board catches up on its outage."""
+    w = _window()
+    days = w if w is not None and w < BACKFILL_DAYS else MAX_AGE_DAYS
+    return datetime.now(timezone.utc) - timedelta(days=days + 2)
 
 
 def _older_than_cutoff(posted):
@@ -1059,6 +1081,14 @@ def fetch_greenhouse(token):
             if (e.response is None or e.response.status_code != 404
                     or i == len(GREENHOUSE_APIS) - 1):
                 raise
+        except requests.ConnectionError:
+            # boards-api.eu.greenhouse.io stopped resolving (2026-12): every
+            # board missing from the US API then reported a DNS error, which
+            # hid the real cause — the board is gone or moved.
+            if i == 0:
+                raise
+            raise RuntimeError(f"Greenhouse board '{token}' not found (404) — "
+                               f"moved to another ATS or closed") from None
     return [{
         "id": str(j.get("id")), "title": j.get("title", ""),
         # name can be present-but-null (Built), which crashed matches(); the
@@ -1460,7 +1490,7 @@ def _fetch_workday_listing(host, site):
         # rest is too (skipped on a company's first check, which backfills).
         # Cuts a 2,000-role board from ~30 list calls to ~2 — the volume is
         # what tripped Workday's rate limit.
-        if getattr(_DETAIL, "max_age", None) is None and all(
+        if not _backfilling() and all(
                 _older_than_cutoff(j.get("postedOn")) for j in posts):
             break
         time.sleep(0.2)
@@ -2383,12 +2413,57 @@ def fetch_meta(_token=None):
     return out
 
 
+def _shopify_role(r):
+    href, rid = r.get("href"), r.get("id")
+    if not (isinstance(href, str) and href.startswith("/careers/") and rid and r.get("title")):
+        return None
+    desc = r.get("description")
+    locs = r.get("locations") if isinstance(r.get("locations"), list) else []
+    return {
+        "id": rid, "title": r.get("title") or "",
+        "location": _join_locations(r.get("location"), locs),
+        "url": "https://www.shopify.com" + href,
+        "description": _strip_html(desc) if isinstance(desc, str) else "",
+        "posted": None,     # the list carries no posting date
+    }
+
+
+def _walk_json(node):
+    """Every dict inside a parsed JSON value, depth first, in document order."""
+    stack = [node]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, dict):
+            yield v
+            stack.extend(reversed(list(v.values())))
+        elif isinstance(v, list):
+            stack.extend(reversed(v))
+
+
 def fetch_shopify(_token=None):
-    """shopify.com/careers ships its whole job list inside the page's Remix
-    turbo-stream: one flat JSON array where objects point at other entries by
-    index ({"_12": 13} = key arr[12], value arr[13])."""
+    """shopify.com/careers ships its whole job list inside the page. Since
+    Dec 2026 it is plain JSON in <script type="application/json"
+    id="rmx-data"> ("roles": [{id, title, href, location(s)...}]); before
+    that it was a Remix turbo-stream (kept below as a fallback): one flat
+    JSON array where objects point at other entries by index ({"_12": 13} =
+    key arr[12], value arr[13]). Roles are found by shape either way."""
     page = _bget("https://www.shopify.com/careers", headers=_HTML).text
+    out, seen = [], set()
+    for block in re.findall(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', page, re.S):
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        for d in _walk_json(data):
+            job = _shopify_role(d)
+            if job and job["id"] not in seen:
+                seen.add(job["id"])
+                out.append(job)
+    if out:
+        return out
     chunks = re.findall(r'streamController\.enqueue\((".*?")\);', page, re.S)
+    if not chunks:
+        raise RuntimeError("Shopify careers data changed shape (no rmx-data roles, no turbo-stream)")
     arr = json.loads("".join(json.loads(c) for c in chunks).split("\n")[0])
 
     def resolve(i, depth=0):
@@ -2412,23 +2487,13 @@ def fetch_shopify(_token=None):
             keys[v] = f"_{i}"
     if len(keys) < 3:
         raise RuntimeError("Shopify careers data changed shape (no id/title/href keys)")
-    out, seen = [], set()
     for i, v in enumerate(arr):
         if not (isinstance(v, dict) and all(k in v for k in keys.values())):
             continue
-        r = resolve(i) or {}
-        href, rid = r.get("href"), r.get("id")
-        if not (isinstance(href, str) and href.startswith("/careers/")) or not rid or rid in seen:
-            continue
-        seen.add(rid)
-        desc = r.get("description")
-        out.append({
-            "id": rid, "title": r.get("title") or "",
-            "location": _join_locations(r.get("location"), r.get("locations") or []),
-            "url": "https://www.shopify.com" + href,
-            "description": _strip_html(desc) if isinstance(desc, str) else "",
-            "posted": None,     # the new list carries no posting date
-        })
+        job = _shopify_role(resolve(i) or {})
+        if job and job["id"] not in seen:
+            seen.add(job["id"])
+            out.append(job)
     if not out:
         raise RuntimeError("Shopify careers data changed shape (no roles found)")
     return out
@@ -2951,7 +3016,7 @@ def fetch_jobbank(keyword):
              else {"searchstring": keyword})
     if not any_employer:
         query["fglo"] = 1
-    backfill = getattr(_DETAIL, "max_age", None) is not None
+    backfill = _backfilling()
     for page in range(1, (JOBBANK_ANY_MAX_PAGES if any_employer else JOBBANK_MAX_PAGES) + 1):
         page_html = _bget("https://www.jobbank.gc.ca/jobsearch/jobsearch", headers=_HTML, params={
             **query, "sort": "D", "page": page}).text
@@ -3147,34 +3212,175 @@ def fetch_deel_careers(_token=None):
     return out
 
 
+SITEMAP_DETAILS_MAX = 150      # job-page calls per sitemap board per run, newest first
+_ID_SEGMENT = re.compile(r"^[A-Za-z]{0,4}-?\d{4,}$")     # r21002, R2000719901, 35590
+
+
+def _sitemap_urls(url, depth=0):
+    """(loc, lastmod) pairs from a sitemap, following a sitemap index once
+    (careers.loblaw.ca's job sitemap has a hash in its name that changes)."""
+    xml = _get(url).text
+    if "<sitemapindex" in xml[:2000] and depth == 0:
+        out = []
+        for child in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml)[:20]:
+            out += _sitemap_urls(html.unescape(child), 1)
+        return out
+    out = []
+    for block in re.findall(r"<url>(.*?)</url>", xml, re.S):
+        loc = re.search(r"<loc>\s*([^<\s]+)\s*</loc>", block)
+        mod = re.search(r"<lastmod>\s*([^<\s]+)\s*</lastmod>", block)
+        if loc:
+            out.append((html.unescape(loc.group(1)), mod.group(1) if mod else None))
+    return out
+
+
+def _sitemap_id_title(url, prefix):
+    """Job id and a title guess from a role URL. Framer: /careers/<slug>;
+    Criteo: /en/jobs/r21002/<slug>/; Loblaw: /<slug>/job/R2000719901. An
+    id-like segment (letters + 4+ digits) is the requisition id — upper-cased
+    to match the ids Workday reported for the same roles."""
+    path = urlparse(url).path.strip("/")
+    fixed = {x for x in prefix.strip("/").split("/") if x}
+    segs = [x for x in path.split("/") if x and x not in fixed]
+    ids = [x for x in segs if _ID_SEGMENT.match(x)]
+    words = [x for x in segs if not _ID_SEGMENT.match(x)]
+    rid = ids[-1].upper() if ids else (segs[-1] if segs else path)
+    slug = max(words, key=len) if words else rid
+    title = re.sub(r"\s+", " ", slug.replace("-", " ").replace("_", " ")).strip().title()
+    return rid, title
+
+
 def fetch_sitemap_jobs(token):
     """Careers sites that publish one page per role only through their
-    sitemap (Framer: framer.com/careers/<slug>). token = "sitemap_url /path/"
-    (space-separated: "|" already means several boards in fetch_for_row).
-    Title = the page's <h1> (or <title>), location = the "Location <x>" line,
-    description = page text. Fetched only for titles worth judging."""
+    sitemap — Framer (framer.com/careers/<slug>), Criteo, Loblaw (sitemap
+    index). token = "sitemap_url /path/" (space-separated: "|" already means
+    several boards in fetch_for_row). The sitemap's lastmod screens out stale
+    roles before any page call (a role is never posted after its lastmod).
+    Pages are fetched only for titles worth judging, newest first: the
+    schema.org JobPosting (title, places, datePosted, description) when the
+    page has one, else <h1> + the "Location <x>" line + page text."""
     sitemap, _, prefix = token.partition(" ")
-    xml = _get(sitemap).text
-    urls = [u for u in re.findall(r"<loc>([^<]+)</loc>", xml)
-            if prefix in u and not u.rstrip("/").endswith(prefix.rstrip("/"))]
-    out = []
-    for url in dict.fromkeys(urls):
-        slug_title = url.rstrip("/").rsplit("/", 1)[-1].replace("-", " ").title()
-        job = {"id": url.rstrip("/").rsplit("/", 1)[-1], "title": slug_title, "location": "",
-               "url": url, "description": "", "posted": None}
-        if _worth_details(slug_title):
-            try:
-                page = _bget(url, headers=_HTML).text
-                h1 = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.S)
-                text = _strip_html(re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S))
-                job["title"] = _strip_html(h1.group(1)) if h1 else slug_title
-                loc = re.search(r"\bLocation\s+([A-Z][\w ,/()-]{1,60}?)\s+(?:Team|Department|Apply|Type)\b", text)
-                job["location"] = loc.group(1).strip() if loc else ""
-                i = text.find(job["title"], len(text) // 10)
-                job["description"] = text[i:i + 12000] if i >= 0 else text[:12000]
-            except Exception:
-                pass
-        out.append(job)
+    prefix = prefix or "/"
+    entries = [(u, m) for u, m in _sitemap_urls(sitemap)
+               if prefix in urlparse(u).path + "/"
+               and not urlparse(u).path.rstrip("/").endswith(prefix.rstrip("/"))]
+    out, seen = [], set()
+    for url, lastmod in entries:
+        rid, title = _sitemap_id_title(url, prefix)
+        if rid in seen:
+            continue
+        seen.add(rid)
+        out.append({"id": rid, "title": title, "location": "", "url": url,
+                    "description": "", "posted": lastmod})
+    todo = [j for j in out if _worth_details(j["title"], j["posted"])]
+    todo.sort(key=lambda j: _parse_date(j["posted"]) or datetime.min.replace(tzinfo=timezone.utc),
+              reverse=True)
+    for job in todo[:SITEMAP_DETAILS_MAX]:
+        try:
+            page = _bget(job["url"], headers=_HTML).text
+        except Exception:
+            continue
+        d = _jsonld_from_html(page)
+        if d.get("title"):
+            job["title"] = _strip_html(d["title"])
+            job["location"] = _jsonld_location(d) or job["location"]
+            job["description"] = _strip_html(d.get("description", ""))[:20000]
+            job["posted"] = d.get("datePosted") or job["posted"]
+            continue
+        h1 = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.S)
+        text = _strip_html(re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S))
+        job["title"] = _strip_html(h1.group(1)) if h1 else job["title"]
+        loc = re.search(r"\bLocation\s+([A-Z][\w ,/()-]{1,60}?)\s+(?:Team|Department|Apply|Type)\b", text)
+        job["location"] = loc.group(1).strip() if loc else ""
+        i = text.find(job["title"], len(text) // 10)
+        job["description"] = text[i:i + 12000] if i >= 0 else text[:12000]
+    return out
+
+
+ICIMS_MAX_PAGES = 30          # 50 a page on classic iCIMS boards
+
+
+def fetch_icims(host):
+    """Classic iCIMS boards (careers-<co>.icims.com — Kinaxis). The iframe
+    view of /jobs/search is server-rendered: job cards with title, location
+    and a /jobs/<id>/<slug>/job link, paged by pr=N ("Page 1 of 2"). Job
+    pages embed a schema.org JobPosting (datePosted, description), fetched
+    for candidates only."""
+    out, seen = [], set()
+    for pr in range(ICIMS_MAX_PAGES):
+        page = _bget(f"https://{host}/jobs/search", headers=_HTML,
+                     params={"ss": 1, "in_iframe": 1, "pr": pr}).text
+        cards = re.findall(r'<li class="iCIMS_JobCardItem">(.*?)</li>', page, re.S)
+        for card in cards:
+            a = re.search(r'href="(https://[^"]+/jobs/(\d+)/[^"]*/job)[^"]*"', card)
+            h3 = re.search(r"<h3[^>]*>(.*?)</h3>", card, re.S)
+            if not a or not h3 or a.group(2) in seen:
+                continue
+            seen.add(a.group(2))
+            loc = re.search(r'field-label">Location</span>\s*<span[^>]*>(.*?)</span>', card, re.S)
+            out.append({"id": a.group(2), "title": _strip_html(h3.group(1)),
+                        "location": _strip_html(loc.group(1)) if loc else "",
+                        "url": a.group(1), "description": "", "posted": None})
+        m = re.search(r"Page (\d+) of (\d+)", page)
+        if not cards or not m or int(m.group(1)) >= int(m.group(2)):
+            break
+    for job in out:
+        if not _worth_details(job["title"]):
+            continue
+        try:
+            d = _jsonld_job(job["url"] + "?in_iframe=1")
+        except Exception:
+            continue
+        job["posted"] = d.get("datePosted")
+        job["description"] = _strip_html(d.get("description", ""))
+        job["location"] = _jsonld_location(d) or job["location"]
+    return out
+
+
+ULTIPRO_PAGE = 50
+ULTIPRO_MAX_POSTINGS = 1000
+
+
+def fetch_ultipro(token):
+    """UKG Pro (UltiPro) recruiting boards — Co-operators. token =
+    "TENANT/board-guid" from recruiting.ultipro.com/TENANT/JobBoard/<guid>.
+    The board's own LoadSearchResults POST returns title, posted date,
+    locations and a brief description, newest first."""
+    tenant, guid = token.split("/")
+    base = f"https://recruiting.ultipro.com/{tenant}/JobBoard/{guid}"
+    out, skip = [], 0
+    while skip < ULTIPRO_MAX_POSTINGS:
+        data = _request("POST", f"{base}/JobBoardView/LoadSearchResults", json={
+            "opportunitySearch": {
+                "Top": ULTIPRO_PAGE, "Skip": skip, "QueryString": "",
+                "OrderBy": [{"Value": "postedDateDesc", "PropertyName": "PostedDate",
+                             "Ascending": False}],
+                "Filters": [{"t": "TermsSearchFilterDto", "fieldName": f, "extra": None,
+                             "values": []} for f in (4, 5, 6)]},
+            "matchCriteria": {"PreferredJobs": [], "Educations": [],
+                              "LicenseAndCertifications": [], "Skills": [],
+                              "hasNoLicenses": False, "SkippedSkills": []},
+        }, headers={**BROWSER_UA, "Content-Type": "application/json; charset=utf-8"}).json()
+        opps = data.get("opportunities") or []
+        for o in opps:
+            places = []
+            for loc in o.get("Locations") or []:
+                a = loc.get("Address") or {}
+                places.append(", ".join(x for x in (
+                    a.get("City"), (a.get("State") or {}).get("Code"),
+                    (a.get("Country") or {}).get("Name")) if x))
+            out.append({
+                "id": o.get("RequisitionNumber") or o.get("Id"), "title": o.get("Title") or "",
+                "location": _join_locations(places[0] if places else "", places),
+                "url": f"{base}/OpportunityDetail?opportunityId={o.get('Id')}",
+                "description": _strip_html(o.get("BriefDescription") or ""),
+                "posted": o.get("PostedDate"),
+            })
+        skip += ULTIPRO_PAGE
+        if len(opps) < ULTIPRO_PAGE or skip >= (data.get("totalCount") or 0):
+            break
+        if not _backfilling() and _older_than_cutoff(opps[-1].get("PostedDate")):
+            break
     return out
 
 
@@ -3189,7 +3395,7 @@ def fetch_successfactors(host):
     page's <span class="jobdescription"> has the text (fetched for candidates).
     Newer-skin sites ("Showing 1 to 20 of 602 Jobs") use the same /job/ links."""
     out, seen_ids, start = [], set(), 0
-    backfill = getattr(_DETAIL, "max_age", None) is not None
+    backfill = _backfilling()
     total = None
     while start < SUCCESSFACTORS_MAX_POSTINGS:
         try:
@@ -3307,7 +3513,7 @@ ATS_FETCHERS = {
     "citadel": fetch_citadel, "deshaw": fetch_deshaw,
     "phenom": fetch_phenom, "revolut_people": fetch_revolut_people,
     **PORTAL_FETCHERS, "attrax": fetch_attrax, "sitemap_jobs": fetch_sitemap_jobs,
-    "successfactors": fetch_successfactors,
+    "successfactors": fetch_successfactors, "icims": fetch_icims, "ultipro": fetch_ultipro,
 }
 CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "nutanix": fetch_nutanix, "netflix": fetch_netflix,
@@ -4150,9 +4356,9 @@ def send_email(new_matches, boards=0, notes=()):
 # Main
 # --------------------------------------------------------------------------- #
 
-def _fetch_row(row, first_check=False):
+def _fetch_row(row, first_check=False, catchup=None):
     t0 = time.time()
-    _DETAIL.max_age = BACKFILL_DAYS if first_check else None
+    _DETAIL.max_age = BACKFILL_DAYS if first_check else catchup
     try:
         jobs = fetch_for_row(row)
     except Exception as e:
@@ -4198,7 +4404,7 @@ def _sleep_until(seconds, deadline):
     time.sleep(max(0.0, min(seconds, deadline - time.time())))
 
 
-def _workday_lane(items, known, results, deadline):
+def _workday_lane(items, known, results, deadline, catchup=None):
     """Workday boards one at a time until the deadline; rate-limited ones get
     a second try after a cooldown if time is left."""
     def run(batch):
@@ -4207,7 +4413,8 @@ def _workday_lane(items, known, results, deadline):
             if time.time() >= deadline:
                 results[i] = (r, [], WorkdayDeferred("Workday time budget used; next run"))
                 continue
-            results[i] = _fetch_row(r, r["company"] not in known)
+            results[i] = _fetch_row(r, r["company"] not in known,
+                                    catchup=(catchup or {}).get(r["company"]))
             limited = results[i][2] is not None and _workday_rate_limited(results[i][2])
             streak = streak + 1 if limited else 0
             if streak >= WORKDAY_BREAKER:
@@ -4230,7 +4437,40 @@ def _workday_lane(items, known, results, deadline):
         run(random.sample(retry, len(retry)))
 
 
-def fetch_all(companies, known, health=None):
+def catchup_windows(companies, known, health, today=None):
+    """Boards coming back from an outage (blocked, erroring, or silently
+    returning 0): judge them over every day since their last good read, not
+    just MAX_AGE_DAYS, so nothing posted while they were down is lost. Only
+    known boards — a first check already backfills everything. Days since
+    the last good read + 1 (ok_at has no time of day), at most
+    CATCHUP_MAX_DAYS; boards read within MAX_AGE_DAYS get no entry."""
+    today = datetime.fromisoformat(today) if today else datetime.now(timezone.utc)
+    out = {}
+    for row in companies:
+        name = row["company"]
+        rec = health.get(name) or {}
+        # a parser that silently returns 0 still "succeeds": count from the
+        # last day it actually listed something
+        last = rec.get("nonzero_at") if rec.get("zero_since") else rec.get("ok_at")
+        if name not in known or not last:
+            continue
+        gap = (today.date() - datetime.fromisoformat(last).date()).days + 1
+        if gap > MAX_AGE_DAYS:
+            out[name] = min(gap, CATCHUP_MAX_DAYS)
+    return out
+
+
+def catchup_note(results, catchup):
+    """Name the boards that came back this run and how far back they were read."""
+    back = [f"{row['company']} ({catchup[row['company']]} days)" for row, _, err in results
+            if not err and row["company"] in catchup]
+    if not back:
+        return []
+    return [f"Back after an outage, so every role posted while it was down was checked "
+            f"({len(back)}): {', '.join(back)}."]
+
+
+def fetch_all(companies, known, health=None, catchup=None):
     """Fetch every board. Boards go out in a fresh random order each run with
     random pauses (owner rule, 2026-11-26: every board runs every run). The
     one exception is forced by Workday's per-IP limit: Workday boards run one
@@ -4246,8 +4486,9 @@ def fetch_all(companies, known, health=None):
     workday = _workday_priority([(i, companies[i]) for i in order if _is_workday(companies[i])],
                                 health)
     with ThreadPoolExecutor(FETCH_WORKERS) as pool, ThreadPoolExecutor(1) as wd_lane:
-        lane = wd_lane.submit(_workday_lane, workday, known, results, deadline)
-        futures = {i: pool.submit(_fetch_row, companies[i], companies[i]["company"] not in known)
+        lane = wd_lane.submit(_workday_lane, workday, known, results, deadline, catchup)
+        futures = {i: pool.submit(_fetch_row, companies[i], companies[i]["company"] not in known,
+                                  catchup=(catchup or {}).get(companies[i]["company"]))
                    for i in order if not _is_workday(companies[i])}
         for i, f in futures.items():
             results[i] = f.result()
@@ -4316,17 +4557,20 @@ def main():
     # re-backfills every board once (done when the matching rules changed).
     known = {k.rsplit(":", 1)[0] for k in seen if k.endswith(":" + CHECKED_MARK)}
     health = load_health()
-    results = fetch_all(companies, known, health)
+    # read before check_health() moves ok_at to today
+    catchup = catchup_windows(companies, known, health)
+    results = fetch_all(companies, known, health, catchup)
     # A source that errors is named in the email, so a broken fetcher is
     # noticed instead of silently shrinking the digest.
     notes = error_notes(results)
     notes += check_health(results, health)
+    notes += catchup_note(results, catchup)
     for n in notes:
         print(f"NOTE: {n}", flush=True)
 
     for row, jobs, err in results:
         boilerplate = boilerplate_terms(jobs)
-        window = None if row["company"] in known else BACKFILL_DAYS
+        window = catchup.get(row["company"]) if row["company"] in known else BACKFILL_DAYS
         pay = (row.get("pay_tier") or "").strip().lower()
         if not err:
             seen.add(f"{row['company']}:{CHECKED_MARK}")
