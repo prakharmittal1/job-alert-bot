@@ -1604,28 +1604,66 @@ def _fetch_amazon_country(country, seen_ids):
     return out
 
 
+def _atlassian_location(loc):
+    # "Bengaluru - India -   Bengaluru,  560071 India" -> "Bengaluru, India"
+    return ", ".join(dict.fromkeys(p.strip() for p in loc.split(" - ")[:2] if p.strip()))
+
+
+def _find_typed(node, type_name):
+    """Depth-first search of decoded JSON for {"type": type_name, ...}."""
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        if isinstance(n, dict):
+            if n.get("type") == type_name:
+                return n
+            stack.extend(n.values())
+        elif isinstance(n, list):
+            stack.extend(n)
+    return None
+
+
 def fetch_atlassian(_token=None):
-    # Atlassian fronts its iCIMS board with a public JSON listing endpoint.
-    data = _get("https://www.atlassian.com/endpoint/careers/listings").json()
+    """Atlassian's all-jobs page embeds the full list in
+    `window._uniformPreloadedComposition` (a "careersGallery" component).
+    Its old JSON endpoint (/endpoint/careers/listings) returns [] since
+    2026-12-17, when iCIMS (Atlassian's ATS) went offline — the page kept
+    its list. No posted date: a role surfaces once and seen_jobs.json
+    dedupes. Descriptions come from the details page, for candidates only."""
+    html = _bget("https://www.atlassian.com/company/careers/all-jobs").text
+    marker = "window._uniformPreloadedComposition="
+    i = html.find(marker)
+    if i < 0:
+        raise ValueError("Atlassian all-jobs page: job data marker not found (page changed?)")
+    comp, _ = json.JSONDecoder().raw_decode(html, i + len(marker))
+    gallery = _find_typed(comp, "careersGallery")
+    items = (((gallery or {}).get("parameters") or {}).get("data") or {}).get("value") or []
+    if not items:
+        raise ValueError("Atlassian all-jobs page: careersGallery list empty (page changed?)")
     out = []
-    for j in data:
-        portal = j.get("portalJobPost") or {}
-        desc = " ".join(filter(None, (j.get("overview"), j.get("responsibilities"),
-                                      j.get("qualifications"))))
-        jid = str(j.get("id") or portal.get("id"))
+    for it in items:
+        f = it.get("fields") or {}
+        jid = str(f.get("id") or "")
+        if not jid:
+            continue
         out.append({
             "id": jid,
-            "title": j.get("title", ""),
-            # "Bengaluru - India -   Bengaluru,  560071 India" -> "Bengaluru, India"
-            "location": _join_locations([", ".join(dict.fromkeys(
-                p.strip() for p in loc.split(" - ")[:2] if p.strip()))
-                for loc in j.get("locations") or []]),
-            # applyUrl is the iCIMS apply form (?mode=apply) — no description
-            # visible. Atlassian's own details page shows the full posting.
+            "title": f.get("title", ""),
+            "location": _join_locations([_atlassian_location(l) for l in f.get("locations") or []]),
+            # applyUrl is the iCIMS apply form; the details page shows the posting
             "url": f"https://www.atlassian.com/company/careers/details/{jid}",
-            "description": _strip_html(desc),
-            "posted": portal.get("updatedDate"),
+            "description": "",
+            "posted": None,
         })
+    for job in out:
+        if _worth_details(job["title"]) and _location_may_match(job["location"]):
+            try:
+                page = _bget(job["url"]).text
+            except Exception:
+                continue
+            k = page.find("</h1>")
+            if k > 0:      # the posting body follows the title; the rest is site chrome
+                job["description"] = _strip_html(page[k:k + 40000])[:12000]
     return out
 
 
@@ -4526,9 +4564,15 @@ def check_health(results, health, today=None):
         if err:
             continue
         name, n = row["company"], len(jobs)
+        if (row.get("confidence") or "").strip().lower() == "broken":
+            continue        # audited as having no source (reason in notes): 0 is expected
         # Every Workable role came back with no location for months (the
         # parser read a field the API doesn't send) and passed as "remote".
-        if n >= HEALTH_MIN_POSTINGS and not any((j.get("location") or "").strip() for j in jobs):
+        # Sitemap boards (Criteo, Loblaw) have no location in the list by design:
+        # it comes from each job page, read only for candidates.
+        sitemap = (row.get("ats") or "").strip().lower() == "sitemap_jobs"
+        if (n >= HEALTH_MIN_POSTINGS and not sitemap
+                and not any((j.get("location") or "").strip() for j in jobs)):
             blank.append(f"{name} ({n})")
         rec = health.get(name) or {}
         last_good, since = rec.get("nonzero", 0), rec.get("zero_since")
@@ -4833,6 +4877,24 @@ def _workday_challenged(err):
     return _cf_challenge(resp) and urlparse(resp.url or "").netloc.endswith("." + WORKDAY_KEY)
 
 
+def _other_challenged(err):
+    """A Cloudflare challenge from anything but Workday (Rippling since 2026-12)."""
+    resp = getattr(err, "response", None)
+    return _cf_challenge(resp) and not _workday_challenged(err)
+
+
+ICIMS_ATS = {"jibe", "icims"}
+
+
+def _icims_down(row, err):
+    """iCIMS (Jibe career sites and classic *.icims.com boards) went offline on
+    2026-12-17 after a security incident: hosts stopped resolving or timed out,
+    and Jibe sites (Docusign) fell back to a plain HTML page."""
+    if (row.get("ats") or "").strip().lower() not in ICIMS_ATS:
+        return False
+    return isinstance(err, (requests.ConnectionError, requests.Timeout, ValueError))
+
+
 class WorkdayDeferred(Exception):
     """A Workday board the lane didn't reach before WORKDAY_LANE_MINUTES."""
 
@@ -4909,8 +4971,11 @@ def catchup_windows(companies, known, health, today=None):
 
 def catchup_note(results, catchup):
     """Name the boards that came back this run and how far back they were read."""
-    back = [f"{row['company']} ({catchup[row['company']]} days)" for row, _, err in results
-            if not err and row["company"] in catchup]
+    # a board that still lists 0 hasn't come back: it's in the "returned 0"
+    # note instead (Atlassian/GitHub were in both on 2026-12-21). Workday is
+    # the exception: it reads only fresh pages, so 0 can be a good read.
+    back = [f"{row['company']} ({catchup[row['company']]} days)" for row, jobs, err in results
+            if not err and (jobs or _is_workday(row)) and row["company"] in catchup]
     if not back:
         return []
     return [f"Back after an outage, so every role posted while it was down was checked "
@@ -4960,10 +5025,24 @@ def error_notes(results, health=None):
     line: 36 "Couldn't check" lines for a single cause buried the digest.
     With `health`, chronically blocked boards show how long they've been
     down; their missed roles are caught up once they answer."""
+    grouped = lambda row, err: (_workday_rate_limited(err) or _workday_challenged(err)
+                                or isinstance(err, WorkdayDeferred)
+                                or _other_challenged(err) or _icims_down(row, err))
     notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
-             for row, _, err in results
-             if err and not _workday_rate_limited(err) and not _workday_challenged(err)
-             and not isinstance(err, WorkdayDeferred)]
+             for row, _, err in results if err and not grouped(row, err)]
+    icims = [row["company"] + _days_down(row["company"], health)
+             for row, _, err in results if err and _icims_down(row, err)]
+    if icims:
+        notes.append(f"iCIMS-hosted boards didn't answer — iCIMS took its systems offline on "
+                     f"2026-12-17 after a security incident (GitHub's careers page says so); "
+                     f"they're caught up automatically when it's back ({len(icims)}): "
+                     f"{', '.join(icims)}.")
+    cf = [row["company"] + _days_down(row["company"], health)
+          for row, _, err in results if err and _other_challenged(err)]
+    if cf:
+        notes.append(f"A Cloudflare bot check refused these (not Workday; e.g. Rippling's job "
+                     f"boards since 2026-12) — the bot doesn't get past bot checks, and catches "
+                     f"up once they answer ({len(cf)}): {', '.join(cf)}.")
     checked = [row["company"] + _days_down(row["company"], health)
                for row, _, err in results if err and _workday_challenged(err)]
     if checked:

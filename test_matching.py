@@ -375,8 +375,10 @@ def catchup_cases():
     finally:
         bot._DETAIL.max_age = None
     normal_cutoff = (bot.datetime.now(bot.timezone.utc) - bot._cutoff()).days
-    results = [({"company": "TD Bank"}, [], None), ({"company": "Spotify"}, [], RuntimeError("x"))]
+    results = [({"company": "TD Bank", "ats": "workday"}, [], None), ({"company": "Spotify"}, [], RuntimeError("x"))]
     note = bot.catchup_note(results, w)
+    # a non-Workday board still listing 0 is not "back" (Atlassian, 2026-12-21)
+    still_zero = bot.catchup_note([({"company": "Atlassian", "ats": "custom"}, [], None)], {"Atlassian": 6})
     return [("catch-up: board read yesterday gets none", "Fine" not in w),
             ("catch-up: Workday board blocked 9 days reads 10", w.get("TD Bank") == 10),
             ("catch-up: silent zero counts from last nonzero day", w.get("Spotify") == 9),
@@ -390,7 +392,8 @@ def catchup_cases():
             ("catch-up: chronic block shows its age", bot._days_down("TD Bank", health, today="2026-12-16") == " (blocked 9 days)"
              and bot._days_down("Fine", health, today="2026-12-16") == ""),
             ("catch-up: note names only boards that came back",
-             len(note) == 1 and "TD Bank (10 days)" in note[0] and "Spotify" not in note[0])]
+             len(note) == 1 and "TD Bank (10 days)" in note[0] and "Spotify" not in note[0]),
+            ("catch-up: a board still at 0 isn't named as back", still_zero == [])]
 
 
 def workday_lane_cases():

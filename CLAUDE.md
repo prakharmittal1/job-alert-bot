@@ -256,6 +256,21 @@ Single-file Python + a CSV of targets. Keep it that way.
   careers.loblaw.ca row. Checked and found Workday-only: TD (careers.td.com
   search goes to Workday), CAE, BrowserStack; Sun Life (DataDome) and
   Moneris (Cloudflare) wall their careers pages — those rely on catch-up.
+- **iCIMS outage (2026-12-17).** iCIMS took its systems offline after a
+  security incident (github.careers redirects to a notice). Every `jibe` /
+  `icims` row (GitHub, Docusign, Costco, AMD, Booking, SIG, Kinaxis, MSCI)
+  times out, fails DNS or gets an HTML fallback page; `_icims_down()` groups
+  them into one email note and catch-up backfills them when iCIMS is back.
+  Atlassian's list is read from its all-jobs page's embedded JSON
+  (`fetch_atlassian`, careersGallery component) — no date, descriptions from
+  the details page for candidates only.
+- **Rippling's boards (2026-12) sit behind a Cloudflare challenge**
+  (`cf-mitigated: challenge` to CI, open to a home browser). Same policy as
+  Workday: never get past it. `_other_challenged()` groups them in one note.
+- `check_health` skips `broken` rows (0 is expected) and doesn't flag
+  sitemap boards for blank list locations (they come from each job page).
+  `catchup_note` names a board as back only if it listed something
+  (Workday excepted: it reads fresh pages only).
 - Probing live sites: the sandbox and the Mac's shell can't reach job
   boards. Push a `probe/*` branch with a `probe.yml` workflow (push trigger,
   no secrets, contents: read) and a `probe.py` that GETs URLs / runs
