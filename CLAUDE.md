@@ -405,6 +405,16 @@ Single-file Python + a CSV of targets. Keep it that way.
   email names them as "bot check". A real 429 (no header) still gets
   `WORKDAY_PENALTY` of silence. A Mac-side export was tried and removed
   (2026-12-06): same client, same challenge.
+  **Workaround (owner, 2026-12-22): read blocked boards through LinkedIn.**
+  `mark_workday_blocked()` saves `workday_blocked` per Workday row in
+  source_health.json; next run `load_workday_blocked()` fills
+  `WORKDAY_BLOCKED`. While a board is blocked, `portal_duplicate()` stops
+  dropping that employer's LinkedIn postings, and `fetch_linkedin_search`
+  first runs up to `LINKEDIN_BLOCKED_QUERIES` searches for the blocked
+  companies by name (referral companies first). Those roles carry
+  `LINKEDIN_BLOCKED_VIA`; main() also saves a `title:<company>:<title>` seen
+  key so the same role isn't alerted again when the Workday board answers
+  and catch-up reads it. The bot check itself is still never worked around.
 - Boards with ANOTHER public front read that instead of Workday (19 moved
   on 2026-12-05): Eightfold PCSX (NVIDIA, Autodesk, PayPal, Morgan Stanley,
   HP, Micron), Phenom (Adobe, King, Cisco, Mastercard, HPE, Philips

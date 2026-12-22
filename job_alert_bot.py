@@ -3707,6 +3707,32 @@ def fetch_linkedin_search(_token=None):
     tiers = _employer_tiers()
     out, seen, refused, skipped = [], set(), 0, []
     deadline = time.time() + LINKEDIN_SEARCH_MINUTES * 60
+    # Companies whose Workday board is blocked get their own search first
+    # (referral companies before the rest): the country searches see only the
+    # newest 50 cards per country, which a big employer's roles rarely reach.
+    for name in _blocked_query_names()[:LINKEDIN_BLOCKED_QUERIES]:
+        if time.time() >= deadline or refused >= LINKEDIN_SEARCH_MAX_REFUSALS:
+            break
+        try:
+            cards = _linkedin_cards({"keywords": f'"{name}" ({LINKEDIN_SEARCH_KEYWORDS})',
+                                     "f_TPR": f"r{days * 86400}", "f_E": "3,4",
+                                     "sortBy": "DD"}, retries=1)
+        except Exception as e:
+            refused += 1
+            print(f"  LinkedIn search: {name} refused ({str(e)[:50]})", flush=True)
+            time.sleep(random.uniform(*LINKEDIN_REFUSAL_PAUSE))
+            continue
+        n0 = len(out)
+        for c in cards:
+            if c["id"] in seen or not _blocked_employer(c.get("company")):
+                continue
+            seen.add(c["id"])
+            job = {**c, "employer": c.pop("company", ""), "via": LINKEDIN_BLOCKED_VIA}
+            if _linkedin_keep(job, tiers):
+                out.append(job)
+        print(f"  LinkedIn search: {name} (Workday blocked): {len(cards)} cards, "
+              f"{len(out) - n0} kept", flush=True)
+        time.sleep(random.uniform(2.0, 4.0))
     # Locations in a fresh order each run, so a refusal or the time budget
     # cuts a different country short each time instead of always the last.
     for loc in random.sample(LINKEDIN_SEARCH_LOCATIONS, len(LINKEDIN_SEARCH_LOCATIONS)):
@@ -3739,7 +3765,9 @@ def fetch_linkedin_search(_token=None):
                 if c["id"] in seen:
                     continue
                 seen.add(c["id"])
-                job = {**c, "employer": c.pop("company", ""), "via": "Found on LinkedIn"}
+                emp = c.pop("company", "")
+                job = {**c, "employer": emp, "via": LINKEDIN_BLOCKED_VIA
+                       if _blocked_employer(emp) else "Found on LinkedIn"}
                 if _linkedin_keep(job, tiers):
                     out.append(job)
             print(f"  LinkedIn search: {loc} page {page + 1}: {len(cards)} cards, "
@@ -3750,6 +3778,17 @@ def fetch_linkedin_search(_token=None):
     if skipped:                 # countries come in a fresh order next run
         print(f"  LinkedIn search: refused for {', '.join(skipped)}", flush=True)
     return _linkedin_search_describe(out, deadline + 120)
+
+
+def _blocked_query_names():
+    """Display names of blocked Workday companies, referral ones first."""
+    names = [r["company"] for r in load_companies()
+             if _is_workday(r) and _norm_company(r["company"]) in WORKDAY_BLOCKED]
+    def rank(name):
+        k = name.strip().lower()
+        return (not (k in STRONG_REFERRALS or k in REFERRAL_GROUP),
+                k not in REFERRAL_NETWORK, random.random())
+    return sorted(names, key=rank)
 
 
 def _linkedin_search_describe(jobs, deadline):
@@ -3825,11 +3864,46 @@ PORTAL_EMPLOYER_EXCLUDE = re.compile(
     re.I)
 
 
+# Workday boards that Workday's Cloudflare bot check refused on the last run
+# (source_health.json `workday_blocked`, set in main()). Owner, 2026-12-22:
+# while a board is blocked, its roles come from LinkedIn's public search
+# instead — the bot still never tries to get past the check itself.
+WORKDAY_BLOCKED = set()            # normalised company names
+LINKEDIN_BLOCKED_VIA = "Found on LinkedIn (its Workday board is blocked by a bot check)"
+LINKEDIN_BLOCKED_QUERIES = 6       # targeted searches per run, referral companies first
+
+
+def load_workday_blocked(companies, health):
+    """Normalised names of Workday rows whose last read was a bot check."""
+    WORKDAY_BLOCKED.clear()
+    WORKDAY_BLOCKED.update(_norm_company(r["company"]) for r in companies
+                           if _is_workday(r) and (health.get(r["company"]) or {}).get("workday_blocked"))
+    return WORKDAY_BLOCKED
+
+
+def mark_workday_blocked(results, health):
+    """Record which Workday boards the bot check refused this run. A board the
+    lane didn't reach keeps its previous state."""
+    for row, _, err in results:
+        if not _is_workday(row) or isinstance(err, WorkdayDeferred):
+            continue
+        rec = health.setdefault(row["company"], {})
+        rec["workday_blocked"] = bool(err is not None and _workday_challenged(err))
+
+
+def _blocked_employer(emp):
+    e = _norm_company(emp)
+    return bool(e) and any(e.startswith(n) for n in WORKDAY_BLOCKED if len(n) >= 4)
+
+
 def portal_duplicate(job):
     """A portal posting from a company we already read directly (Zalando on
-    the BA portal) — its own board has the same role, so skip it here."""
+    the BA portal) — its own board has the same role, so skip it here.
+    Not while that board is blocked: then the portal is the only way in."""
     emp = _norm_company(job.get("employer"))
-    return bool(emp) and any(emp.startswith(n) for n in _board_companies())
+    if not emp or _blocked_employer(emp):
+        return False
+    return any(emp.startswith(n) for n in _board_companies())
 
 
 def portal_skip(job):
@@ -4946,6 +5020,7 @@ def main():
     known = {k.rsplit(":", 1)[0] for k in seen if k.endswith(":" + CHECKED_MARK)}
     known -= {c for c in RECHECK if f"{c}:{RECHECK_MARK}" not in seen}
     health = load_health()
+    load_workday_blocked(companies, health)
     # read before check_health() moves ok_at to today
     catchup = catchup_windows(companies, known, health)
     results = fetch_all(companies, known, health, catchup)
@@ -4953,6 +5028,7 @@ def main():
     # noticed instead of silently shrinking the digest.
     notes = error_notes(results, health)
     notes += check_health(results, health)
+    mark_workday_blocked(results, health)
     notes += catchup_note(results, catchup)
     notes += RUN_NOTES
     for n in notes:
@@ -4975,6 +5051,13 @@ def main():
             if key in seen:
                 continue
             seen.add(key)
+            # A role alerted from LinkedIn while its Workday board was blocked
+            # comes back through that board's catch-up: alert it once.
+            tkey = _title_key(j.get("employer") or row["company"], j["title"])
+            if j.get("via") == LINKEDIN_BLOCKED_VIA:
+                seen.add(tkey)
+            elif _is_workday(row) and tkey in seen:
+                continue
             new_matches.append(_match_record(row, j))
 
     send_email(new_matches, boards=len(companies), notes=notes)
@@ -4982,6 +5065,10 @@ def main():
     save_health(health)
     save_workday_cache()
     print(f"\nDone. {len(new_matches)} new, {len(seen)} tracked total.")
+
+
+def _title_key(company, title):
+    return f"title:{_norm_company(company)[:12]}:{_norm_company(title)}"
 
 
 def dry_run(cache=None, samples=10):
@@ -4992,6 +5079,7 @@ def dry_run(cache=None, samples=10):
     JSON file — or reuses it — so a rule change can be diffed without
     re-fetching 500 boards."""
     companies = load_companies()
+    load_workday_blocked(companies, load_health())   # read only
     saved = {}
     if cache and Path(cache).exists():
         saved = {c: (jobs, err) for c, jobs, err in json.loads(Path(cache).read_text())}

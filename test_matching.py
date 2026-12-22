@@ -723,6 +723,36 @@ def format_tier_linkedin_cases():
              and bot._read_directly({"ats": "greenhouse", "confidence": "ok", "notes": ""}))]
 
 
+def workday_blocked_cases():
+    """Owner, 2026-12-22: a Workday board refused by the bot check is read
+    through LinkedIn's search until it answers again."""
+    rows = [{"company": "Broadcom", "ats": "workday"}, {"company": "Salesforce", "ats": "workday"},
+            {"company": "Stripe", "ats": "greenhouse"}]
+    health = {"Broadcom": {"workday_blocked": True}, "Salesforce": {"workday_blocked": False},
+              "Stripe": {"workday_blocked": True}}
+    blocked = set(bot.load_workday_blocked(rows, health))
+
+    class Resp:
+        status_code, headers, url = 429, {"cf-mitigated": "challenge"}, "https://broadcom.wd1.myworkdayjobs.com/x"
+
+    class Err(Exception):
+        response = Resp()
+    h2 = {}
+    bot.mark_workday_blocked([(rows[0], [], Err()), (rows[1], [], None),
+                              ({"company": "Visa", "ats": "workday"}, [], bot.WorkdayDeferred("x"))], h2)
+    out = [("blocked: only Workday rows flagged on the last run", blocked == {"broadcom"}),
+           ("blocked: employer prefix matches", bot._blocked_employer("Broadcom Inc.")),
+           ("blocked: other employers aren't", not bot._blocked_employer("Salesforce")),
+           ("blocked: a bot-checked board is marked, a read one cleared, a deferred one untouched",
+            h2.get("Broadcom", {}).get("workday_blocked") is True
+            and h2.get("Salesforce", {}).get("workday_blocked") is False and "Visa" not in h2),
+           ("blocked: title key ignores punctuation and case",
+            bot._title_key("Broadcom Inc.", "Senior Software Engineer - UI")
+            == bot._title_key("broadcom inc", "Senior Software Engineer, UI"))]
+    bot.WORKDAY_BLOCKED.clear()
+    return out
+
+
 def main():
     failed = 0
     for title, loc, desc, want in CASES:
@@ -731,7 +761,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
