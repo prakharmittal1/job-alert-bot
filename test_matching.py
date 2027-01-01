@@ -55,7 +55,8 @@ CASES = [
  ("Senior Frontend Engineer", "Cambridge, UK", FE, True),
  ("Senior Frontend Engineer", "Bratislava, Slovakia", FE, False),
  ("Senior Frontend Engineer", "Remote - USA or Canada", FE, True),
- ("Senior Frontend Engineer", "Toronto", "Applicants must be authorized to work in the U.S. without sponsorship.", False),
+ ("Senior Frontend Engineer", "Berlin", "Applicants must be authorized to work in the U.S. without sponsorship.", False),
+ ("Senior Frontend Engineer", "Toronto", "We do not sponsor visas. React.", False),  # owner 2027-01-02: not sponsor-friendly = out, permit or not
  ("Senior Frontend Engineer", "Bengaluru", "We do not sponsor visas. React.", True),  # India ignores sponsorship
  ("Senior Frontend Engineer", "Berlin", "Export ... without sponsorship for an export license. React.", True),
  ("Senior Frontend Engineer", "Berlin", "React. We sponsor visas but can't guarantee sponsorship for every role.", True),
@@ -343,6 +344,24 @@ def intel_cases():
         ("India pay parse: crore", bot.india_pay_lakhs("Up to 1.2 Cr fixed") == (120, 120)),
         ("India pay parse: years are not lakhs", bot.india_pay_lakhs("5-8 years of experience") is None),
         ("years: parenthetical after 'years' (Harvey)", bot.years_required("8+ years (post-BS/MS) of frontend-focused software engineering experience") == {8}),
+        ("pay target: CAD 196-270k meets the CAD 150k target (full pay points)",
+         score({"title": "Senior Frontend Engineer", "location": "Toronto", "description": FE + " Compensation CAD $196,800 - $270,600"}, high)["parts"]["pay_upside"] == 15),
+        ("pay target: stated EUR 70-85k in Berlin is flagged below target",
+         "Below target pay" in bot.job_flags({"location": "Berlin", "description": FE + " Salary €70,000 - €85,000"}, "germany")),
+        ("pay target: India 45-50 LPA flagged below the 60 LPA target, 60-75 not",
+         "Below target pay" in bot.job_flags({"description": "CTC ₹45-50 LPA"}, "india")
+         and "Below target pay" not in bot.job_flags({"description": "CTC ₹60-75 LPA"}, "india")),
+        ("Canada: work permit scores full feasibility without a sponsorship line",
+         score({"title": "Senior Frontend Engineer", "location": "Toronto", "description": FE}, high)["parts"]["feasibility"] == 5),
+        ("JSON-LD: HTML-escaped type attribute (Generac)",
+         bot._jsonld_from_html('<script type="application/ld&#x2B;json">{"@type":"JobPosting","title":"X"}</script>').get("title") == "X"),
+        ("JSON-LD: address given as a list (Gartner), repeats dropped",
+         bot._jsonld_location({"jobLocation": [{"address": [{"addressLocality": "Barcelona", "addressRegion": "Barcelona", "addressCountry": "Spain"}]}]}) == "Barcelona, Spain"),
+        ("sitemap id: leading number of a slugged URL (Gartner)",
+         bot._sitemap_id_title("https://jobs.gartner.com/jobs/job/108775-software-engineer-applied-ai-python/", "/jobs/job/")
+         == ("108775", "Software Engineer Applied Ai Python")),
+        ("sitemap id: Paradox /<slug>/job/R-97901 keeps the Workday req id (Nike)",
+         bot._sitemap_id_title("https://careers.nike.com/senior-software-engineer/job/R-97901", "/job/")[0] == "R-97901"),
         ("comp: 'CAD $196,800 - $270,600' is CAD", bot.comp_info({"description": "Compensation CAD $196,800 - $270,600"}, "canada")["text"] == "CAD 196,800–270,600"),
         ("India: mid-pay Staff kept, Senior dropped",
          bot.matches(j("Staff Frontend Engineer", "Noida, India"), pay_tier="mid")

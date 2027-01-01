@@ -1782,8 +1782,9 @@ def _jsonld_job(url):
 
 
 def _jsonld_from_html(page):
-    for block in re.findall(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>",
-                            page, re.S):
+    # careers.generac.com escapes the "+" as &#x2B; in the type attribute
+    for block in re.findall(r"<script[^>]*application/ld(?:\+|&#x2B;|&#43;)json[^>]*>(.*?)</script>",
+                            page, re.S | re.I):
         try:
             data = json.loads(block.strip())
         except ValueError:
@@ -1798,15 +1799,22 @@ def _jsonld_location(d):
     places = d.get("jobLocation") or []
     out = []
     for p in places if isinstance(places, list) else [places]:
-        a = (p or {}).get("address") or {}
-        if isinstance(a, str):
-            out.append(a)
-            continue
-        country = a.get("addressCountry")
-        if isinstance(country, dict):
-            country = country.get("name")
-        out.append(", ".join(x for x in (a.get("addressLocality"),
-                                         a.get("addressRegion"), country) if x))
+        addrs = (p or {}).get("address") or {}
+        # jobs.gartner.com: "address" is a list of PostalAddress objects
+        for a in addrs if isinstance(addrs, list) else [addrs]:
+            if isinstance(a, str):
+                out.append(a)
+                continue
+            if not isinstance(a, dict):
+                continue
+            country = a.get("addressCountry")
+            if isinstance(country, dict):
+                country = country.get("name")
+            parts = []
+            for x in (a.get("addressLocality"), a.get("addressRegion"), country):
+                if x and x not in parts:        # Gartner repeats "Irving, Texas" in both
+                    parts.append(x)
+            out.append(", ".join(parts))
     return _join_locations(out)
 
 
@@ -3296,8 +3304,9 @@ _ID_SEGMENT = re.compile(r"^[A-Za-z]{0,4}-?\d{4,}$")     # r21002, R2000719901, 
 
 def _sitemap_urls(url, depth=0):
     """(loc, lastmod) pairs from a sitemap, following a sitemap index once
-    (careers.loblaw.ca's job sitemap has a hash in its name that changes)."""
-    xml = _get(url).text
+    (careers.loblaw.ca's job sitemap has a hash in its name that changes).
+    Asks for XML: jobs.gartner.com answers 406 to the default JSON Accept."""
+    xml = _request("GET", url, headers={**UA, "Accept": "application/xml,text/xml;q=0.9,*/*;q=0.8"}).text
     if "<sitemapindex" in xml[:2000] and depth == 0:
         out = []
         for child in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml)[:20]:
@@ -3323,6 +3332,9 @@ def _sitemap_id_title(url, prefix):
     ids = [x for x in segs if _ID_SEGMENT.match(x)]
     words = [x for x in segs if not _ID_SEGMENT.match(x)]
     rid = ids[-1].upper() if ids else (segs[-1] if segs else path)
+    lead = re.match(r"(\d{4,})-(.+)", segs[-1]) if segs and not ids else None
+    if lead:        # jobs.gartner.com: /jobs/job/108775-software-engineer-applied-ai-python
+        rid, words = lead.group(1), words[:-1] + [lead.group(2)]
     slug = max(words, key=len) if words else rid
     title = re.sub(r"\s+", " ", slug.replace("-", " ").replace("_", " ")).strip().title()
     return rid, title
@@ -3561,6 +3573,41 @@ def fetch_sharechat(_token=None):
     for job in out:
         if (job.pop("_type", "") or "").lower() == "contract":
             job["title"] += " (Contract)"
+    return out
+
+
+def fetch_snap(_token=None):
+    """careers.snap.com (2027-01-02, off Workday's bot check): /api/jobs is the
+    site's own Elasticsearch feed of every external posting with the Workday
+    requisition id (R0047179) — same ids, so seen_jobs.json dedupes — but no
+    description or date. Candidates get the server-rendered job page
+    /job?id=<id>, whose embedded state holds jobDescription and startDate."""
+    data = _get("https://careers.snap.com/api/jobs").json()
+    out = []
+    for hit in data.get("body") or []:
+        src = hit.get("_source") or {}
+        if str(src.get("External_Posting", "1")) != "1":
+            continue
+        rid = src.get("id") or hit.get("_id")
+        places = [o.get("location") or o.get("name") for o in src.get("offices") or [] if isinstance(o, dict)]
+        out.append({"id": str(rid), "title": src.get("title") or "",
+                    "location": _join_locations(*(places or [src.get("primary_location") or ""])),
+                    "url": f"https://careers.snap.com/job?id={rid}", "description": "", "posted": None})
+    for job in out:
+        if not (_worth_details(job["title"]) and _location_may_match(job["location"])):
+            continue
+        try:
+            page = _request("GET", job["url"], headers={**UA, **_HTML}).text
+        except Exception:
+            continue
+        m = re.search(r'"jobDescription":"((?:\\.|[^"\\])*)"', page)
+        if m:
+            try:
+                job["description"] = _strip_html(json.loads(f'"{m.group(1)}"'))[:20000]
+            except ValueError:
+                pass
+        d = re.search(r'"startDate":"(\d{4}-\d\d-\d\d)"', page)
+        job["posted"] = d.group(1) if d else None
     return out
 
 
@@ -4109,7 +4156,7 @@ CUSTOM_FETCHERS = {"amazon": fetch_amazon, "atlassian": fetch_atlassian,
                    "emirates": fetch_emirates, "deel_careers": fetch_deel_careers,
                    "bytedance": fetch_bytedance, "makemytrip": fetch_makemytrip,
                    "urbancompany": fetch_urbancompany, "sharechat": fetch_sharechat,
-                   "juspay": fetch_juspay}
+                   "juspay": fetch_juspay, "snap": fetch_snap}
 DETECT_ORDER = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"]
 
 
@@ -4595,12 +4642,14 @@ def reject_reason(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
         yrs = years_required(desc)
         if yrs and max(yrs) <= EXP_JUNIOR_MAX:
             return f"junior ask ({max(yrs)} years) under an unlevelled title"
-    # Sponsorship only matters outside India — an India role with US-template
-    # "we do not sponsor visas" boilerplate is still a live lead for the owner.
+    # A stated "no sponsorship" is out everywhere but India (owner,
+    # 2027-01-02): even with a Canadian work permit he won't apply to an
+    # employer that isn't sponsor-friendly. India: citizen, so US-template
+    # "we do not sponsor visas" boilerplate there is still a lead.
     if desc and blocks_sponsorship(desc):
         regions &= {"india"}
         if not regions:
-            return "says no visa sponsorship (needed outside India)"
+            return "says no visa sponsorship"
     # India pay (owner, 2027-01-01): a stated salary under 40 LPA is out
     # whatever the company; a stated 40+ passes; with none, the company's
     # pay tier must make 40 LPA+ plausible at this level (india_pay_ok).
@@ -4658,11 +4707,27 @@ GEO_FAVOURED_RE = re.compile(r"netherlands|nederland|amsterdam|rotterdam|utrecht
 MATCH_MIN = 50       # hard cutoff: nothing below is alerted, queued or tailored
 P3_MIN = 75          # Priority 3 only when exceptional
 INDIA_LPA_FLOOR = 40     # the owner already earns 40 LPA+ (Noida)
-INDIA_LPA_BOOST = 50     # 50-80 LPA+ is the target band
-# Rough INR per unit, January 2027 — only used to hold a foreign-currency
-# salary for an India-remote role against the 40 LPA floor.
+# Rough INR per unit, January 2027 — puts a stated salary in any currency
+# on one scale for the India floor and the pay targets below.
 INR_PER = {"INR": 1, "USD": 85, "EUR": 92, "GBP": 108, "CAD": 61, "AED": 23, "SGD": 64, "AUD": 56,
            "CHF": 97, "SEK": 8, "NOK": 8, "DKK": 12}
+# Owner's pay targets (2027-01-02), yearly base: India 60 LPA, Canada CAD
+# 150k, Europe EUR 120k, UAE "similar" (EUR 120k ~ AED 480k). UK, APAC and
+# remote use the EUR figure. A stated top of range at/above target earns full
+# pay points; clearly under it (<85%) is flagged "Below target pay". Only the
+# India 40 LPA floor rejects.
+PAY_TARGETS = {"india": ("INR", 60e5), "canada": ("CAD", 150_000), "uae": ("AED", 480_000),
+               "default": ("EUR", 120_000)}
+INDIA_LPA_BOOST = 60     # = the India target, in lakhs
+# Where the owner can already work: India (citizen), Canada (work permit,
+# 2027-01-02). Only feasibility uses it — a Canada post saying "no
+# sponsorship" is still rejected (reject_reason), by the owner's choice.
+WORK_AUTH_REGIONS = {"india", "canada"}
+
+
+def pay_target_lakhs(region):
+    cur, amt = PAY_TARGETS.get(region) or PAY_TARGETS["default"]
+    return amt * INR_PER[cur] / 1e5
 
 
 def geo_tier(region):
@@ -4853,6 +4918,8 @@ def comp_info(job, region):
             lo, hi = k(m.group(2), m.group(3)), k(m.group(4), m.group(5) or m.group(3))
             if 20_000 <= lo <= hi <= 2_000_000:
                 text = f"{cur} {lo:,.0f}–{hi:,.0f}"
+                if cur in INR_PER:
+                    lakhs = (lo * INR_PER[cur] / 1e5, hi * INR_PER[cur] / 1e5)
     if text:
         return {"status": "listed", "text": text, "lakhs": lakhs}
     return {"status": "unlisted", "lakhs": None,
@@ -4889,7 +4956,7 @@ def job_flags(job, region):
     desc = job.get("description") or ""
     loc = (job.get("location") or "").lower()
     flags = []
-    if _SPONSOR_YES_RE.search(desc) and not blocks_sponsorship(desc):
+    if region != "india" and _SPONSOR_YES_RE.search(desc) and not blocks_sponsorship(desc):
         flags.append("Visa sponsorship")
     if _RELOC_RE.search(desc):
         flags.append("Relocation")
@@ -4897,6 +4964,9 @@ def job_flags(job, region):
         flags.append("Remote")
     if region != "india" and blocks_sponsorship(desc):
         flags.append("No sponsorship")
+    comp = comp_info(job, region)
+    if comp["lakhs"] and comp["lakhs"][1] < 0.85 * pay_target_lakhs(region):
+        flags.append("Below target pay")
     return flags
 
 
@@ -4969,8 +5039,13 @@ def score_breakdown(job, row=None, region=None):
     if tier in ("0-quant", "6-ai-startup", "7-premium"):
         pay_pts += 2
     if comp["lakhs"]:
-        hi = comp["lakhs"][1]
-        pay_pts = max(pay_pts, 15 if hi >= INDIA_LPA_BOOST else 10 if hi >= INDIA_LPA_FLOOR else 0)
+        hi, target = comp["lakhs"][1], pay_target_lakhs(region)
+        if hi >= target:
+            pay_pts = 15
+        elif hi >= 0.85 * target:
+            pay_pts = max(pay_pts, 10)
+        else:
+            pay_pts = min(pay_pts, 4)     # stated, and well under the owner's target
     pay_pts = min(15, pay_pts)
 
     # geo tier 0-15
@@ -4993,7 +5068,7 @@ def score_breakdown(job, row=None, region=None):
 
     # remote / relocation feasibility 0-5
     flags = job_flags(job, region)
-    if region == "india" or "Visa sponsorship" in flags or "Relocation" in flags:
+    if region in WORK_AUTH_REGIONS or "Visa sponsorship" in flags or "Relocation" in flags:
         feas = 5
     elif "Remote" in flags:
         feas = 4

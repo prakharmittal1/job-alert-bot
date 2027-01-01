@@ -83,6 +83,9 @@ work, resume skills) + seniority 15 + pay/upside 15 + geo tier 15 + company
 quality 10 + remote/relocation feasibility 5, minus a CRUD/agency penalty.
 Below 50 is dropped silently. India roles stating under ₹40 LPA are dropped;
 undisclosed pay at a strong company is tagged "Comp Unlisted – Verify".
+Stated pay is held against the owner's targets (India ₹60 LPA, Canada CAD
+150k, Europe €120k, UAE similar): under 85% of target is flagged "Below target
+pay". A "no sponsorship" post is dropped everywhere except India.
 
 ## Apply kit (local; everything it writes is gitignored)
 ```bash

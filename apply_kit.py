@@ -286,6 +286,23 @@ def header(j):
             f"Location: {j['location']}")
 
 
+ASIA_REGIONS = {"india", "apac"}
+
+
+def contact_for(j, ev):
+    """Owner 2027-01-02: India/Asia roles use the Noida block, all others the
+    non-Asia one (profile/evidence.json `contacts`)."""
+    c = ev.get("contacts") or {}
+    return c.get("asia" if j.get("region") in ASIA_REGIONS else "other") or {"resume_line": ev.get("contact", "")}
+
+
+def logistics_for(j, ev):
+    lg, r = ev.get("logistics") or {}, j.get("region") or "default"
+    pick = lambda d: (d or {}).get(r) or (d or {}).get("default") or "fill in"
+    return {"comp": pick(lg.get("comp_target")), "auth": pick(lg.get("work_auth")),
+            "notice": lg.get("notice") or "fill in", "citizenship": lg.get("citizenship", "")}
+
+
 def cmd_packet(a):
     t = load_tracker()
     j = find(t, a.uid)
@@ -305,6 +322,11 @@ def cmd_packet(a):
              f"- Domain terms: {', '.join(an['domains']) or '—'}", "",
              "## Profile match", f"- In JD and in profile (use these words): {', '.join(an['have']) or '—'}",
              f"- In JD, NOT in profile (never claim; address honestly if required): {', '.join(an['gap']) or '—'}", "",
+             "## Use for this application (profile/evidence.json)",
+             f"- Resume contact line: {contact_for(j, ev).get('resume_line')}",
+             f"- Form address / phone: {contact_for(j, ev).get('address', '—')} · {contact_for(j, ev).get('phone', '—')}",
+             f"- Pay target: {logistics_for(j, ev)['comp']} · Work authorisation: {logistics_for(j, ev)['auth']}",
+             f"- Notice: {logistics_for(j, ev)['notice']}", "",
              "## Evidence ranked for this role (ids from profile/evidence.json)"]
     brief += [f"{n}. [{bid}] (fit {s}) {text}" for n, (bid, s, text) in enumerate(an["ranked"], 1)]
     brief += ["", "Projects: " + "; ".join(f"[{pid}] {name} (fit {s})" for pid, s, name in an["projects"]), "",
@@ -319,8 +341,11 @@ def cmd_packet(a):
             "> Drafts for you to review. Nothing is sent or submitted for you.", "",
             "## Why this company?", "_To be written with `/tailor " + j["uid"][:8] + "` in Claude Code._", "",
             "## Describe a complex AI / frontend system you architected", "_—_", "",
-            "## Compensation expectations", "_—_", "", "## Location / relocation / work authorisation", "_—_", "",
-            "## Notice period / start date", "_Fill in: not in any resume._", "",
+            "## Application form details",
+            f"- Address: {contact_for(j, ev).get('address', '—')}", f"- Phone: {contact_for(j, ev).get('phone', '—')}", "",
+            "## Compensation expectations", f"{logistics_for(j, ev)['comp']} (check the posted range first)", "",
+            "## Location / relocation / work authorisation", f"{logistics_for(j, ev)['auth']}", "",
+            "## Notice period / start date", f"{logistics_for(j, ev)['notice']}", "",
             "## Cover note (only if the form asks)", "_—_", "",
             "## Outreach (LinkedIn / email, 3 lines)", "_—_", ""]), encoding="utf-8")
     j["packet_dir"] = str(d.relative_to(HERE))

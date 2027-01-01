@@ -152,7 +152,19 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   (`below_cutoff`). Below-cutoff roles aren't marked seen (re-judged next
   run). Each match carries `comp` (`comp_info`: stated pay or "Comp Unlisted
   – Verify" for India) and `flags` (`job_flags`: Visa sponsorship,
-  Relocation, Remote, No sponsorship). Cross-source dedup: `job_fingerprint`
+  Relocation, Remote, No sponsorship, Below target pay). **Work authorisation
+  & pay targets (owner, 2027-01-02):** Indian citizen; **holds a Canadian
+  work permit** (`WORK_AUTH_REGIONS` = India + Canada → full feasibility
+  points), but a Canada post that says "no sponsorship" is STILL rejected —
+  owner won't apply to employers that aren't sponsor-friendly; only India
+  ignores sponsorship text. `PAY_TARGETS`: India ₹60 LPA, Canada CAD 150k,
+  Europe/UK/remote €120k, UAE ≈ AED 480k; a stated top of range ≥ target
+  earns 15 pay points, under 85% of it caps pay at 4 and flags "Below target
+  pay" (no rejection; only the India 40 LPA floor rejects). The apply kit
+  picks the resume contact block by region (an Asia block for India/APAC,
+  another elsewhere) and fills pay/notice/work-auth answers from the private
+  `profile/evidence.json` — never put those details in tracked files.
+  Cross-source dedup: `job_fingerprint`
   (company+title+first location) and `canonical_url` keys in seen_jobs.json. **Don't hardcode skills** — they load from the resume via
   `load_skills()` against `SKILL_VOCAB`.
 - **Geo tiers (owner, 2027-01-01): P1 India + Canada, P2 Germany/Sweden/
@@ -492,6 +504,18 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   ID"), so seen_jobs.json still dedupes. Check for such a front before
   adding a Workday row. Broadcom / VMware, Salesforce, Fidelity, Visa,
   Intel, CrowdStrike and ~50 others have none found.
+  **2027-01-02: five more moved off the bot check.** Snap → careers.snap.com
+  `/api/jobs` (`fetch_snap`; the site's own Elasticsearch feed, R req ids;
+  descriptions from `/job?id=` pages). Nike and Intact → their Paradox
+  career sites (`sitemap_jobs` on the hashed `sitemap-<hash>-en(-us).xml`,
+  `/<slug>/job/R-…`, JSON-LD). Gartner → jobs.gartner.com sitemap (needs an
+  XML Accept header: the bot's default JSON Accept gets 406; ids are the
+  leading number of `/jobs/job/<id>-<slug>`). ecobee → careers.generac.com
+  sitemap (JSON-LD `type="application/ld&#x2B;json"`, now accepted). Found
+  by grepping each blocked company's careers page for ATS/Paradox links and
+  reading robots.txt sitemaps; Target, Zendesk, CrowdStrike, BrowserStack,
+  Blackstone, Trend Micro, Magnite, Paper, Interac, BlackBerry, CAE, Ciena,
+  Samsung and Fidelity's own sites link straight to Workday (none found).
 - Finding a Workday host/site: POST `/wday/cxs/{tenant}/{site}/jobs`. Right
   host+tenant with a wrong SITE returns **404 (errorCode S21)**; a wrong host or
   tenant returns **422** (re-verified 2026-10-06 — this note previously had it

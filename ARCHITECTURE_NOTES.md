@@ -45,6 +45,12 @@ ingestion. The existing engine was kept and upgraded in place.
    30–45 LPA. Low-tier and unrated employers without a stated salary are
    dropped, as they can't be verified. Undisclosed roles that pass are tagged
    "Comp Unlisted – Verify".
+4b. **Pay targets and work authorisation (owner, 2027-01-02).** Targets:
+   India ₹60 LPA, Canada CAD 150k, Europe €120k, UAE similar. They score and
+   flag; they don't reject (only the India 40 LPA floor does). The owner
+   holds a Canadian work permit, which earns Canada roles full feasibility
+   points. "No sponsorship" posts are still dropped in Canada: the owner
+   only wants sponsor-friendly employers.
 5. **Referral order.** Referrals now lead *within* a geo tier; the brief's
    order (Geo → Match → Freshness) comes first. Referral companies also score
    10/10 for company quality.

@@ -10,7 +10,9 @@ loop: write drafts only. Never submit, email or message anyone.
    folder) and read its `jd.md` and `brief.md`, plus `profile/master_profile_v2.md`
    and `profile/evidence.json`. If the match is under 50%, stop and say so.
 2. Write `resume.md` in the packet folder, one page:
-   - `# Name`, then one contact line (from evidence.json).
+   - `# Name`, then the contact line the brief's "Use for this application"
+     section gives (the Asia block for India/APAC, the other block elsewhere). Canada roles add
+     "Canadian work permit holder" to that line.
    - `## Summary`: 2–3 lines written for THIS company's product and the JD's
      problems, bridging frontend depth and AI engineering. Lead with the
      archetype the brief names (master_profile_v2.md §4).
@@ -37,8 +39,10 @@ loop: write drafts only. Never submit, email or message anyone.
    - Why this company (from the JD: product, problem, stage).
    - The complex AI/frontend system answer: pick W-SUB-1/W-SUB-2/OS-2/W-LR-2 by
      fit, in situation → architecture → trade-offs → result form.
-   - Compensation, location/relocation/work authorisation, notice period: from
-     master_profile_v2.md §9 (mark unknowns "fill in").
+   - Compensation, location/relocation/work authorisation, notice period,
+     form address/phone: from the brief's "Use for this application" section
+     (evidence.json `logistics` / `contacts`). Never state a US address as US
+     work authorisation.
    - A cover note only if the role or form benefits, and a 3-line outreach
      message for a recruiter or hiring manager.
 6. Run `python apply_kit.py render $ARGUMENTS`, then read the ATS report. It
