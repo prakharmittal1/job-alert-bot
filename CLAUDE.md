@@ -1,8 +1,12 @@
 # CLAUDE.md — Job Alert Bot
 
-Personal bot: watches ~760 target companies' job boards and emails NEW roles that
-match title + location + profile, REFERRAL companies first, then by match score.
-Single-file Python + a CSV of targets. Keep it that way.
+Personal bot: watches ~800 job sources (company boards, government portals,
+aggregators) and emails NEW roles scoring ≥50% for a frontend-first senior
+engineer moving into AI product engineering, sorted P1 India/Canada → P2
+EU/UK/UAE → P3, then referral, match %, freshness. Single-file Python + a CSV
+of targets; the local apply kit (`apply_kit.py`) is the one separate tool.
+Owner's deadline to switch companies: 2027-05-31. Design notes and the
+2027-01-01 assumptions: `ARCHITECTURE_NOTES.md`.
 
 ## Commands
 - Install: `pip install -r requirements.txt`
@@ -18,6 +22,13 @@ Single-file Python + a CSV of targets. Keep it that way.
 - Regenerate the CI skills snapshot after editing the resume (then commit it):
   `python job_alert_bot.py --dump-skills`
 - Syntax check: `python -c "import ast; ast.parse(open('job_alert_bot.py').read())"`
+- Apply kit (local, personal output gitignored): `python apply_kit.py sync
+  [--ci 4]` (pull matches from the last CI runs' `matches-<run>` artifacts or
+  the local `matches_export.json`), `queue`, `show <uid>`, `packet <uid>`,
+  then `/tailor <uid>` in Claude Code writes resume.md / tailoring_diff.md /
+  packet drafts from `profile/` (master_profile_v2.md + evidence.json), then
+  `render <uid>` (headless-Chrome PDF + ATS check), `status <uid> Applied`
+  (refuses a second application to the same role), `dashboard`.
 
 ## Architecture — prefer public JSON, scrape only where there is none
 - Order of preference: an ATS's public JSON API → the JSON a company's OWN
@@ -113,17 +124,43 @@ Single-file Python + a CSV of targets. Keep it that way.
   management, rendering…) in the core text (owner, 2026-10-24: Freshworks'
   "Staff Engineer - Full Stack"); generic titles still need the stack
   named. A backend title needs a UI term, not just "TypeScript". A description under
-  `SHORT_DESC` only passes on a frontend/full-stack title. **AI words never
-  qualify a job** — `AI_BOOST_TERMS` (LLM, agents, MCP, RAG, AI SDK) only add
-  to the score → `off_focus()` (backend-focused, Java-dominant, .NET,
+  `SHORT_DESC` only passes on a frontend/full-stack title. **AI product
+  work qualifies (owner, 2027-01-01, reversing 2026-10-24's "AI words never
+  qualify")**: `ai_product_qualifies()` — AI / founding / product titles
+  (`AI_TITLE_TERMS`, `FOUNDING_TITLE_TERMS`) need 2+ distinct
+  `ai_app_signals` (LLM, agents, RAG, MCP, evals, streaming UX, model APIs…)
+  in the core text plus product/UI work; a generic title needs 3+ AND UI
+  evidence, so Copilot-usage / prompt / SQL roles stay out. Before the gate,
+  `is_ml_research()` drops research / training / MLOps posts (3+
+  `_ML_RESEARCH_RE` signals: PyTorch, CUDA, pretraining, PhD, kernels…)
+  unless the title is plainly frontend → `off_focus()` (backend-focused, Java-dominant, .NET,
   Angular/Vue without React, QA) → experience (>`EXP_HARD_MAX`=8 years out;
   unlevelled title asking ≤2 years is junior) → sponsorship (ignored for
-  India) → India pay tier. Also kept from 2026-10-06: Java-type title needs a
+  India) → India pay (owner, 2027-01-01): a stated salary under
+  `INDIA_LPA_FLOOR` (40 LPA; `india_pay_lakhs` reads "₹45-60 LPA", "INR
+  50,00,000", "1.2 Cr", ignores insurance/bonus figures) is out at any
+  company; a stated 40+ passes anywhere; with none, `india_pay_ok()` —
+  top/high any level, mid/lead from Lead/Staff/Founding, low and unrated
+  (portals, aggregators) no. Also kept from 2026-10-06: Java-type title needs a
   frontend term, .NET titles out, "Web 3" is crypto, "sde" whole-word.
-  `fit_score()` is the 0-100 match score (title family, core stack, resume
-  skills, UI-work words, AI boost, experience, pay tier, level); it only
-  orders. **Don't hardcode skills** — they load from the resume via
+  **Score (owner, 2027-01-01): `score_breakdown()`** = role fit (title
+  family + core stack + AI product signals + resume skills) 40, seniority 15,
+  pay/upside 15 (pay tier, tier, stated LPA), geo tier 15 (P1 15, P2 10, NL/DE
+  12, P3 4), company quality 10 (referral 10, network 8, premium/quant 8…),
+  feasibility 5 (India / sponsorship / relocation 5, remote 4), minus 10 for
+  CRUD/agency signals. **Hard cutoff `MATCH_MIN`=50; P3 needs `P3_MIN`=75**
+  (`below_cutoff`). Below-cutoff roles aren't marked seen (re-judged next
+  run). Each match carries `comp` (`comp_info`: stated pay or "Comp Unlisted
+  – Verify" for India) and `flags` (`job_flags`: Visa sponsorship,
+  Relocation, Remote, No sponsorship). Cross-source dedup: `job_fingerprint`
+  (company+title+first location) and `canonical_url` keys in seen_jobs.json. **Don't hardcode skills** — they load from the resume via
   `load_skills()` against `SKILL_VOCAB`.
+- **Geo tiers (owner, 2027-01-01): P1 India + Canada, P2 Germany/Sweden/
+  Finland/`europe` (UK, IE, NL…)/UAE, P3 `apac` + `remote`** (`GEO_TIER`).
+  A remote role open to India/Canada residents files under that country.
+  Ingestion follows it: `fetch_all` starts P1 boards first (random within a
+  tier) and the Workday lane orders referral → `row_geo_priority` (CSV
+  `region`) → oldest `ok_at`.
 - Regions (owner, 2026-10-25): India, Canada, Germany, Sweden, Finland, UK &
   Ireland, western/northern Europe (NL, FR, ES, PT, IT, DK, NO, BE, AT, CH,
   LU — region `europe`), Australia / Singapore / Hong Kong (`apac`) and UAE
@@ -155,7 +192,7 @@ Single-file Python + a CSV of targets. Keep it that way.
   error, so it is marked), so they get one first check under the mark. Add
   the row and bump the mark whenever a row's source changes.
 - First check of a company (no `"<Company>:<CHECKED_MARK>"` key in
-  seen_jobs.json; the mark is `__checked_2026-10-26__` — bumping it
+  seen_jobs.json; the mark is `__checked_2027-01-01__` (bumped for the 2027-01-01 rules) — bumping it
   re-backfills every board once, done when the rules changed): its matches
   are shown regardless of age, once (`BACKFILL_DAYS`), and candidates get
   their detail calls too — otherwise
@@ -165,8 +202,9 @@ Single-file Python + a CSV of targets. Keep it that way.
 - `_parse_date()` handles epoch s/ms, ISO with nanoseconds or "+0000", RFC 822,
   "… UTC", Workday "Posted 3 Days Ago". TikTok/Kula/BambooHR/Pinpoint expose no
   date: those roles surface once and `seen_jobs.json` dedupes them.
-- Email: one list, `ranked_matches()` = referrals first, then match score.
-  Each role: company, title, location, link, score/100, core skills matched
+- Email: one list, `ranked_matches()` = geo tier → referral → match % →
+  freshness. Each role: P-tier, location, match %, comp status, age, flags,
+  link, core skills matched
   (`explain_match`). Referral and referral-network companies get a ⭐
   (`STAR`, owner 2026-12-16: an emoji instead of "REFERRAL"/"★ network";
   the subject counts them). The "AI boost" and "Step up" lines were dropped
@@ -291,6 +329,21 @@ Single-file Python + a CSV of targets. Keep it that way.
 
 ## Conventions
 - Single-file, dependency-light (`requests`, `pypdf` only). No web framework.
+  `apply_kit.py` (local only: queue, packets, rendering, tracker) imports the
+  bot; PDFs come from the installed Chrome (`--headless --print-to-pdf`), no
+  new dependency. Tailoring text is written by Claude Code on request
+  (`.claude/commands/tailor.md`), never by an API call (owner, 2027-01-01).
+- Aggregators (tier `9-aggregator`, 2027-01-01): Himalayas search
+  (`fetch_himalayas`, keyless, country=IN/CA/NL/DE/GB/IE/AE, salary field),
+  Arbeitnow (`fetch_arbeitnow`, keyless EU feed), Adzuna (`fetch_adzuna`, off
+  until `ADZUNA_APP_ID`/`ADZUNA_APP_KEY` secrets exist). They're in
+  `PORTAL_FETCHERS`, so `portal_skip()` applies and each job names `employer`.
+- `matches_export.json` (gitignored): this run's ≥50% matches with full JD,
+  score parts, comp and flags — CI uploads it as artifact `matches-<run id>`
+  (30 days); the dry run writes every current match there.
+- Source health also keeps `last_run`, `status` (ok/zero/error/blocked),
+  `jobs_fetched`, `http_error_count` (consecutive failing runs) and
+  `consecutive_zero_runs`; 3 zero runs on a small board is an email note.
 - Adding a source: write `fetch_x(token)` returning the standard dict shape, then
   register it in `ATS_FETCHERS` (or `CUSTOM_FETCHERS`).
 - Workday needs host + site: add to `WORKDAY_BOARDS`, or just put the company's

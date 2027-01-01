@@ -1,14 +1,20 @@
 # Job Alert Bot
 
-Watches ~550 target companies' job boards and emails you **new** roles that are a
-step up: senior frontend / full-stack / software engineer jobs in India, Canada,
-the UK & western/northern Europe, Australia, Singapore, Hong Kong or the UAE (or
-remote open to them), REFERRAL companies first.
+Watches ~800 job sources (company boards, government portals, aggregators) and
+emails you **new** roles scoring **≥50%** for a frontend-first senior engineer
+moving into AI product engineering: senior/staff frontend, full-stack, AI
+product / applied AI (app layer) and founding-engineer roles. Sorted by geo tier
+(**P1** India + Canada → **P2** EU, UK/Ireland, UAE → **P3** APAC and worldwide
+remote, shown only at ≥75%), then referral, match %, freshness. A local apply kit
+turns matches into tailored resumes and application packets.
+Design decisions: [ARCHITECTURE_NOTES.md](ARCHITECTURE_NOTES.md).
 
 ## Files
 - `job_alert_bot.py` — the bot
 - `career-pages.csv` — your target companies (company, tier, region, careers URL,
   ATS, token, pay tier, confidence, notes)
+- `apply_kit.py` — local queue, application packets, resume rendering, tracker
+- `.claude/commands/tailor.md` — `/tailor <uid>` in Claude Code writes the tailored resume + packet
 - `requirements.txt` — deps (`requests`, `pypdf`)
 - `.github/workflows/job-alerts.yml` — GitHub Actions scheduler (every 6 h)
 - `resumes/Prakhar_Mittal.pdf` — your resume (gitignored; skills are read from it)
@@ -72,11 +78,27 @@ Canadian work permit (LMIA route), Sweden's Platsbanken (JobTech API) and
 Finland's Job Market Finland. Staffing agencies, IT-services firms and companies
 already read directly are skipped; the digest names the real employer.
 
-**Match score (0–100)** = title family + core stack + other resume skills + how
-much UI work the post describes + AI boost + experience in band + company pay
-tier + explicit Senior/Staff level.
+**Match score (0–100)** = role fit 40 (title family, frontend stack, AI product
+work, resume skills) + seniority 15 + pay/upside 15 + geo tier 15 + company
+quality 10 + remote/relocation feasibility 5, minus a CRUD/agency penalty.
+Below 50 is dropped silently. India roles stating under ₹40 LPA are dropped;
+undisclosed pay at a strong company is tagged "Comp Unlisted – Verify".
 
-The email is plain on purpose: one numbered list, **REFERRAL first, then score**.
+## Apply kit (local; everything it writes is gitignored)
+```bash
+python apply_kit.py sync --ci 4        # pull the last 4 CI runs' matches (or the local dry run's)
+python apply_kit.py queue              # New + Shortlisted, Geo tier → match % → freshness
+python apply_kit.py packet <uid>       # outputs/resumes/{company}_{role}_{date}/ jd.md brief.md packet.md
+#   then in Claude Code:  /tailor <uid>   (resume.md, tailoring_diff.md, packet drafts)
+python apply_kit.py render <uid>       # resume.pdf via headless Chrome + ATS check
+python apply_kit.py status <uid> Applied   # New/Shortlisted/Applied/Interviewing/Rejected/Archived
+python apply_kit.py dashboard          # outputs/dashboard.html
+```
+Nothing is ever submitted for you. The master profile (`profile/`) is the only
+source tailored resumes may draw from.
+
+The email is plain on purpose: one numbered list, **geo tier, then referral, then
+match %**; each line shows tier, match %, comp status, age and visa/relocation/remote flags.
 Each role shows company, title, location, link (the job description, not the
 apply form), score, core skills matched, AI boost terms, the REFERRAL tag, and
 a one-line reason it is a step up. Identical postings in several cities are

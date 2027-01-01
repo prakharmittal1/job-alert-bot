@@ -10,6 +10,8 @@ from datetime import datetime, timedelta, timezone
 import job_alert_bot as bot
 
 NOW = datetime.now(timezone.utc).isoformat()
+# a date inside every freshness window (fixtures used to hard-code December 2026)
+RECENT = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
 FE = "We build with React, TypeScript and Next.js. 5+ years of experience."
 BE = "You will build distributed Java services on Kubernetes. 5+ years of experience."
 
@@ -286,6 +288,133 @@ def pay_tier_cases():
              bot.matches(j := job("Bengaluru, India; Berlin, Germany"), pay_tier="mid") and j["region"] == "germany")]
 
 
+AI_PRODUCT = ("We're building AI-native workflows for finance teams. You'll own LLM-powered product features "
+              "end to end: agentic workflows with tool calling, RAG over customer documents, streaming chat "
+              "interfaces and evals for quality. Our product is built with TypeScript, React and Node.js, "
+              "and you will ship user-facing features weekly with design and product. 5+ years of experience.")
+ML_RESEARCH = ("Train large models: pretraining and distributed training on GPU clusters with PyTorch and CUDA. "
+               "Optimize inference kernels and quantization. PhD in machine learning with publications at "
+               "NeurIPS or ICML. Work on LLM agents and RAG research. 5+ years of experience.")
+
+
+def intel_cases():
+    """Owner brief of 2027-01-01: AI-product roles qualify, ML research is out,
+    India 40 LPA floor, >=50% composite score, geo-tier ranking, dedup, health."""
+    j = lambda title, loc, desc=FE, **kw: {"title": title, "location": loc, "description": desc,
+                                           "posted": NOW, "id": "x", "url": "https://x/jobs/1", **kw}
+    top = {"company": "Acme", "tier": "global", "pay_tier": "top"}
+    high = {"company": "Acme", "tier": "global", "pay_tier": "high"}
+    low = {"company": "Acme", "tier": "5-eu", "pay_tier": "low"}
+
+    def score(job, row):
+        bot.reject_reason(job, pay_tier=row["pay_tier"])
+        return bot.score_breakdown(job, row)
+
+    fe_india = j("Senior Frontend Engineer", "Bengaluru, India")
+    generic_de = j("Senior Software Engineer", "Leipzig, Germany", "You will build our customer portal. "
+                   "Requirements: React. 5+ years of experience building web software for our clients. " * 3)
+    remote_fe = j("Senior Frontend Engineer", "Remote")
+    items = [{"company": c, "title": "t", "location": loc, "url": "", "region": r, "fit": f, "age": 1,
+              "geo_tier": bot.geo_tier(r), "referral": ref}
+             for c, loc, r, f, ref in [("A", "Remote", "remote", 95, False), ("B", "Berlin", "germany", 90, True),
+                                       ("C", "Pune", "india", 60, False), ("D", "Toronto", "canada", 70, False)]]
+    health = {}
+    err = RuntimeError("500 Server Error")
+    bot.check_health([({"company": "Zed"}, [], err)], health, today="2027-01-01")
+    bot.check_health([({"company": "Yo"}, [], None)], health, today="2027-01-01")
+    bot.check_health([({"company": "Yo"}, [], None)], health, today="2027-01-02")
+    reason = lambda job, pay: bot.reject_reason(job, pay_tier=pay) or "match"
+    return [
+        ("AI product engineer (LLM/agents/RAG + TS product) qualifies",
+         bot.matches(j("Senior AI Product Engineer", "Toronto, Canada", AI_PRODUCT), pay_tier="high")),
+        ("founding engineer at an AI startup qualifies",
+         bot.matches(j("Founding Engineer", "Amsterdam, Netherlands", AI_PRODUCT), pay_tier="high")),
+        ("generic title with AI product work + React qualifies",
+         bot.matches(j("Senior Software Engineer", "Bengaluru, India", AI_PRODUCT), pay_tier="top")),
+        ("ML research / training role is out",
+         reason(j("Applied AI Engineer", "Toronto, Canada", ML_RESEARCH), "top") == "ML research / model training / MLOps role"),
+        ("India: stated 25-30 LPA dropped even at a top company",
+         "below ₹40 LPA" in reason(j("Senior Frontend Engineer", "Pune, India", FE + " CTC: ₹25-30 LPA."), "top")),
+        ("India: stated 45-60 LPA kept at an unrated employer",
+         bot.matches(j("Senior Frontend Engineer", "Pune, India", FE + " Salary ₹45 - 60 LPA."), pay_tier="")),
+        ("India: insurance 'lakh' is not pay",
+         bot.india_pay_lakhs("Health insurance cover of ₹10 lakhs for your family.") is None),
+        ("India pay parse: INR absolute range", bot.india_pay_lakhs("INR 50,00,000 - 70,00,000 per annum") == (50, 70)),
+        ("India pay parse: crore", bot.india_pay_lakhs("Up to 1.2 Cr fixed") == (120, 120)),
+        ("India pay parse: years are not lakhs", bot.india_pay_lakhs("5-8 years of experience") is None),
+        ("years: parenthetical after 'years' (Harvey)", bot.years_required("8+ years (post-BS/MS) of frontend-focused software engineering experience") == {8}),
+        ("comp: 'CAD $196,800 - $270,600' is CAD", bot.comp_info({"description": "Compensation CAD $196,800 - $270,600"}, "canada")["text"] == "CAD 196,800–270,600"),
+        ("India: mid-pay Staff kept, Senior dropped",
+         bot.matches(j("Staff Frontend Engineer", "Noida, India"), pay_tier="mid")
+         and not bot.matches(j("Senior Frontend Engineer", "Noida, India"), pay_tier="mid")),
+        ("India undisclosed salary at a high-pay company: Comp Unlisted – Verify",
+         bot.comp_info(fe_india, "india")["text"] == "Comp Unlisted – Verify"),
+        ("foreign-currency salary held against the floor",
+         round(bot.comp_info({"salary": {"min": 60000, "max": 80000, "currency": "USD"}}, "india")["lakhs"][1]) == 68),
+        ("score: P1 senior frontend at a high-pay company clears 50", score(fe_india, high)["total"] >= 60),
+        ("score: generic low-pay agency-ish Germany role falls below 50",
+         bot.below_cutoff(score(generic_de, low))),
+        ("score: P3 remote needs an exceptional score", bot.below_cutoff(score(remote_fe, high))),
+        ("score: parts sum to the total", sum(score(fe_india, top)["parts"].values()) == score(fe_india, top)["total"]),
+        ("ranking: geo tier, then referral, then score",
+         [m["company"] for m in bot.ranked_matches(items)] == ["D", "C", "B", "A"]),
+        ("geo priority of CSV rows", [bot.row_geo_priority({"region": r}) for r in
+                                      ("India/EU", "Canada", "UAE", "EU/APAC", "US", "APAC")] == [1, 1, 2, 2, 3, 3]),
+        ("flags: sponsorship + relocation", bot.job_flags({"description": "We offer visa sponsorship and "
+                                                           "relocation support.", "location": "Berlin"}, "germany")
+         == ["Visa sponsorship", "Relocation"]),
+        ("dedup: fingerprint ignores ids and case",
+         bot.job_fingerprint("Acme Inc", "Senior Frontend Engineer", "Berlin, Germany; Remote")
+         == bot.job_fingerprint("ACME INC", "Senior  Frontend Engineer", "berlin, germany")),
+        ("dedup: canonical URL drops query and trailing slash",
+         bot.canonical_url("https://Jobs.X.com/a/123/?utm=1#top") == "url:jobs.x.com/a/123"),
+        ("health: error recorded with status and error count",
+         health["Zed"]["status"] == "error" and health["Zed"]["http_error_count"] == 1),
+        ("health: consecutive zero runs counted",
+         health["Yo"]["consecutive_zero_runs"] == 2 and health["Yo"]["status"] == "zero"),
+        ("language: 'with German' in the title is out",
+         bot.needs_other_language("Senior Full Stack Engineer with German (f/m/x)", "")),
+    ]
+
+
+def apply_kit_cases():
+    """Local apply kit: markdown render, duplicate-application block, queue order."""
+    import apply_kit as ak
+    import tempfile
+    from pathlib import Path
+    saved = ak.TRACKER
+    ak.TRACKER = Path(tempfile.mkdtemp()) / "tracker.json"
+    try:
+        base = {"company": "Acme", "title": "Senior Frontend Engineer", "location": "Berlin, Germany",
+                "url": "https://x", "fit": 70, "geo_tier": 2, "posted": NOW}
+        t = {}
+        ak.merge(t, [dict(base, uid="a1"), dict(base, uid="b2", location="Berlin, Germany"),
+                     dict(base, uid="c3", fit=40), dict(base, uid="d4", geo_tier=1, fit=55)], "test")
+        ak.save_tracker(t)
+        ak.main(["status", "a1", "Applied"])
+        try:
+            ak.main(["status", "b2", "Applied"])
+            blocked = False
+        except SystemExit as e:
+            blocked = "Blocked" in str(e)
+        t = ak.load_tracker()
+        added_after = {}
+        ak.merge(added_after, [], "x")
+        t2 = dict(t)
+        ak.merge(t2, [dict(base, uid="e5")], "later")
+        order = [j["uid"] for j in sorted(t.values(), key=ak.sort_key)]
+        page = ak.md_to_html("# Jane Doe\nDelhi · x@y.z\n## Experience\n### Co — Eng\n- Built **fast** UI\n")
+    finally:
+        ak.TRACKER = saved
+    return [("sub-50 match never queued", "c3" not in t),
+            ("second application to the same role blocked", blocked and t["b2"]["status"] == "New"),
+            ("a repost of an applied role folds into it on sync (stays Applied, no new entry)",
+             "e5" not in t2 and t2["a1"]["status"] == "Applied"),
+            ("queue: P1 before P2", order[0] == "d4"),
+            ("resume markdown renders headings, contact line and bullets",
+             "<h1>Jane Doe</h1>" in page and 'class="contact"' in page and "<li>Built <b>fast</b> UI</li>" in page)]
+
+
 def workday_facet_cases():
     """NVIDIA nests its country facet under locationMainGroup; pick the eligible ids."""
     facets = [{"facetParameter": "jobFamilyGroup", "values": [{"id": "a", "descriptor": "Engineering"}]},
@@ -524,9 +653,9 @@ def blocked_source_cases():
             '{"slug":"product","label":"Build the product"}]}}}}</script>')
     index = '<sitemapindex><sitemap><loc>https://c.example/sitemap-abc-en.xml</loc></sitemap></sitemapindex>'
     child = ('<urlset><url><loc>https://c.example/senior-software-engineer-react/job/R2000719901</loc>'
-             '<lastmod>2026-12-15T10:00:00+00:00</lastmod></url>'
+             f'<lastmod>{RECENT}T10:00:00+00:00</lastmod></url>'
              '<url><loc>https://c.example/meat-clerk-part-time-day/job/R2000700000</loc>'
-             '<lastmod>2026-12-15T10:00:00+00:00</lastmod></url>'
+             f'<lastmod>{RECENT}T10:00:00+00:00</lastmod></url>'
              '<url><loc>https://c.example/senior-frontend-engineer/job/R2000600000</loc>'
              '<lastmod>2025-01-01T00:00:00+00:00</lastmod></url></urlset>')
     page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Senior Software Engineer, React",'
@@ -764,7 +893,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases() + intel_cases() + apply_kit_cases()
     for name, ok in extra:
         if not ok:
             failed += 1

@@ -24,6 +24,7 @@ Fill the CONFIG block + SMTP env vars first. Runs without SMTP too (prints diges
 import base64
 import collections
 import csv
+import hashlib
 import html
 import io
 import json
@@ -97,6 +98,13 @@ ROLE_KEYWORDS = [
     # "R&D Engineer Software 5". Generic, so the description must show the stack.
     "senior engineer", "staff engineer", "lead engineer", "r&d engineer",
     "software engineering",
+    # AI product / app-layer roles (owner, 2027-01-01: frontend-first, moving
+    # into AI engineering). They qualify through ai_product_evidence(); ML
+    # research / training / MLOps stay out (ML_RESEARCH_RE, SPECIALISATION_EXCLUDE).
+    "ai engineer", "applied ai", "ai software engineer", "ai developer", "llm engineer",
+    "genai engineer", "gen ai engineer", "generative ai engineer", "ai product",
+    "founding engineer", "agent engineer", "agents engineer", "ai full stack",
+    "ai full-stack", "ai fullstack", "ai application",
     # (Local-language titles — Entwickler, Développeur... — were search terms
     # until 2026-10-06; the owner works in English/Hindi only, so they now
     # EXCLUDE a role instead: see LOCAL_LANGUAGE_TITLE_TERMS.)
@@ -122,7 +130,7 @@ ROLE_EXCLUDE = [
     "prompt", "prompting", "ai trainer", "ai tutor", "trainer", "tutor", "rlhf",
     "annotator", "annotation", "labeling", "labelling", "evaluator", "sql",
     "bi developer", "power bi", "tableau", "copilot studio", "low-code", "low code",
-    "no-code", "power platform", "sharepoint", "wordpress", "drupal", "sitecore",
+    "no-code", "power platform", "n8n", "zapier", "make.com", "sharepoint", "wordpress", "drupal", "sitecore",
     "aem", "magento", "pega", "appian", "mulesoft", "servicenow developer",
     "netsuite", "bi", "erp",
     # contract / temp roles are no step up in quality of life
@@ -178,8 +186,9 @@ MOBILE_TITLE_TERMS = ["mobile", "ios", "android", "react native", "flutter", "sw
                       "xamarin"]
 
 # --- Smart gate (owner, 2026-10-24) ---------------------------------------- #
-# Every posting mentions "AI", so AI words never qualify a job. The gate in
-# profile_evidence() passes only when React, TypeScript, Next.js, JavaScript
+# Every posting mentions "AI", so loose AI words never qualify a job: AI
+# product / app-layer work does, through ai_product_qualifies() (owner,
+# 2027-01-01). The stack gate in profile_evidence() passes only when React, TypeScript, Next.js, JavaScript
 # or GraphQL is part of the REQUIRED skills or core responsibilities: not a
 # nice-to-have, not "work with our frontend team", and not one name in a list
 # of alternative languages ("Java, C++, C#, Python, JavaScript or Go" is in
@@ -214,7 +223,8 @@ SHORT_DESC_TITLE_TERMS = [
     "typescript", "javascript", "next.js", "nextjs", "ui engineer", "ui developer",
     "web developer", "web engineer", "software engineer, product", "software engineer - product",
     "software engineer (product)", "product software engineer"]
-# AI terms only BOOST a job that already qualifies (owner, 2026-10-24).
+# Labels for the AI terms a post names (explain_match). Qualifying AI product
+# work is judged by ai_product_qualifies() / ai_app_signals() (2027-01-01).
 AI_BOOST_TERMS = {
     "llm": "LLM", "llms": "LLM", "large language model": "LLM", "large language models": "LLM",
     "ai agent": "Agents", "ai agents": "Agents", "agentic": "Agents", "llm agents": "Agents",
@@ -257,7 +267,9 @@ OTHER_LANGUAGES = [
 _LANGS = "|".join(OTHER_LANGUAGES)
 _LANG_TITLE_RE = re.compile(
     rf"\b(?:{_LANGS})[\s-]*(?:speak(?:ing|ers?)|fluent|native|language)\b"
-    rf"|\b(?:fluent|native|speaking)\s+(?:{_LANGS})\b|\(\s*(?:{_LANGS})\s*\)", re.I)
+    rf"|\b(?:fluent|native|speaking)\s+(?:{_LANGS})\b|\(\s*(?:{_LANGS})\s*\)"
+    # "Senior Full Stack Engineer with German (f/m/x)" (Arbeitnow, 2027-01-01)
+    rf"|\b(?:with|and|\+)\s+(?:{_LANGS})\b(?!\s+(?:market|customers?|office|team|compan))", re.I)
 LOCAL_LANGUAGE_TITLE_TERMS = [
     "entwickler", "softwareentwickler", "software-entwickler", "softwareingenieur",
     "informatiker", "développeur", "developpeur", "ingénieur", "programmeur", "desarrollador",
@@ -466,7 +478,7 @@ BACKFILL_DAYS = 10_000   # i.e. no age limit — the board still lists the role
 # board re-backfills once: roles that match only under the new rules (Staff
 # titles, NVIDIA beyond its first 600, DoorDash Canada/India) get alerted.
 # Roles already alerted stay deduped by their own keys.
-CHECKED_MARK = "__checked_2026-10-26__"
+CHECKED_MARK = "__checked_2027-01-01__"
 # A board that was blocked or broken (Workday's bot check, an error, a parser
 # that silently returned 0) misses every role posted while it was down: once
 # it answers again, MAX_AGE_DAYS alone would show only the last 3 days. So a
@@ -573,7 +585,7 @@ REGION_KEYWORDS = {
         "great britain", "gbr", "london", "manchester", "edinburgh", "glasgow", "bristol",
         "leeds", "belfast", "cardiff", "sheffield", "newcastle", "nottingham", "brighton",
         "ireland", "irl", "dublin", "cork", "galway", "limerick",
-        "netherlands", "nld", "amsterdam", "rotterdam", "utrecht", "eindhoven", "the hague",
+        "netherlands", "nederland", "noord-holland", "zuid-holland", "nld", "amsterdam", "rotterdam", "utrecht", "eindhoven", "the hague",
         "delft", "france", "fra", "paris", "lyon", "toulouse", "marseille", "lille",
         "nantes", "bordeaux", "grenoble", "sophia antipolis", "spain", "esp", "madrid",
         "barcelona", "valencia", "malaga", "málaga", "seville", "sevilla", "bilbao",
@@ -3850,9 +3862,122 @@ def _linkedin_search_describe(jobs, deadline):
     return jobs
 
 
+# --- Aggregators (owner brief, 2027-01-01: secondary coverage beyond the
+# curated boards). Public, keyless JSON APIs only (Adzuna needs a free key and
+# is skipped without one). Rows use tier `9-aggregator`; like the portals, each
+# job names its `employer`, and portal_skip() drops companies read directly,
+# staffing agencies and IT-services firms.
+HIMALAYAS_COUNTRIES = ["IN", "CA", "NL", "DE", "GB", "IE", "AE"]    # P1 first
+HIMALAYAS_PAGES = 5            # 20 a page, per country and keyword
+AGGREGATOR_DAYS = 30
+
+
+def fetch_himalayas(keyword):
+    """Himalayas' public job search: remote roles whose location restrictions
+    include a target country (a remote role open to India residents files
+    under India, so it is Priority 1). Full descriptions and, when posted,
+    salary in the API."""
+    out, cutoff = [], time.time() - AGGREGATOR_DAYS * 86400
+    for cc in HIMALAYAS_COUNTRIES:
+        for page in range(1, HIMALAYAS_PAGES + 1):
+            d = _get("https://himalayas.app/jobs/api/search",
+                     params={"q": keyword, "country": cc, "page": page}).json()
+            jobs = d.get("jobs") or []
+            for j in jobs:
+                restr = j.get("locationRestrictions") or []
+                eligible = [c for c in restr if c in ELIGIBLE_COUNTRIES]
+                if restr and not eligible:
+                    continue
+                # A list naming 10+ countries is a worldwide remote role with a
+                # few exclusions: it's Priority 3 ("Remote (worldwide)"), not a
+                # role for that country. Short lists keep their countries.
+                if not restr or len(restr) >= 10:
+                    where = "worldwide"
+                else:
+                    where = ", ".join(eligible)
+                out.append({
+                    "id": j.get("guid") or j.get("applicationLink"), "title": j.get("title", ""),
+                    "location": f"Remote ({where})", "url": j.get("guid") or j.get("applicationLink", ""),
+                    "description": _strip_html(j.get("description") or j.get("excerpt") or ""),
+                    "posted": j.get("pubDate"), "employer": j.get("companyName") or "",
+                    "salary": {"min": j.get("minSalary"), "max": j.get("maxSalary"),
+                               "currency": j.get("currency"), "period": j.get("salaryPeriod")},
+                    "via": f"Himalayas: remote role open to residents of {where}",
+                })
+            if len(jobs) < 20 or any((_num(j.get("pubDate")) or 0) < cutoff for j in jobs):
+                break
+    return out
+
+
+ARBEITNOW_PAGES = 10
+
+
+def fetch_arbeitnow(_token=None):
+    """Arbeitnow's public job-board API: English-friendly tech roles across
+    Germany, the Netherlands, the UK and the rest of the EU, with full text
+    and visa-sponsorship tags."""
+    out, cutoff = [], time.time() - AGGREGATOR_DAYS * 86400
+    for page in range(1, ARBEITNOW_PAGES + 1):
+        d = _get("https://www.arbeitnow.com/api/job-board-api", params={"page": page}).json()
+        rows = d.get("data") or []
+        for j in rows:
+            tags = " ".join(j.get("tags") or [])
+            desc = _strip_html(j.get("description") or "")
+            if "visa sponsorship" in tags.lower():
+                desc += " Visa sponsorship available."
+            out.append({
+                "id": j.get("slug"), "title": j.get("title", ""),
+                "location": (j.get("location") or "") + (" (Remote)" if j.get("remote") else ""),
+                "url": j.get("url", ""), "description": desc, "posted": j.get("created_at"),
+                "employer": j.get("company_name") or "",
+                "via": "Arbeitnow: English-friendly EU tech job board",
+            })
+        if not rows or min((_num(j.get("created_at")) or 0) for j in rows) < cutoff:
+            break
+    return out
+
+
+ADZUNA_COUNTRIES = ["in", "ca", "nl", "de", "gb"]
+
+
+def fetch_adzuna(keyword):
+    """Adzuna's job search API (free key: ADZUNA_APP_ID / ADZUNA_APP_KEY).
+    Without a key it returns nothing and says so once in the run notes.
+    Descriptions are ~500-char snippets, so only frontend-family titles can
+    pass the stack check (SHORT_DESC)."""
+    app_id, app_key = os.getenv("ADZUNA_APP_ID"), os.getenv("ADZUNA_APP_KEY")
+    if not (app_id and app_key):
+        note = "Adzuna is off: set ADZUNA_APP_ID and ADZUNA_APP_KEY (free at developer.adzuna.com) to add it."
+        if note not in RUN_NOTES:
+            RUN_NOTES.append(note)
+        return []
+    out = []
+    for cc in ADZUNA_COUNTRIES:
+        for page in (1, 2):
+            d = _get(f"https://api.adzuna.com/v1/api/jobs/{cc}/search/{page}", params={
+                "app_id": app_id, "app_key": app_key, "what": keyword, "results_per_page": 50,
+                "max_days_old": AGGREGATOR_DAYS, "sort_by": "date", "content-type": "application/json"}).json()
+            res = d.get("results") or []
+            for j in res:
+                sal = {"min": j.get("salary_min"), "max": j.get("salary_max"),
+                       "currency": {"in": "INR", "ca": "CAD", "gb": "GBP"}.get(cc, "EUR"), "period": "annual"}
+                out.append({
+                    "id": str(j.get("id")), "title": j.get("title", ""),
+                    "location": (j.get("location") or {}).get("display_name", ""),
+                    "url": j.get("redirect_url", ""), "description": _strip_html(j.get("description") or ""),
+                    "posted": j.get("created"), "employer": (j.get("company") or {}).get("display_name", ""),
+                    "salary": sal if j.get("salary_is_predicted") in ("0", 0) else {},
+                    "via": "Adzuna job search",
+                })
+            if len(res) < 50:
+                break
+    return out
+
+
 PORTAL_FETCHERS = {"ba_jobsuche": fetch_ba_jobsuche, "jobbank": fetch_jobbank,
                    "jobtech": fetch_jobtech, "tyomarkkinatori": fetch_tyomarkkinatori,
-                   "linkedin_search": fetch_linkedin_search}
+                   "linkedin_search": fetch_linkedin_search, "himalayas": fetch_himalayas,
+                   "arbeitnow": fetch_arbeitnow, "adzuna": fetch_adzuna}
 
 
 def _norm_company(name):
@@ -4053,39 +4178,10 @@ def _skill_score(text):
 _TERM_PATTERNS = {t: _skill_pattern(t) for t in {**CORE_TERMS, **SUPPORTING_TERMS}}
 
 
-def fit_score(job, pay_tier=None):
-    """Match score, 0-100: how much this role looks like Prakhar's profile
-    and how big a step up the company is. Ranking only — matches() decides
-    what qualifies. Title family 10-25, core stack 0-30, resume-backed
-    supporting skills 0-10, AI boost 0-12, experience in band 6, company pay
-    tier 0-10, UI-work words 0-10, explicit Senior/Staff/II+ level 5."""
-    title = job["title"].lower()
-    desc = job.get("description") or ""
-    if _has_token(title, FRONTEND_ONLY_TITLE_TERMS):
-        score = 25
-    elif _has_token(title, ["full stack", "fullstack", "full-stack"]):
-        score = 22
-    elif _has_token(title, EXPLICIT_TITLE_TERMS):
-        score = 18
-    else:
-        score = 10
-    stack = core_stack_hits(desc, lenient=True) if desc else set()
-    score += min(30, sum({"React": 12, "TypeScript": 10, "Next.js": 10, "JavaScript": 5,
-                          "GraphQL": 4}.get(s, 0) for s in stack))
-    d = _desc_text(desc)
-    supporting = {t for t in {**CORE_TERMS, **SUPPORTING_TERMS}
-                  if t in SKILLS and _TERM_PATTERNS[t].search(d)}
-    score += min(10, 2 * len(supporting))
-    # how much of the job is UI work, so a UI role outranks a Java/Go role
-    # that only wants "an understanding of React"
-    score += min(10, 2 * len(set(_UI_WORK_RE.findall(_evidence_text(desc)))))
-    score += min(AI_BOOST_CAP, AI_BOOST_EACH * len(ai_boost_terms(desc)))
-    if desc and experience_overlaps(desc):
-        score += EXP_BONUS
-    score += PAY_TIER_BONUS.get(pay_tier or "", 0)
-    if _has_token(title, LEVEL_TOKENS):
-        score += 5
-    return min(100, score)
+def fit_score(job, pay_tier=None, row=None):
+    """The 0-100 match score (score_breakdown's total)."""
+    row = dict(row or {}, pay_tier=(row or {}).get("pay_tier", pay_tier or ""))
+    return score_breakdown(job, row)["total"]
 
 
 # A year count only counts as a REQUIREMENT when experience-ish words follow:
@@ -4096,7 +4192,7 @@ def fit_score(job, pay_tier=None):
 # ("18 years at Google"), Tower to "a 25+ year track record".
 _YEARS_RE = re.compile(
     r"(?<![\d.$])(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?"
-    r"(?:or\s+more\s+)?years?['’]?\s+"
+    r"(?:or\s+more\s+)?years?['’]?\s+(?:\([^)]{0,30}\)\s*)?"      # "8+ years (post-BS/MS) of..."
     r"(?:(?:of|in)\s+(?:[\w/+#.-]+\s+){0,4}?)?"
     r"(?:experience|exp\b|programming|coding|development|engineering|software"
     r"|industry|frontend|front-end|web)")
@@ -4473,17 +4569,22 @@ def reject_reason(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
         return "no seniority signal"
     if not is_fresh(job, max_age):
         return "too old"
+    if is_ml_research(title, desc):
+        return "ML research / model training / MLOps role"
     # Smart gate: React / TypeScript / Next.js / JavaScript / GraphQL must be a
-    # required skill or core responsibility — AI words never qualify a job.
-    # Frontend-only titles may have it anywhere in the post; full-stack and
-    # generic titles need it in the required/core part. A frontend/full-stack
-    # title may instead DESCRIBE frontend work (3+ signals) without naming it.
+    # required skill or core responsibility. Frontend-only titles may have it
+    # anywhere in the post; full-stack and generic titles need it in the
+    # required/core part. A frontend/full-stack title may instead DESCRIBE
+    # frontend work (3+ signals) without naming it, and AI product / app-layer
+    # work qualifies on its own (owner, 2027-01-01: ai_product_qualifies()).
     if not profile_evidence(desc, boilerplate, lenient=_has_token(title, FRONTEND_ONLY_TITLE_TERMS)):
         if (len(desc) >= SHORT_DESC and _has_token(title, FRONTEND_TITLE_TERMS)
                 and len(frontend_work_signals(desc)) >= FE_WORK_MIN_SIGNALS):
             pass                    # frontend work described, framework unnamed
+        elif len(desc) >= SHORT_DESC and ai_product_qualifies(title, desc):
+            pass                    # AI product / app-layer engineering
         elif len(desc) >= SHORT_DESC:
-            return "React / TypeScript / Next.js / JavaScript / GraphQL not a required or core skill"
+            return "neither the frontend stack nor AI product work is a required or core skill"
         if not _has_token(title, SHORT_DESC_TITLE_TERMS):
             return "no description to confirm the stack, and the title alone doesn't"
     if desc and off_focus(desc, title):
@@ -4500,13 +4601,22 @@ def reject_reason(job, boilerplate=frozenset(), max_age=None, pay_tier=None):
         regions &= {"india"}
         if not regions:
             return "says no visa sponsorship (needed outside India)"
-    if (pay_tier is not None and pay_tier not in INDIA_PAY_TIERS and "india" in regions
-            and not (pay_tier == "lead" and _has_token(title.lower(), LEAD_LEVEL_TERMS))):
-        regions.discard("india")
-        if not regions:
-            if pay_tier == "lead":
-                return "India role below Lead/Staff/VP at a company that pays 50 LPA only from there"
-            return f"India role at a {pay_tier or 'unrated'}-pay company (below the 50 LPA tier)"
+    # India pay (owner, 2027-01-01): a stated salary under 40 LPA is out
+    # whatever the company; a stated 40+ passes; with none, the company's
+    # pay tier must make 40 LPA+ plausible at this level (india_pay_ok).
+    if pay_tier is not None and "india" in regions:
+        lakhs = comp_info(job, "india")["lakhs"]
+        why = None
+        if lakhs and lakhs[1] < INDIA_LPA_FLOOR:
+            why = f"India salary stated below ₹{INDIA_LPA_FLOOR} LPA"
+        elif not lakhs and not india_pay_ok(pay_tier, title):
+            why = (f"India role at a {pay_tier}-pay company below Lead/Staff level (40 LPA unlikely)"
+                   if pay_tier in ("mid", "lead") else
+                   f"India role at a {pay_tier or 'unrated'}-pay company, no salary stated (40 LPA unlikely)")
+        if why:
+            regions.discard("india")
+            if not regions:
+                return why
     best = region_for(job["location"])
     job["region"] = best if best in regions else min(
         regions, key=lambda r: REGION_ORDER.index(r) if r in REGION_ORDER else 99)
@@ -4531,6 +4641,404 @@ def region_for(location):
             or _has_token(loc, REMOTE_AREA_TERMS)):
         return "remote"
     return "default"
+
+
+# --------------------------------------------------------------------------- #
+# Intelligence (owner brief, 2027-01-01): geo tiers, AI-product fit, pay,
+# sponsorship/relocation flags and the 0-100 composite match score.
+# --------------------------------------------------------------------------- #
+# Priority 1 India + Canada (bulk of the budget), 2 EU / UK / UAE (Netherlands
+# and Germany first), 3 APAC and worldwide remote (fallback: only shown with
+# an exceptional score). A remote role open to India or Canada residents files
+# under that country, so it is Priority 1.
+GEO_TIER = {"india": 1, "canada": 1, "germany": 2, "sweden": 2, "finland": 2, "europe": 2,
+            "uae": 2, "apac": 3, "remote": 3, "default": 3}
+GEO_FAVOURED_RE = re.compile(r"netherlands|nederland|amsterdam|rotterdam|utrecht|eindhoven|the hague"
+                             r"|germany|deutschland|berlin|munich|münchen|hamburg|frankfurt", re.I)
+MATCH_MIN = 50       # hard cutoff: nothing below is alerted, queued or tailored
+P3_MIN = 75          # Priority 3 only when exceptional
+INDIA_LPA_FLOOR = 40     # the owner already earns 40 LPA+ (Noida)
+INDIA_LPA_BOOST = 50     # 50-80 LPA+ is the target band
+# Rough INR per unit, January 2027 — only used to hold a foreign-currency
+# salary for an India-remote role against the 40 LPA floor.
+INR_PER = {"INR": 1, "USD": 85, "EUR": 92, "GBP": 108, "CAD": 61, "AED": 23, "SGD": 64, "AUD": 56,
+           "CHF": 97, "SEK": 8, "NOK": 8, "DKK": 12}
+
+
+def geo_tier(region):
+    return GEO_TIER.get(region or "default", 3)
+
+
+def row_geo_priority(row):
+    """Ingestion priority from the CSV `region` column: boards hiring in India
+    or Canada first, then EU / UK / UAE, then the rest (APAC, US, global)."""
+    r = (row.get("region") or "").lower()
+    if "india" in r or "canada" in r:
+        return 1
+    if re.search(r"\beu\b|europe|germany|netherlands|uae|\buk\b|ireland|sweden|finland|france"
+                 r"|spain|czech|estonia|all target", r):
+        return 2
+    return 3
+
+
+# --- AI product / app-layer fit ---------------------------------------------- #
+AI_TITLE_TERMS = ["ai engineer", "applied ai", "ai software engineer", "ai developer", "llm engineer",
+                  "genai engineer", "gen ai engineer", "generative ai", "ai product", "agent engineer",
+                  "agents engineer", "ai full stack", "ai full-stack", "ai fullstack", "ai application",
+                  "ai-native", "ai native", "ai applications"]
+FOUNDING_TITLE_TERMS = ["founding engineer", "founding software engineer", "founding full stack",
+                        "founding full-stack", "founding frontend", "founding product engineer"]
+_AI_APP_SIGNAL_RE = re.compile(
+    r"(?<![a-z0-9])(llms?|large language models?|genai|gen ai|generative ai|ai agents?|agentic"
+    r"|multi[\s-]agent|agent (?:framework|workflows?|orchestration|platform)s?|rag|retrieval[\s-]augmented"
+    r"|embeddings?|vector (?:dbs?|databases?|search|stores?)|mcp|model context protocol|prompt engineering"
+    r"|evals|evaluation (?:frameworks?|pipelines?|harness)|openai|anthropic|gpt-?[345o]?|langchain|langgraph"
+    r"|llamaindex|ai sdk|copilots?|chat (?:interfaces?|experiences?|ux)|conversational (?:ai|ui|interfaces?)"
+    r"|streaming (?:ui|ux|responses?|tokens?)|token streaming|multimodal|fine[\s-]tun\w+|tool (?:use|calling)"
+    r"|function calling|ai[\s-]powered|ai[\s-]native|ai features?|ai products?|ai experiences?|foundation models?)"
+    r"(?![a-z0-9])")
+_AI_APP_CANON = [("LLM", r"llm|language model|gpt|foundation model"), ("GenAI", r"gen ?ai|generative"),
+                 ("Agents", r"agent"), ("RAG", r"rag|retrieval|embedding|vector"),
+                 ("MCP", r"mcp|model context"), ("Evals", r"eval"),
+                 ("Model APIs", r"openai|anthropic"), ("LLM frameworks", r"langchain|langgraph|llamaindex|ai sdk"),
+                 ("Copilot / chat UX", r"copilot|chat|conversational"), ("Streaming UX", r"stream"),
+                 ("Multimodal", r"multimodal"), ("Fine-tuning", r"fine"), ("Tool calling", r"tool|function"),
+                 ("Prompt engineering", r"prompt"), ("AI product", r"ai")]
+# Research / model-training / low-level MLOps work a frontend-first engineer
+# won't pass screening for (owner, 2027-01-01).
+_ML_RESEARCH_RE = re.compile(
+    r"(?<![a-z0-9])(pytorch|tensorflow|jax|cuda|triton|cudnn|nccl|model training|train(?:ing)? (?:large )?models"
+    r"|pre[\s-]?training|distributed training|training (?:runs|infrastructure|pipelines?|clusters?)"
+    r"|inference (?:optimi[sz]ation|engines?|kernels?|servers?)|gpu kernels?|quantization|ph\.?\s?d"
+    r"|publications?|neurips|icml|iclr|cvpr|mlops|kubeflow|feature stores?|model serving"
+    r"|reinforcement learning|rlhf|computer vision|speech recognition|recommender systems?"
+    r"|statistical modell?ing|deep learning|neural networks?|transformer architectures?)(?![a-z0-9])")
+ML_RESEARCH_MIN = 3
+_PRODUCT_SIGNAL_RE = re.compile(
+    r"(?<![a-z0-9])(user[\s-]facing|end[\s-]to[\s-]end|full[\s-]?stack|customers?|product (?:engineering|teams?|features?)"
+    r"|ship(?:ping)? (?:features|products?)|web app\w*|front[\s-]?end|frontend|ui|ux|typescript|javascript"
+    r"|react|next\.?js|node(?:\.js)?|apis?|prototyp\w+)(?![a-z0-9])")
+# Generic low-complexity CRUD / agency / brochure frontend (penalised)
+_CRUD_AGENCY_RE = re.compile(
+    r"(?<![a-z0-9])(wordpress|shopify themes?|landing pages?|brochure|jquery|bootstrap|websites? for (?:our )?clients"
+    r"|digital agency|web agency|creative agency|email templates?|html/css|psd to html|figma to html"
+    r"|cms (?:websites?|pages?)|elementor|webflow sites?)(?![a-z0-9])")
+
+
+def ai_app_signals(desc):
+    """Distinct AI product / app-layer signals in the required / core text."""
+    d = _core_text(_desc_text(desc))
+    out = []
+    for m in {re.sub(r"\s+", " ", x) for x in _AI_APP_SIGNAL_RE.findall(d)}:
+        label = next((lab for lab, pat in _AI_APP_CANON if re.search(pat, m)), "AI product")
+        if label not in out:
+            out.append(label)
+    return sorted(out)
+
+
+def ml_research_signals(desc):
+    d = _core_text(_desc_text(desc))
+    return sorted({re.sub(r"\s+", " ", x) for x in _ML_RESEARCH_RE.findall(d)})
+
+
+def is_ml_research(title, desc):
+    """Research / training / MLOps heavy — out unless the title is plainly frontend."""
+    if _has_token(title, FRONTEND_ONLY_TITLE_TERMS) or not desc:
+        return False
+    return len(ml_research_signals(desc)) >= ML_RESEARCH_MIN
+
+
+def ai_product_qualifies(title, desc):
+    """The AI-product path through the smart gate (owner, 2027-01-01 — reverses
+    the 2026-10-24 "AI words never qualify" rule for product/app-layer work).
+    AI / founding / product titles need 2+ distinct AI app-layer signals and
+    some product or UI work; a generic "Senior Software Engineer" needs 3+ AI
+    signals AND UI evidence — Copilot-usage / prompt / SQL roles stay out."""
+    sig = ai_app_signals(desc)
+    if len(sig) < 2 or is_ml_research(title, desc):
+        return False
+    t = title.lower()
+    ui = bool(core_stack_hits(desc, lenient=True)) or len(frontend_work_signals(desc)) >= 2
+    if _has_token(t, AI_TITLE_TERMS + FOUNDING_TITLE_TERMS) or "product engineer" in t:
+        return ui or bool(_PRODUCT_SIGNAL_RE.search(_core_text(_desc_text(desc))))
+    if _has_token(t, EXPLICIT_TITLE_TERMS):
+        return True
+    return ui and len(sig) >= 3
+
+
+# --- Compensation ---------------------------------------------------------- #
+_INR = r"(?:₹|inr|rs\.?|rupees)"
+_LAKH_UNIT = r"(?:lpa|lakhs?|lacs?|l\.?p\.?a\.?|l)(?![a-z])"
+_LPA_RANGE_RE = re.compile(rf"{_INR}?\s*(\d{{1,3}}(?:\.\d+)?)\s*(?:{_LAKH_UNIT})?\s*(?:-|–|to)\s*{_INR}?\s*"
+                           rf"(\d{{1,3}}(?:\.\d+)?)\s*{_LAKH_UNIT}", re.I)
+_LPA_ONE_RE = re.compile(rf"{_INR}?\s*(\d{{1,3}}(?:\.\d+)?)\s*\+?\s*(?:lpa|lakhs?|lacs?)(?![a-z])", re.I)
+_CRORE_RE = re.compile(rf"{_INR}?\s*(\d(?:\.\d+)?)\s*(?:cr|crores?)(?![a-z])", re.I)
+_INR_ABS_RE = re.compile(rf"{_INR}\s*([\d,]{{6,}})(?:\s*(?:-|–|to)\s*{_INR}?\s*([\d,]{{6,}}))?", re.I)
+_PAY_NOISE_RE = re.compile(r"insurance|cover(?:age)?|medical|bonus|relocation|stipend|reimburs|allowance|"
+                           r"learning|wellness|funding|raised|revenue|valuation|users|customers|turnover|"
+                           r"loan|per (?:month|mo)\b|monthly", re.I)
+_FX_RANGE_RE = re.compile(
+    r"(?<![a-z])(ca\$|c\$|cad|us\$|usd|\$|€|eur|£|gbp|aed|sgd|s\$|a\$|aud|chf)\s?(\d[\d,.]*)\s?(k)?\s*"
+    r"(?:-|–|to)\s*(?:ca\$|c\$|cad|us\$|usd|\$|€|eur|£|gbp|aed|sgd|s\$|a\$|aud|chf)?\s?(\d[\d,.]*)\s?(k)?"
+    r"(?:\s*(cad|usd|eur|gbp|aed|sgd|aud|chf))?", re.I)
+_FX_CODE = {"ca$": "CAD", "c$": "CAD", "cad": "CAD", "us$": "USD", "usd": "USD", "$": "USD", "€": "EUR",
+            "eur": "EUR", "£": "GBP", "gbp": "GBP", "aed": "AED", "sgd": "SGD", "s$": "SGD", "a$": "AUD",
+            "aud": "AUD", "chf": "CHF"}
+
+
+def _num(s):
+    try:
+        return float(str(s).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def india_pay_lakhs(text):
+    """(low, high) annual pay in lakhs when an India post states it, else None:
+    "₹45-60 LPA", "40 to 55 lakhs", "INR 50,00,000 - 70,00,000", "1.2 Cr".
+    A figure next to insurance / bonus / relocation / funding words is not pay."""
+    t = re.sub(r"\s+", " ", text or "")
+    found = []
+    for rx, kind in ((_LPA_RANGE_RE, "range"), (_CRORE_RE, "cr"), (_INR_ABS_RE, "abs"), (_LPA_ONE_RE, "one")):
+        for m in rx.finditer(t):
+            ctx = t[max(0, m.start() - 60):m.end() + 40]
+            if _PAY_NOISE_RE.search(ctx):
+                continue
+            if kind == "range":
+                lo, hi = _num(m.group(1)), _num(m.group(2))
+            elif kind == "cr":
+                lo = hi = _num(m.group(1)) * 100
+            elif kind == "abs":
+                lo = _num(m.group(1)) / 1e5
+                hi = _num(m.group(2)) / 1e5 if m.group(2) else lo
+            else:
+                lo = hi = _num(m.group(1))
+            if lo is None or hi is None or not (3 <= lo <= 500 and 3 <= hi <= 500) or lo > hi:
+                continue
+            found.append((lo, hi))
+        if found:
+            break                                      # the most specific form wins
+    if not found:
+        return None
+    return min(f[0] for f in found), max(f[1] for f in found)
+
+
+def comp_info(job, region):
+    """Pay as the post states it, in a display line plus India lakhs when known.
+    status: listed | unlisted. India posts without a figure are tagged
+    "Comp Unlisted – Verify" (owner: infer from company tier, don't discard)."""
+    desc = job.get("description") or ""
+    sal = job.get("salary") or {}
+    lakhs, text = None, ""
+    if sal.get("max") or sal.get("min"):
+        cur = (sal.get("currency") or "USD").upper()
+        lo, hi = sal.get("min") or sal.get("max"), sal.get("max") or sal.get("min")
+        mult = 12 if str(sal.get("period") or "").lower().startswith("month") else 1
+        text = f"{cur} {lo:,.0f}–{hi:,.0f}" + (" /month" if mult == 12 else "")
+        if cur in INR_PER:
+            lakhs = (lo * mult * INR_PER[cur] / 1e5, hi * mult * INR_PER[cur] / 1e5)
+    if region == "india" and lakhs is None:
+        lakhs = india_pay_lakhs(desc)
+        if lakhs:
+            text = f"₹{lakhs[0]:g}–{lakhs[1]:g} LPA" if lakhs[0] != lakhs[1] else f"₹{lakhs[0]:g} LPA"
+    if not text:
+        m = _FX_RANGE_RE.search(desc)
+        if m and (_num(m.group(2)) or 0) >= 20:
+            cur = _FX_CODE.get((m.group(6) or m.group(1)).lower(), "USD")
+            # "CAD $196,800 - $270,600": the code sits just before the symbol
+            before = re.search(r"(cad|usd|eur|gbp|aed|sgd|aud|chf)\W{0,3}$", desc[max(0, m.start() - 8):m.start()], re.I)
+            if before and m.group(1) == "$":
+                cur = before.group(1).upper()
+            k = lambda v, kk: (_num(v) or 0) * (1000 if kk else 1)
+            lo, hi = k(m.group(2), m.group(3)), k(m.group(4), m.group(5) or m.group(3))
+            if 20_000 <= lo <= hi <= 2_000_000:
+                text = f"{cur} {lo:,.0f}–{hi:,.0f}"
+    if text:
+        return {"status": "listed", "text": text, "lakhs": lakhs}
+    return {"status": "unlisted", "lakhs": None,
+            "text": "Comp Unlisted – Verify" if region == "india" else "Comp unlisted"}
+
+
+def india_pay_ok(pay_tier, title):
+    """With no stated salary, does the company's tier make 40 LPA+ plausible
+    for this level? top/high: any level in band; mid and lead: from Lead /
+    Staff / Founding up; low (bank GCCs, IT services) and unrated: no."""
+    t = (title or "").lower()
+    if pay_tier in INDIA_PAY_TIERS:
+        return True
+    if pay_tier in ("mid", "lead"):
+        return _has_token(t, LEAD_LEVEL_TERMS + FOUNDING_TITLE_TERMS)
+    return False
+
+
+# --- Sponsorship / relocation / remote ------------------------------------ #
+_SPONSOR_YES_RE = re.compile(
+    r"visa sponsorship (?:is )?(?:available|provided|offered|supported|possible)|we (?:can |will |do )?sponsor"
+    r"|(?:offer|provide|include)s?(?:ing)? (?:full |complete )?(?:visa )?sponsorship"
+    r"|sponsorship (?:is )?(?:available|provided|offered)|(?:visa|work permit|immigration) (?:support|assistance)"
+    r"|support (?:you )?(?:with|through) (?:the )?(?:visa|work permit|immigration)|blue card|relocation and visa"
+    r"|lmia|global talent stream|skilled worker visa|highly skilled migrant|kennismigrant|30% ruling"
+    r"|golden visa", re.I)
+_RELOC_RE = re.compile(
+    r"relocation (?:support|assistance|package|bonus|budget|allowance|is provided|available|help|costs?)"
+    r"|(?:help|support|assist) (?:you )?(?:with )?(?:your )?relocat\w+|relocate you|relocation to", re.I)
+_REMOTE_DESC_RE = re.compile(r"fully remote|remote[\s-]first|100% remote|work from anywhere|remote role", re.I)
+
+
+def job_flags(job, region):
+    desc = job.get("description") or ""
+    loc = (job.get("location") or "").lower()
+    flags = []
+    if _SPONSOR_YES_RE.search(desc) and not blocks_sponsorship(desc):
+        flags.append("Visa sponsorship")
+    if _RELOC_RE.search(desc):
+        flags.append("Relocation")
+    if "remote" in loc or _REMOTE_DESC_RE.search(desc) or region == "remote":
+        flags.append("Remote")
+    if region != "india" and blocks_sponsorship(desc):
+        flags.append("No sponsorship")
+    return flags
+
+
+# --- Composite score ------------------------------------------------------- #
+STRETCH_YEARS = 7      # minimum ask at/above this is a reach (EXP_HARD_MAX still rejects 9+)
+STACK_POINTS = {"React": 6, "TypeScript": 5, "Next.js": 4, "JavaScript": 2, "GraphQL": 2}
+
+
+def score_breakdown(job, row=None, region=None):
+    """0-100 match score with its parts (owner brief, 2027-01-01):
+    role fit (AI + frontend-first) 40, seniority 15, pay / upside 15,
+    geo tier 15, company quality 10, remote / relocation feasibility 5,
+    minus a CRUD / agency penalty. MATCH_MIN (50) is the hard cutoff."""
+    row = row or {}
+    title = job["title"]
+    t = title.lower()
+    desc = job.get("description") or ""
+    region = region or job.get("region") or region_for(job.get("location"))
+    pay = (row.get("pay_tier") or "").strip().lower()
+    tier = (row.get("tier") or "").strip().lower()
+    key = (row.get("company") or "").strip().lower()
+
+    # role fit 0-40
+    if _has_token(t, AI_TITLE_TERMS):
+        fam = 16
+    elif _has_token(t, FRONTEND_ONLY_TITLE_TERMS):
+        fam = 15
+    elif _has_token(t, ["full stack", "fullstack", "full-stack"]):
+        fam = 14
+    elif _has_token(t, FOUNDING_TITLE_TERMS) or "product engineer" in t:
+        fam = 13
+    elif _has_token(t, EXPLICIT_TITLE_TERMS):
+        fam = 11
+    else:
+        fam = 6
+    stack = core_stack_hits(desc, lenient=True) if desc else {
+        CORE_STACK_PRETTY[m] for m in _CORE_STACK_RE.findall(t) if m in CORE_STACK_PRETTY}
+    stack_pts = min(14, sum(STACK_POINTS.get(s, 0) for s in stack))
+    if not stack and desc and len(frontend_work_signals(desc)) >= FE_WORK_MIN_SIGNALS:
+        stack_pts = 6
+    ai = ai_app_signals(desc) if desc else []
+    if not stack and desc and ai_product_qualifies(title, desc):
+        stack_pts = max(stack_pts, 6)      # AI product work stands in for a named framework
+    ai_pts = min(10, 3 * len(ai))
+    d = _desc_text(desc)
+    supporting = {s for s in {**CORE_TERMS, **SUPPORTING_TERMS} if s in SKILLS and _TERM_PATTERNS[s].search(d)}
+    role = min(40, fam + stack_pts + ai_pts + min(4, len(supporting)))
+
+    # seniority 0-15
+    if _has_token(t, ["staff", "lead", "tech lead", "senior staff"]):
+        sen = 15
+    elif _has_token(t, FOUNDING_TITLE_TERMS):
+        sen = 13
+    elif _has_token(t, ["senior", "sr", "sr.", "iii", "3", "sde iii", "sde-iii", "iv", "4", "5"]):
+        sen = 13
+    elif _has_token(t, ["ii", "2", "mts"]):
+        sen = 9
+    elif desc and experience_overlaps(desc):
+        sen = 10
+    elif pay in ("top", "high") or tier in ("6-ai-startup", "7-premium", "0-quant"):
+        sen = 5          # strong companies that don't level titles (most AI startups)
+    else:
+        sen = 3          # unlevelled, no years stated, unknown employer: usually junior/mid
+
+    # pay / upside 0-15
+    comp = comp_info(job, region)
+    pay_pts = {"top": 13, "high": 10, "mid": 5, "low": 1, "": 2}.get(pay, 2)
+    if pay == "lead":
+        pay_pts = 8 if _has_token(t, LEAD_LEVEL_TERMS) else 4
+    if tier in ("0-quant", "6-ai-startup", "7-premium"):
+        pay_pts += 2
+    if comp["lakhs"]:
+        hi = comp["lakhs"][1]
+        pay_pts = max(pay_pts, 15 if hi >= INDIA_LPA_BOOST else 10 if hi >= INDIA_LPA_FLOOR else 0)
+    pay_pts = min(15, pay_pts)
+
+    # geo tier 0-15
+    g = geo_tier(region)
+    geo = {1: 15, 2: 10, 3: 4}[g]
+    if g == 2 and GEO_FAVOURED_RE.search(job.get("location") or ""):
+        geo = 12
+
+    # company quality 0-10
+    if key in STRONG_REFERRALS or key in REFERRAL_GROUP:
+        company = 10
+    elif key in REFERRAL_NETWORK:
+        company = 8
+    elif tier in ("7-premium", "0-quant"):
+        company = 8
+    else:
+        company = {"top": 7, "high": 5, "mid": 3, "lead": 3, "low": 1}.get(pay, 1)
+        if tier == "6-ai-startup":
+            company = max(company, 6)
+
+    # remote / relocation feasibility 0-5
+    flags = job_flags(job, region)
+    if region == "india" or "Visa sponsorship" in flags or "Relocation" in flags:
+        feas = 5
+    elif "Remote" in flags:
+        feas = 4
+    else:
+        feas = 2 if g < 3 else 1
+
+    penalty = 0
+    if len(set(_CRUD_AGENCY_RE.findall(d))) >= 2 and not ai:
+        penalty = 10
+    yrs = years_required(desc) if desc else set()
+    if yrs and min(yrs) >= STRETCH_YEARS:
+        penalty += 5      # a stretch: the owner has ~5.5 years (Aug 2021 on)
+    parts = {"role_fit": role, "seniority": sen, "pay_upside": pay_pts, "geo": geo,
+             "company": company, "feasibility": feas, "penalty": -penalty}
+    return {"total": max(0, min(100, sum(parts.values()))), "parts": parts, "geo_tier": g,
+            "ai": ai, "stack": sorted(stack), "comp": comp, "flags": flags}
+
+
+def below_cutoff(score):
+    """Hard cutoff: under MATCH_MIN, or Priority 3 under P3_MIN."""
+    return score["total"] < MATCH_MIN or (score["geo_tier"] == 3 and score["total"] < P3_MIN)
+
+
+CITY_ALIASES = {"bangalore": "bengaluru", "gurgaon": "gurugram", "bombay": "mumbai", "madras": "chennai",
+                "new delhi": "delhi", "münchen": "munich", "muenchen": "munich", "köln": "cologne"}
+
+
+def job_fingerprint(company, title, location):
+    """Cross-source identity: the same role reposted under a new id, or on a
+    portal and the company board, is one job."""
+    norm = lambda s, n: re.sub(r"[^a-z0-9]", "", (s or "").lower())[:n]
+    loc = re.split(r"[;|]", location or "")[0].lower()
+    for alias, city in CITY_ALIASES.items():
+        loc = re.sub(rf"\b{alias}\b", city, loc)
+    return f"fp:{norm(company, 24)}:{norm(title, 80)}:{norm(loc, 24)}"
+
+
+def canonical_url(url):
+    """URL without query string, fragment, trailing slash or case in the host."""
+    u = (url or "").strip()
+    if not u:
+        return ""
+    u = re.sub(r"[?#].*$", "", u).rstrip("/")
+    m = re.match(r"(https?://)([^/]+)(.*)", u, re.I)
+    return f"url:{m.group(2).lower()}{m.group(3)}" if m else f"url:{u}"
 
 
 # --------------------------------------------------------------------------- #
@@ -4559,9 +5067,19 @@ def check_health(results, health, today=None):
     lack a location. Errors are reported separately, so they don't touch the
     record."""
     today = today or datetime.now(timezone.utc).date().isoformat()
-    zeros, drops, blank = [], [], []
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    zeros, drops, blank, stuck = [], [], [], []
     for row, jobs, err in results:
         if err:
+            # Observability fields for a failing source (owner, 2027-01-01);
+            # count/ok_at stay as they were, so the Workday lane still puts the
+            # longest-unread board first. A board the lane never reached isn't a failure.
+            if isinstance(err, WorkdayDeferred):
+                continue
+            rec = health.setdefault(row["company"], {})
+            blocked = _workday_challenged(err) or _other_challenged(err) or _icims_down(row, err)
+            rec.update(last_run=stamp, status="blocked" if blocked else "error",
+                       error=str(err)[:200], http_error_count=rec.get("http_error_count", 0) + 1)
             continue
         name, n = row["company"], len(jobs)
         if (row.get("confidence") or "").strip().lower() == "broken":
@@ -4588,13 +5106,21 @@ def check_health(results, health, today=None):
             # follows recent postings, not board size: a drop there means nothing.
             if prev >= 20 and n < prev * HEALTH_DROP_RATIO and not _is_workday(row):
                 drops.append(f"{name} {prev}→{n}")
-        health[name] = {"count": n, "nonzero": n or last_good, "ok_at": today,
-                        "nonzero_at": today if n else rec.get("nonzero_at"), "zero_since": since}
+        zero_runs = rec.get("consecutive_zero_runs", 0) + 1 if n == 0 else 0
+        if zero_runs == 3 and last_good and last_good < HEALTH_MIN_POSTINGS:
+            stuck.append(f"{name} (had {last_good})")   # small boards the zero alert skips
+        keep = {k: v for k, v in rec.items() if k in ("workday_blocked",)}
+        health[name] = {**keep, "count": n, "nonzero": n or last_good, "ok_at": today,
+                        "nonzero_at": today if n else rec.get("nonzero_at"), "zero_since": since,
+                        "last_run": stamp, "status": "ok" if n else "zero", "jobs_fetched": n,
+                        "http_error_count": 0, "consecutive_zero_runs": zero_runs}
     notes = []
     if zeros:
         notes.append("Returned 0 postings but listed some before — possibly broken: " + "; ".join(zeros) + ".")
     if drops:
         notes.append("Sharp drop in postings: " + "; ".join(drops) + ".")
+    if stuck:
+        notes.append("Zero postings for 3 runs in a row: " + "; ".join(stuck) + ".")
     if blank:
         notes.append("Postings came back with no location (all treated as remote) — parser may be broken: "
                      + "; ".join(blank) + ".")
@@ -4651,6 +5177,7 @@ def explain_match(job):
 # pay band from the CSV tier, then what the role itself adds.
 STEP_UP_BY_TIER = {
     "9-gov-portal": "Official government job portal",
+    "9-aggregator": "Found via a job aggregator",
     "0-quant": "Top trading firm: pay well above product-company bands",
     "6-ai-startup": "Well-funded AI company: AI-native product work plus equity",
 }
@@ -4716,9 +5243,11 @@ def _age_label(age):
 
 
 def ranked_matches(new_matches):
-    """REFERRAL first, then match score, then freshest (owner, 2026-10-24)."""
+    """Geo tier (P1 India/Canada, P2 EU/UK/UAE, P3 rest), then REFERRAL, then
+    match score, then freshest (owner, 2027-01-01; referrals-first was the
+    2026-10-24 order and still leads within a tier)."""
     return sorted(_group_matches(new_matches),
-                  key=lambda x: (not x.get("referral"), -x["fit"],
+                  key=lambda x: (x.get("geo_tier", 3), not x.get("referral"), -x["fit"],
                                  x["age"] if x["age"] is not None else 99))
 
 
@@ -4740,7 +5269,7 @@ def _tag(m):
 def render_text(items):
     total = len(items)
     lines = [f"{total} new role{'s' if total != 1 else ''} — {_region_counts(items)}",
-             f"Resume: {Path(RESUME_FILE).name} · {STAR} referral / network, referrals first, then match score", ""]
+             f"Resume: {Path(RESUME_FILE).name} · {STAR} referral / network · sorted P1 India/Canada → P2 EU/UK/UAE → P3, then referral, match %, freshness · only ≥{MATCH_MIN}% matches", ""]
     # owner, 2026-12-16: no "AI boost" or "Step up" lines — score, skills, link
     for n, m in enumerate(items, 1):
         tag = f"{_tag(m)} " if _tag(m) else ""
@@ -4760,7 +5289,8 @@ EMAIL_MAX_BYTES = 90_000       # Gmail clips bodies over ~102 KB — overflow go
 def _meta_line(m):
     """'Bengaluru, India · score 82/100 · today · Senior · 5+ yrs (in range)'"""
     why = m["why"]
-    bits = [_short_locations(m["locations"], 2), f"score {m['fit']}/100", _age_label(m["age"])]
+    bits = [f"P{m.get('geo_tier', 3)}", _short_locations(m["locations"], 2), f"match {m['fit']}%",
+            (m.get("comp") or {}).get("text", ""), _age_label(m["age"])] + list(m.get("flags") or [])
     if why["level"]:
         bits.append(why["level"])
     if why["years"] is not None:
@@ -4778,7 +5308,8 @@ def render_html(items, boards, max_bytes=None, notes=()):
     total = len(items)
     parts = [f"<html><body><h2>{total} new role{'s' if total != 1 else ''}</h2>"
              f"<p>{esc(_region_counts(items))}<br>{datetime.now().strftime('%A %d %b, %H:%M')}"
-             f" · {STAR} referral / network, referrals first, then match score · resume: "
+             f" · {STAR} referral / network · sorted P1 India/Canada → P2 EU/UK/UAE → P3, then referral,"
+             f" match %, freshness · only ≥{MATCH_MIN}% matches · resume: "
              f"{esc(Path(RESUME_FILE).name)}</p><ol>"]
     size, left_out = len(parts[0]), 0
     for i, m in enumerate(items):
@@ -4900,12 +5431,14 @@ class WorkdayDeferred(Exception):
 
 
 def _workday_priority(items, health):
-    """Referral boards first, then least recently fetched (never = first)."""
+    """Referral boards first, then geo priority (P1 India/Canada first), then
+    least recently fetched (never = first)."""
     def key(item):
         name = item[1]["company"]
         k = name.strip().lower()
         referral = k in STRONG_REFERRALS or k in REFERRAL_GROUP
-        return (not referral, (health.get(name) or {}).get("ok_at", ""), random.random())
+        return (not referral, row_geo_priority(item[1]), (health.get(name) or {}).get("ok_at", ""),
+                random.random())
     return sorted(items, key=key)
 
 
@@ -4993,7 +5526,10 @@ def fetch_all(companies, known, health=None, catchup=None):
     health = load_health() if health is None else health
     deadline = time.time() + WORKDAY_LANE_MINUTES * 60
     _WD_DEADLINE[0] = deadline
-    order = random.sample(range(len(companies)), len(companies))
+    # P1 (India/Canada) boards start first, then P2, then the rest; random
+    # within a tier (owner, 2027-01-01: bulk of the freshness budget to P1).
+    order = sorted(random.sample(range(len(companies)), len(companies)),
+                   key=lambda i: row_geo_priority(companies[i]))
     results = [None] * len(companies)
     workday = _workday_priority([(i, companies[i]) for i in order if _is_workday(companies[i])],
                                 health)
@@ -5077,13 +5613,42 @@ def _match_record(row, j):
     step_up = step_up_reason(row.get("tier", ""), pay, j["title"], j["region"], why)
     if j.get("via"):                     # government portal: say why it's open to you
         step_up = j["via"] + step_up[step_up.find(";"):] if ";" in step_up else j["via"]
+    score = score_breakdown(j, row, j["region"])
     return {
         "company": j.get("employer") or company, "title": j["title"],
         "location": j["location"], "url": j["url"], "region": j["region"],
-        "fit": min(100, fit_score(j, pay) + (NETWORK_BONUS if network else 0)),
-        "age": age_days(j), "referral": referral, "referral_via": via, "network": network,
-        "why": why, "step_up": step_up,
+        "fit": score["total"], "score": score, "geo_tier": score["geo_tier"],
+        "comp": score["comp"], "flags": score["flags"],
+        "age": age_days(j), "posted": str(j.get("posted") or ""), "referral": referral,
+        "referral_via": via, "network": network, "why": why, "step_up": step_up,
+        "source": company, "tier": row.get("tier", ""), "pay_tier": pay, "job_id": str(j.get("id")),
+        "description": j.get("description") or "",
     }
+
+
+EXPORT_PATH = HERE / "matches_export.json"      # gitignored; CI uploads it as an artifact
+
+
+def export_record(m):
+    """A queue entry for apply_kit.py: everything needed to triage, tailor and
+    apply without re-fetching (full JD text included)."""
+    uid = hashlib.sha1(f"{m['source']}:{m['job_id']}".encode()).hexdigest()[:12]
+    keep = ("company", "title", "location", "url", "region", "geo_tier", "fit", "comp", "flags",
+            "age", "posted", "referral", "network", "source", "tier", "pay_tier", "job_id", "description",
+            "locations", "count")
+    return {"uid": uid, **{k: m.get(k) for k in keep}, "parts": m["score"]["parts"],
+            "ai": m["score"]["ai"], "stack": m["score"]["stack"], "skills": m["why"]["skills"],
+            "level": m["why"]["level"], "years": m["why"]["years"],
+            "found_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
+def write_export(items, stats=None, path=None):
+    path = Path(path or EXPORT_PATH)
+    path.write_text(json.dumps({"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                "funnel": dict(stats or {}), "min_match": MATCH_MIN,
+                                "jobs": [export_record(m) for m in items]}, indent=1, ensure_ascii=False),
+                    encoding="utf-8")
+    print(f"Wrote {len(items)} matches to {path.name}.")
 
 
 def main():
@@ -5113,6 +5678,9 @@ def main():
     for n in notes:
         print(f"NOTE: {n}", flush=True)
 
+    stats = collections.Counter()
+    stats.update(ingested=sum(len(jobs) for _, jobs, _ in results))
+    stats.update(matched=0, below_cutoff=0, duplicates=0)
     for row, jobs, err in results:
         boilerplate = boilerplate_terms(jobs)
         window = catchup.get(row["company"]) if row["company"] in known else BACKFILL_DAYS
@@ -5137,8 +5705,25 @@ def main():
                 seen.add(tkey)
             elif _is_workday(row) and tkey in seen:
                 continue
-            new_matches.append(_match_record(row, j))
+            rec = _match_record(row, j)
+            stats["matched"] += 1
+            if below_cutoff(rec["score"]):
+                stats["below_cutoff"] += 1
+                seen.discard(key)        # re-judged next run: a rule change may lift it
+                continue
+            # Cross-source dedup (owner, 2027-01-01): the same role reposted
+            # under a new id, or listed on a portal and the company's board.
+            fp = job_fingerprint(rec["company"], rec["title"], rec["location"])
+            curl = canonical_url(rec["url"])
+            if fp in seen or (curl and curl in seen):
+                stats["duplicates"] += 1
+                continue
+            seen.update(k for k in (fp, curl) if k)
+            new_matches.append(rec)
 
+    stats["alerted"] = len(new_matches)
+    print("FUNNEL: " + " → ".join(f"{k} {v}" for k, v in stats.items()), flush=True)
+    write_export(_group_matches(new_matches), stats)
     send_email(new_matches, boards=len(companies), notes=notes)
     save_seen(seen)
     save_health(health)
@@ -5184,10 +5769,31 @@ def dry_run(cache=None, samples=10):
                 continue
             why = reject_reason(j, boilerplate, BACKFILL_DAYS, pay)
             if why is None:
-                found.append(_match_record(row, j))
-            else:
+                rec = _match_record(row, j)
+                if below_cutoff(rec["score"]):
+                    why = (f"Priority 3 below {P3_MIN}% match" if rec["score"]["geo_tier"] == 3
+                           and rec["fit"] >= MATCH_MIN else f"match score below {MATCH_MIN}%")
+                else:
+                    found.append(rec)
+            if why is not None:
                 rejected.append((row["company"], j, why))
+    # cross-source dedup, as main() does against seen_jobs
+    fps, deduped = set(), []
+    for m in sorted(found, key=lambda m: -m["fit"]):
+        k = {job_fingerprint(m["company"], m["title"], m["location"]), canonical_url(m["url"])} - {""}
+        if not (k & fps):
+            deduped.append(m)
+        fps |= k
+    ingested = sum(len(j) for _, j, _ in results)
+    funnel = {"ingested": ingested, "matched_rules": len(found) + sum(
+        1 for *_, w in rejected if "match" in w and ("below" in w)),
+        "below_cutoff": sum(1 for *_, w in rejected if "below" in w and "match" in w),
+        "india_below_40lpa": sum(1 for *_, w in rejected if "below ₹" in w),
+        "duplicates": len(found) - len(deduped), "shortlisted": len(deduped)}
+    found = deduped
     items = ranked_matches(found)
+    print("FUNNEL: " + " → ".join(f"{k} {v}" for k, v in funnel.items()))
+    write_export(_group_matches(found), funnel)
     print(render_text(items[:samples * 3]))
     save_workday_cache()
     page, _ = render_html(items, len(companies))
