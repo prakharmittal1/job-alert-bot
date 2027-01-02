@@ -720,7 +720,9 @@ def workday_maintenance_cases():
         err = e
     finally:
         bot._send, bot.time.sleep = saved[:2]; bot._HOST_NEXT.clear(); bot._HOST_NEXT.update(saved[2])
-    return [("workday maintenance: named as such", isinstance(err, bot.WorkdayMaintenance) and "wd1" in str(err))]
+    notes = bot.error_notes([({"company": "Broadcom"}, [], err), ({"company": "Visa"}, [], err)])
+    return [("workday maintenance: named as such", isinstance(err, bot.WorkdayMaintenance) and "wd1" in str(err)),
+            ("workday maintenance: one grouped note", len(notes) == 1 and "Broadcom, Visa" in notes[0])]
 
 
 def icims_linkedin_cases():

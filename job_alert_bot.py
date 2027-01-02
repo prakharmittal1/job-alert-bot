@@ -5391,7 +5391,10 @@ def check_health(results, health, today=None):
             prev = rec.get("count", 0)
             # Workday reads only fresh pages now (fetch_workday), so its count
             # follows recent postings, not board size: a drop there means nothing.
-            if prev >= 20 and n < prev * HEALTH_DROP_RATIO and not _is_workday(row):
+            # Same for the Greenhouse search: it returns candidates in its
+            # freshness window (30 days on its first check, 3 after).
+            if (prev >= 20 and n < prev * HEALTH_DROP_RATIO and not _is_workday(row)
+                    and row.get("ats") != "greenhouse_search"):
                 drops.append(f"{name} {prev}→{n}")
         zero_runs = rec.get("consecutive_zero_runs", 0) + 1 if n == 0 else 0
         if zero_runs == 3 and last_good and last_good < HEALTH_MIN_POSTINGS:
@@ -5849,10 +5852,15 @@ def error_notes(results, health=None):
     With `health`, chronically blocked boards show how long they've been
     down; their missed roles are caught up once they answer."""
     grouped = lambda row, err: (_workday_rate_limited(err) or _workday_challenged(err)
-                                or isinstance(err, WorkdayDeferred)
+                                or isinstance(err, (WorkdayDeferred, WorkdayMaintenance))
                                 or _other_challenged(err) or _icims_down(row, err))
     notes = [f"Couldn't check {row['company']} this run ({str(err)[:80]})."
              for row, _, err in results if err and not grouped(row, err)]
+    down = [row["company"] for row, _, err in results if isinstance(err, WorkdayMaintenance)]
+    if down:
+        notes.append(f"Workday was down for maintenance (its \"currently unavailable\" page), so "
+                     f"these wait for the next run and catch-up reads what they posted "
+                     f"meanwhile ({len(down)}): {', '.join(down)}.")
     icims = [row["company"] + _days_down(row["company"], health)
              for row, _, err in results if err and _icims_down(row, err)]
     if icims:
