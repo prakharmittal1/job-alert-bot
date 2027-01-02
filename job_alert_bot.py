@@ -5944,19 +5944,24 @@ def export_record(m):
             "found_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
-def write_export(items, stats=None, path=None):
+def write_export(items, stats=None, path=None, below=None):
+    """`below`: roles that passed every rule but scored under the cutoff —
+    kept in the artifact so they can be looked at, never emailed or marked seen."""
     path = Path(path or EXPORT_PATH)
+    below = sorted(below or [], key=lambda m: -m["fit"])
     path.write_text(json.dumps({"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                 "funnel": dict(stats or {}), "min_match": MATCH_MIN,
-                                "jobs": [export_record(m) for m in items]}, indent=1, ensure_ascii=False),
+                                "jobs": [export_record(m) for m in items],
+                                "below_cutoff": [export_record(m) for m in below]},
+                               indent=1, ensure_ascii=False),
                     encoding="utf-8")
-    print(f"Wrote {len(items)} matches to {path.name}.")
+    print(f"Wrote {len(items)} matches to {path.name}" + (f" (+{len(below)} below the cutoff)." if below else "."))
 
 
 def main():
     companies = load_companies()
     seen = load_seen()
-    new_matches = []
+    new_matches, below = [], []
 
     # Boards are independent hosts, so fetch them concurrently — sequential
     # took ~10 min once the self-hosted boards (Microsoft pages 10 at a time)
@@ -6012,6 +6017,7 @@ def main():
             if below_cutoff(rec["score"]):
                 stats["below_cutoff"] += 1
                 seen.discard(key)        # re-judged next run: a rule change may lift it
+                below.append(rec)        # in the artifact only, to see what just missed
                 continue
             # Cross-source dedup (owner, 2027-01-01): the same role reposted
             # under a new id, or listed on a portal and the company's board.
@@ -6025,7 +6031,7 @@ def main():
 
     stats["alerted"] = len(new_matches)
     print("FUNNEL: " + " → ".join(f"{k} {v}" for k, v in stats.items()), flush=True)
-    write_export(_group_matches(new_matches), stats)
+    write_export(_group_matches(new_matches), stats, below=below)
     send_email(new_matches, boards=len(companies), notes=notes)
     save_seen(seen)
     save_health(health)

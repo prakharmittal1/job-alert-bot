@@ -467,7 +467,18 @@ def portal_cases():
             ("blank employer skipped", bot.portal_skip({"employer": "", "via": "x"})),
             ("real employer kept", not bot.portal_skip(keep)),
             ("digest names the employer", rec["company"] == "Vizzlo"),
-            ("step-up says why it's open to you", rec["step_up"].startswith("Germany's federal job portal"))]
+            ("step-up says why it's open to you", rec["step_up"].startswith("Germany's federal job portal")),
+            ("below-cutoff roles kept in the export, apart from jobs", _export_below(rec))]
+
+
+def _export_below(rec):
+    import tempfile, json
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "m.json"
+        bot.write_export([], {}, path=path, below=[rec])
+        data = json.loads(path.read_text())
+    return data["jobs"] == [] and [j["company"] for j in data["below_cutoff"]] == ["Vizzlo"]
 
 
 def workday_sitemap_cases():
