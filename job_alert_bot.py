@@ -1025,6 +1025,13 @@ def _fingerprinted(url):
         host == h or host.endswith("." + h) for h in FINGERPRINT_HOSTS))
 
 
+def _curl_message(e):
+    """curl_cffi's 'Failed to perform, curl: (6) Could not resolve host: x. See …'
+    as plain words for the email footer."""
+    msg = re.sub(r"^Failed to perform,\s*curl:\s*\(\d+\)\s*", "", str(e))
+    return re.split(r"\.\s+See |\s+with\s*\)?$", msg)[0].strip() or "connection failed"
+
+
 def _send(method, url, **kw):
     if not _fingerprinted(url):
         return requests.request(method, url, timeout=REQUEST_TIMEOUT, **kw)
@@ -1035,9 +1042,9 @@ def _send(method, url, **kw):
         try:
             r = _cffi.request(method, url, timeout=REQUEST_TIMEOUT, impersonate=profile, **kw)
         except _cffi.exceptions.Timeout as e:       # map onto the requests errors callers catch
-            raise requests.Timeout(str(e)) from e
+            raise requests.Timeout(f"{host} didn't answer within {REQUEST_TIMEOUT} s") from e
         except _cffi.exceptions.RequestException as e:
-            raise requests.ConnectionError(str(e)) from e
+            raise requests.ConnectionError(f"{host}: {_curl_message(e)}") from e
         if not _cf_challenge(r):
             if profile != first:
                 with _HOST_LOCK:

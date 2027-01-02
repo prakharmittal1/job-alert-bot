@@ -636,7 +636,7 @@ Cribl,global,Canada,https://jobs.ashbyhq.com/cribl,ashby,cribl,high,ok,"Moved Gr
 Ideogram,global,Canada,,ashby,ideogram,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (1 engineering) of 3; Toronto
 Recharge,global,Canada,,ashby,recharge,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 1; Canada (unspecified)
 Gorgias,global,Canada,,ashby,gorgias,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 6 Canada postings (1 engineering) of 15; Toronto
-Coursera,global,Canada,,greenhouse,coursera,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (1 engineering) of 35; Toronto
+Coursera,global,Canada,,custom,,high,broken,"2027-01-02 (was greenhouse/coursera): Greenhouse board 'coursera' (and 'udemy') 404 since the Coursera-Udemy merger; careers.coursera.com (Greenhouse-hosted) puts its job search behind an AWS WAF JS challenge (202, even with a browser fingerprint) and its sitemap lists no jobs. LinkedIn search covers it. | Canada expansion 2026-11-27 (global-hubs agent): 2 Canada postings (1 engineering) of 35; Toronto"
 Khan Academy,global,Canada,,greenhouse,khanacademy,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (1 engineering) of 5; Remote
 Recursion,global,Canada,,greenhouse,recursionpharmaceuticals,high,ok,Canada expansion 2026-11-27 (global-hubs agent): 1 Canada postings (1 engineering) of 17; Remote
 Auvik,4-canada,Canada,,greenhouse,auviknetworks,mid,ok,Canada expansion 2026-11-27 (global-hubs agent): 4 Canada postings (1 engineering) of 6; Toronto
@@ -698,7 +698,7 @@ Relay Financial,4-canada,Canada,,ashby,relayfi,high,ok,Canada expansion 2026-11-
 BioRender,4-canada,Canada,,ashby,biorender-inc,high,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 22 Canada postings of 23
 Ataccama,4-canada,Canada,,lever,ataccama,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 5 Canada postings of 21
 Zafin,4-canada,Canada,,greenhouse,zafinlabsamericasinc,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 11 Canada postings of 25
-Arteria AI,4-canada,Canada,,greenhouse,arteriaai,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 1 Canada postings of 1
+Arteria AI,4-canada,Canada,,custom,,mid,broken,2027-01-02 (was greenhouse/arteriaai): Greenhouse board 'arteriaai' 404s and job-boards.greenhouse.io/arteriaai errors (500) although arteria.ai/careers still links it - no live board. | Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 1 Canada postings of 1
 MedMe Health,4-canada,Canada,,recruitee,medmehealth,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 5 Canada postings of 6
 Common Wealth,4-canada,Canada,,bamboohr,commonwealthretirement,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 3 Canada postings of 3
 Modern Campus,4-canada,Canada,,rippling,moderncampus,mid,ok,Canada expansion 2026-11-27 (Toronto/Waterloo/Ottawa agent): Toronto; 5 Canada postings of 12

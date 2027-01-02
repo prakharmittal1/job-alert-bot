@@ -632,6 +632,20 @@ def workday_challenge_cases():
             ("challenge: own email note", any("bot check" in n and "Broadcom" in n for n in notes))]
 
 
+def curl_message_cases():
+    """curl_cffi errors read as plain words in the email footer."""
+    import job_alert_bot as bot
+    out = []
+    for raw, want in [
+        ("Failed to perform, curl: (28) Operation timed out after 25001 milliseconds with ", "Operation timed out after 25001 milliseconds"),
+        ("Failed to perform, curl: (6) Could not resolve host: x.icims.com. See https://curl.se/libcurl/c/libcurl-errors.html first for more details.", "Could not resolve host: x.icims.com"),
+        ("", "connection failed"),
+    ]:
+        got = bot._curl_message(Exception(raw))
+        out.append((f"curl message {want[:30]!r} (got {got!r})", got == want))
+    return out
+
+
 def fingerprint_cases():
     """Bot checks (owner, 2027-01-02): Workday/Rippling go out with a browser
     fingerprint; any other host that challenges plain requests is asked once
@@ -1061,7 +1075,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + fingerprint_cases() + fingerprint_profile_cases() + workday_maintenance_cases() + icims_linkedin_cases() + greenhouse_search_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases() + intel_cases() + apply_kit_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + fingerprint_cases() + curl_message_cases() + fingerprint_profile_cases() + workday_maintenance_cases() + icims_linkedin_cases() + greenhouse_search_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases() + intel_cases() + apply_kit_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
