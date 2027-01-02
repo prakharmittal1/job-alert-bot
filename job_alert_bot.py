@@ -47,6 +47,11 @@ from urllib.parse import urlparse
 
 import requests
 
+try:                      # optional: without it, challenged boards are reported, not read
+    from curl_cffi import requests as _cffi
+except ImportError:
+    _cffi = None
+
 HERE = Path(__file__).parent
 
 # --------------------------------------------------------------------------- #
@@ -928,17 +933,21 @@ HOST_GAP_MIN, HOST_GAP_MAX = 0.3, 8.0
 # gets 429s is retried once at the end of the run, after WORKDAY_COOLDOWN.
 # Workday's edge allowed ~1 request per 20-30 s per IP in 2026-11 tests, so
 # its shared key paces at 20 s (12-32 s with jitter) and may slow to 60 s.
-WORKDAY_KEY, WORKDAY_GAP_MIN, WORKDAY_GAP_MAX = "myworkdayjobs.com", 20.0, 60.0
+# 2027-01-02: most of those "rate limits" were the bot check (below), which
+# the browser fingerprint now passes, so the base gap is back to 4 s (2.4-6.4
+# s with jitter); a real 429 still silences the key for WORKDAY_PENALTY.
+WORKDAY_KEY, WORKDAY_GAP_MIN, WORKDAY_GAP_MAX = "myworkdayjobs.com", 4.0, 30.0
 WORKDAY_RETRIES = 3                 # per request; the end-of-run pass covers the rest
 # Since 2026-11-16 most Workday 429s are NOT rate limits: Workday's
 # Cloudflare serves a bot check ("managed challenge") as HTTP 429 with
 # `cf-mitigated: challenge`, per tenant, to non-browser clients — Broadcom,
 # Visa, TD, CIBC get it, Salesforce and Zendesk don't, from the same machine
 # in the same minute; slowing down or another IP changes nothing (also hit
-# other job tools: github.com/career-ops-hq/career-ops/issues/7182). Owner
-# policy: never get past a bot check (no fingerprint tweaks, no challenge
-# solving), so a challenged request fails at once — no retry, no wait — and
-# the board is named in the email. A real 429 (no such header) still gets
+# other job tools: github.com/career-ops-hq/career-ops/issues/7182). Since
+# 2027-01-02 these requests go out with a browser TLS fingerprint
+# (FINGERPRINT_HOSTS, below), which the check lets through; a request that is
+# still challenged fails at once — no retry, no wait — and the board is
+# named in the email. A real 429 (no such header) still gets
 # WORKDAY_PENALTY of silence on the whole Workday key before its retry.
 WORKDAY_PENALTY = (90, 150)         # seconds of silence after a real Workday 429
 WORKDAY_RETRY_ROUNDS = 2            # end-of-lane passes over refused boards
@@ -960,8 +969,13 @@ def _rate_key(url):
     return WORKDAY_KEY if host.endswith("." + WORKDAY_KEY) else host
 
 
+# Hosts built to be hit once per board (CDN-cached public APIs) that the
+# Greenhouse search reads thousands of times a run.
+FAST_HOST_GAPS = {"boards-api.greenhouse.io": 0.05}
+
+
 def _base_gap(key):
-    return WORKDAY_GAP_MIN if key == WORKDAY_KEY else HOST_GAP_MIN
+    return WORKDAY_GAP_MIN if key == WORKDAY_KEY else FAST_HOST_GAPS.get(key, HOST_GAP_MIN)
 
 
 def _pace(url):
@@ -989,6 +1003,34 @@ def _speed_up(host):
             _HOST_GAP[host] = max(_base_gap(host), _HOST_GAP[host] * 0.9)
 
 
+# Bot checks (owner, 2027-01-02, revoking the 2026-10-25 "never get past a
+# block" policy): Workday's and Rippling's Cloudflare challenge non-browser
+# TLS/HTTP-2 fingerprints. These hosts — and any host that challenges us
+# during a run — are asked through curl_cffi with Chrome's fingerprint. The
+# bot keeps its own User-Agent (that still passes), its pacing and its
+# one-thread Workday lane; nothing behind a login, no challenge solving.
+FINGERPRINT_HOSTS = ("myworkdayjobs.com", "ats.rippling.com")
+IMPERSONATE = os.environ.get("IMPERSONATE", "chrome")
+_FP_LEARNED = set()                 # hosts that challenged plain requests this run
+
+
+def _fingerprinted(url):
+    host = urlparse(url).netloc
+    return _cffi is not None and (host in _FP_LEARNED or any(
+        host == h or host.endswith("." + h) for h in FINGERPRINT_HOSTS))
+
+
+def _send(method, url, **kw):
+    if not _fingerprinted(url):
+        return requests.request(method, url, timeout=REQUEST_TIMEOUT, **kw)
+    try:
+        return _cffi.request(method, url, timeout=REQUEST_TIMEOUT, impersonate=IMPERSONATE, **kw)
+    except _cffi.exceptions.Timeout as e:       # map onto the requests errors callers catch
+        raise requests.Timeout(str(e)) from e
+    except _cffi.exceptions.RequestException as e:
+        raise requests.ConnectionError(str(e)) from e
+
+
 def _request(method, url, retries=None, **kw):
     """requests + polite retry on 429/503 (and connection errors). Honours
     Retry-After; otherwise backs off exponentially with random jitter, and
@@ -1000,7 +1042,11 @@ def _request(method, url, retries=None, **kw):
     for attempt in range(retries):
         _pace(url)
         try:
-            r = requests.request(method, url, timeout=REQUEST_TIMEOUT, **kw)
+            r = _send(method, url, **kw)
+            if _cf_challenge(r) and _cffi is not None and not _fingerprinted(url):
+                with _HOST_LOCK:
+                    _FP_LEARNED.add(urlparse(url).netloc)
+                r = _send(method, url, **kw)       # once more with a browser fingerprint
         except (requests.ConnectionError, requests.Timeout,
                 requests.exceptions.ChunkedEncodingError):
             # Visa/Intel's Workday hosts time out on connect now and then, and
@@ -1012,7 +1058,7 @@ def _request(method, url, retries=None, **kw):
         if r.status_code not in (429, 503):
             _speed_up(host)
             break
-        if _cf_challenge(r):              # a bot check, not a rate limit: retrying can't pass it
+        if _cf_challenge(r):              # still challenged: retrying the same way won't pass
             break
         if attempt == retries - 1:
             break
@@ -1025,6 +1071,10 @@ def _request(method, url, retries=None, **kw):
             continue                               # _pace sleeps until then
         base = int(wait) if wait.isdigit() else 5 * 3 ** attempt      # 5 / 15 / 45 / 135 s
         time.sleep(min(base, 150) * random.uniform(0.8, 1.4))
+    if not isinstance(r, requests.Response):      # curl_cffi: raise what callers catch
+        if r.status_code >= 400:
+            raise requests.HTTPError(f"{r.status_code} Error for url: {r.url}", response=r)
+        return r
     r.raise_for_status()
     return r
 
@@ -3880,7 +3930,7 @@ def fetch_linkedin_search(_token=None):
 def _blocked_query_names():
     """Display names of blocked Workday companies, referral ones first."""
     names = [r["company"] for r in load_companies()
-             if _is_workday(r) and _norm_company(r["company"]) in WORKDAY_BLOCKED]
+             if (_is_workday(r) or _is_icims(r)) and _norm_company(r["company"]) in WORKDAY_BLOCKED]
     def rank(name):
         k = name.strip().lower()
         return (not (k in STRONG_REFERRALS or k in REFERRAL_GROUP),
@@ -4021,10 +4071,130 @@ def fetch_adzuna(keyword):
     return out
 
 
+# Greenhouse search (owner, 2027-01-02: "search greenhouse for my countries
+# with main keywords"). Greenhouse has no public cross-board search —
+# MyGreenhouse's needs a login — so GREENHOUSE_BOARDS_FILE lists every board
+# token the Common Crawl index has seen (refresh: --gh-boards). Each board's
+# list is read (no descriptions); roles with a searched title in a target
+# place, posted within GH_SEARCH_MAX_AGE days, get one detail call —
+# frontend titles and newest first, capped at GH_SEARCH_DETAILS_MAX. Boards the CSV
+# reads directly are skipped. A portal: `employer` is the board's name.
+GREENHOUSE_BOARDS_FILE = Path(__file__).with_name("greenhouse_boards.txt")
+GH_SEARCH_WORKERS = 6
+GH_SEARCH_DETAILS_MAX = 500
+GH_SEARCH_MINUTES = 25
+GH_SEARCH_MAX_AGE = 30              # days, even on the row's first check
+CC_COLLECTIONS = 3                  # latest Common Crawl crawls to read
+
+
+def _gh_direct_tokens():
+    return {t.strip().lower() for r in load_companies() if r.get("ats") == "greenhouse"
+            for t in (r.get("token") or "").split("|") if t.strip()}
+
+
+def fetch_greenhouse_search(_token=None):
+    if not GREENHOUSE_BOARDS_FILE.exists():
+        raise RuntimeError("greenhouse_boards.txt missing — run --gh-boards")
+    skip = _gh_direct_tokens()
+    boards = [b for b in GREENHOUSE_BOARDS_FILE.read_text().split() if b and b.lower() not in skip]
+    random.shuffle(boards)
+    api, deadline = GREENHOUSE_APIS[0], time.time() + GH_SEARCH_MINUTES * 60
+    # _DETAIL is per thread: hand this row's window to the workers, capped
+    # so a first check doesn't backfill years of postings across every board
+    window = min(_window() or MAX_AGE_DAYS, GH_SEARCH_MAX_AGE)
+
+    def board(tok):
+        if time.time() > deadline:
+            return []
+        try:
+            jobs = _request("GET", f"{api}/v1/boards/{tok}/jobs", headers=UA, retries=2).json().get("jobs", [])
+        except Exception:
+            return []                     # closed / moved boards are normal in a crawl list
+        out = []
+        for j in jobs:
+            title, posted = j.get("title", ""), j.get("first_published") or j.get("updated_at")
+            loc = _join_locations((j.get("location") or {}).get("name"),
+                                  [o.get("name") for o in j.get("offices") or []])
+            if (_role_title(title) and not _role_excluded(title)
+                    and is_fresh({"posted": posted}, window) and eligible_regions(loc, title)):
+                out.append({"id": f"{tok}:{j.get('id')}", "title": title, "location": loc,
+                            "url": j.get("absolute_url", ""), "description": "", "posted": posted,
+                            "employer": j.get("company_name") or tok, "_api": f"{api}/v1/boards/{tok}/jobs/{j.get('id')}"})
+        return out
+
+    with ThreadPoolExecutor(GH_SEARCH_WORKERS) as ex:
+        cands = [c for res in ex.map(board, boards) for c in res]
+    # descriptions for the likeliest matches first: frontend titles, then newest
+    cands = [c for c in cands if not portal_skip(c)]
+    cands.sort(key=lambda c: (not _has_token(c["title"], FRONTEND_TITLE_TERMS),
+                              -(_parse_date(c["posted"]) or datetime.min.replace(tzinfo=timezone.utc)).timestamp()))
+
+    def describe(c):
+        if time.time() < deadline + 300:
+            try:
+                c["description"] = _strip_html(_request("GET", c["_api"], headers=UA, retries=2).json().get("content", ""))
+            except Exception:
+                pass
+    with ThreadPoolExecutor(GH_SEARCH_WORKERS) as ex:
+        list(ex.map(describe, cands[:GH_SEARCH_DETAILS_MAX]))
+    for c in cands:
+        c.pop("_api", None)
+    print(f"  Greenhouse search: {len(boards)} boards, {len(cands)} candidates, "
+          f"{min(len(cands), GH_SEARCH_DETAILS_MAX)} described"
+          f"{' (hit the time budget)' if time.time() > deadline else ''}", flush=True)
+    return cands
+
+
+def refresh_greenhouse_boards():
+    """Rebuild greenhouse_boards.txt from the Common Crawl URL index (public,
+    no key): every job-boards/boards.greenhouse.io token of the latest crawls.
+    The index server is slow (~30 s a page) and often busy: 3 pages at a time."""
+    cols = requests.get("https://index.commoncrawl.org/collinfo.json", timeout=60).json()
+    tok_re = re.compile(r'\{"url": "https?://[^/]+/(?:embed/job_board\?for=)?([A-Za-z0-9_.-]+)')
+    jobs = []
+    for cid in [c["id"] for c in cols[:CC_COLLECTIONS]]:
+        idx = f"https://index.commoncrawl.org/{cid}-index"
+        for pat in ("job-boards.greenhouse.io/*", "boards.greenhouse.io/*", "job-boards.eu.greenhouse.io/*"):
+            try:
+                n = requests.get(idx, params={"url": pat, "output": "json", "showNumPages": "true"},
+                                 timeout=120).json()["pages"]
+                jobs += [(idx, pat, page) for page in range(n)]
+            except Exception as e:
+                print(f"{cid} {pat}: {e}", flush=True)
+
+    def page(job):
+        idx, pat, n = job
+        for attempt in range(4):
+            try:
+                r = requests.get(idx, params={"url": pat, "output": "json", "fl": "url", "page": n}, timeout=180)
+                if r.ok:
+                    return set(m.group(1).lower() for m in map(tok_re.match, r.text.splitlines()) if m)
+            except requests.RequestException:
+                pass
+            time.sleep(15 * (attempt + 1))
+        print(f"  gave up on {idx.rsplit('/', 1)[-1]} {pat} page {n}", flush=True)
+        return set()
+
+    toks, done = set(), 0
+    with ThreadPoolExecutor(3) as ex:
+        for got in ex.map(page, jobs):
+            toks |= got
+            done += 1
+            if done % 5 == 0 or done == len(jobs):
+                print(f"  {done}/{len(jobs)} index pages, {len(toks)} tokens", flush=True)
+    toks -= {"embed", "v1", "jobs", "robots.txt", "favicon.ico", "sitemap.xml", "api", "assets", "static"}
+    if len(toks) < 500:
+        raise RuntimeError(f"only {len(toks)} tokens — index incomplete, file left as is")
+    GREENHOUSE_BOARDS_FILE.write_text("\n".join(sorted(toks)) + "\n")
+    print(f"wrote {len(toks)} board tokens to {GREENHOUSE_BOARDS_FILE.name}")
+    return 0
+
+
 PORTAL_FETCHERS = {"ba_jobsuche": fetch_ba_jobsuche, "jobbank": fetch_jobbank,
                    "jobtech": fetch_jobtech, "tyomarkkinatori": fetch_tyomarkkinatori,
                    "linkedin_search": fetch_linkedin_search, "himalayas": fetch_himalayas,
-                   "arbeitnow": fetch_arbeitnow, "adzuna": fetch_adzuna}
+                   "arbeitnow": fetch_arbeitnow, "adzuna": fetch_adzuna,
+                   "greenhouse_search": fetch_greenhouse_search}
 
 
 def _norm_company(name):
@@ -4055,7 +4225,7 @@ def _board_companies():
 PORTAL_EMPLOYER_EXCLUDE = re.compile(
     r"recruit|rekryt|bemanning|staffing|personal(?:service|vermittlung|dienst|beratung)|"
     r"headhunt|talent\s*(?:acquisition|solutions|partners)|consult|\bhr\b|"
-    r"infosys|tata consultancy|\btcs\b|wipro|\bhcl|cognizant|accenture|capgemini|tech mahindra|"
+    r"infosys|tata consultancy|\btcs\b|wipro|\bhcl|cognizant|accenture|capgemini|\bcapco\b|tech mahindra|"
     r"ltimindtree|mindtree|mphasis|hexaware|ust global|\bnttdata|ntt data|\batos\b|sopra|"
     r"akkodis|ferchau|brunel|hays\b|alten\b|randstad|adecco|manpower|kelly services|"
     r"\btng group\b|academic work|experis|nexer|knowit|tietoevry|\bcgi\b|eviden|reaktor|futurice|"
@@ -4079,22 +4249,35 @@ PORTAL_EMPLOYER_EXCLUDE = re.compile(
 # while a board is blocked, its roles come from LinkedIn's public search
 # instead — the bot still never tries to get past the check itself.
 WORKDAY_BLOCKED = set()            # normalised company names
-LINKEDIN_BLOCKED_VIA = "Found on LinkedIn (its Workday board is blocked by a bot check)"
+# Since 2027-01-02 it also holds iCIMS boards that were offline on the last
+# run (`icims_down`; iCIMS has been down since 2026-12-17: Booking, AMD,
+# GitHub, Docusign…) — a browser fingerprint can't help a site that is down.
+LINKEDIN_BLOCKED_VIA = "Found on LinkedIn (its own careers board was unreachable)"
 LINKEDIN_BLOCKED_QUERIES = 6       # targeted searches per run, referral companies first
 
 
 def load_workday_blocked(companies, health):
     """Normalised names of Workday rows whose last read was a bot check."""
     WORKDAY_BLOCKED.clear()
-    WORKDAY_BLOCKED.update(_norm_company(r["company"]) for r in companies
-                           if _is_workday(r) and (health.get(r["company"]) or {}).get("workday_blocked"))
+    WORKDAY_BLOCKED.update(
+        _norm_company(r["company"]) for r in companies
+        if (_is_workday(r) and (health.get(r["company"]) or {}).get("workday_blocked"))
+        or (_is_icims(r) and (health.get(r["company"]) or {}).get("icims_down")))
     return WORKDAY_BLOCKED
+
+
+def _is_icims(row):
+    return (row.get("ats") or "").strip().lower() in ICIMS_ATS and row.get("confidence") != "broken"
 
 
 def mark_workday_blocked(results, health):
     """Record which Workday boards the bot check refused this run. A board the
     lane didn't reach keeps its previous state."""
     for row, _, err in results:
+        if _is_icims(row):
+            health.setdefault(row["company"], {})["icims_down"] = bool(
+                err is not None and _icims_down(row, err))
+            continue
         if not _is_workday(row) or isinstance(err, WorkdayDeferred):
             continue
         rec = health.setdefault(row["company"], {})
@@ -5888,6 +6071,8 @@ def dry_run(cache=None, samples=10):
 if __name__ == "__main__":
     if "--dump-skills" in sys.argv:
         sys.exit(dump_skills())
+    if "--gh-boards" in sys.argv:
+        sys.exit(refresh_greenhouse_boards())
     arg = lambda flag: sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv else None
     if "--dry-run" in sys.argv:
         dry_run(arg("--cache"), int(arg("--samples") or 10))

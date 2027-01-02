@@ -590,13 +590,13 @@ def workday_penalty_cases():
     def fake(method, url, **kw):
         r = requests.Response(); r.status_code = codes.pop(0); r.url = url
         return r
-    saved = (bot.requests.request, bot.time.time, bot.time.sleep, dict(bot._HOST_NEXT), dict(bot._HOST_GAP))
-    bot.requests.request, bot.time.time = fake, lambda: clock[0]
+    saved = (bot._send, bot.time.time, bot.time.sleep, dict(bot._HOST_NEXT), dict(bot._HOST_GAP))
+    bot._send, bot.time.time = fake, lambda: clock[0]
     bot.time.sleep = lambda x: (sleeps.append(x), clock.__setitem__(0, clock[0] + x))
     try:
         r = bot._request("GET", "https://visa.wd5.myworkdayjobs.com/visa/siteMap.xml")
     finally:
-        (bot.requests.request, bot.time.time, bot.time.sleep) = saved[:3]
+        (bot._send, bot.time.time, bot.time.sleep) = saved[:3]
         bot._HOST_NEXT.clear(); bot._HOST_NEXT.update(saved[3])
         bot._HOST_GAP.clear(); bot._HOST_GAP.update(saved[4])
     return [("penalty: retried after 429", r.status_code == 200),
@@ -613,8 +613,8 @@ def workday_challenge_cases():
         r = requests.Response(); r.status_code = 429; r.url = url
         r.headers["cf-mitigated"] = "challenge"
         return r
-    saved = (bot.requests.request, bot.time.sleep, dict(bot._HOST_NEXT), dict(bot._HOST_GAP))
-    bot.requests.request = fake
+    saved = (bot._send, bot.time.sleep, dict(bot._HOST_NEXT), dict(bot._HOST_GAP))
+    bot._send = fake
     bot.time.sleep = lambda x: sleeps.append(x)
     err = None
     try:
@@ -622,7 +622,7 @@ def workday_challenge_cases():
     except requests.HTTPError as e:
         err = e
     finally:
-        bot.requests.request, bot.time.sleep = saved[:2]
+        bot._send, bot.time.sleep = saved[:2]
         bot._HOST_NEXT.clear(); bot._HOST_NEXT.update(saved[2])
         bot._HOST_GAP.clear(); bot._HOST_GAP.update(saved[3])
     notes = bot.error_notes([({"company": "Broadcom"}, [], err)])
@@ -630,6 +630,112 @@ def workday_challenge_cases():
             ("challenge: no penalty wait", not any(x >= 90 for x in sleeps)),
             ("challenge: not counted as rate limit", err is not None and not bot._workday_rate_limited(err)),
             ("challenge: own email note", any("bot check" in n and "Broadcom" in n for n in notes))]
+
+
+def fingerprint_cases():
+    """Bot checks (owner, 2027-01-02): Workday/Rippling go out with a browser
+    fingerprint; any other host that challenges plain requests is asked once
+    more that way and remembered; a curl_cffi 4xx still raises requests.HTTPError."""
+    import requests, types
+    plain, fp = [], []
+    class FakeResp:
+        def __init__(self, code, url, hdr=None):
+            self.status_code, self.url, self.headers = code, url, hdr or {}
+    def plain_req(method, url, **kw):
+        plain.append(url)
+        r = requests.Response(); r.status_code = 403; r.url = url
+        r.headers["cf-mitigated"] = "challenge"
+        return r
+    def fp_req(method, url, **kw):
+        fp.append((url, kw.get("impersonate")))
+        return FakeResp(404 if "missing" in url else 200, url)
+    fake = types.SimpleNamespace(request=fp_req, exceptions=types.SimpleNamespace(
+        Timeout=TimeoutError, RequestException=OSError))
+    saved = (bot._cffi, bot.requests.request, bot.time.sleep, set(bot._FP_LEARNED),
+             dict(bot._HOST_NEXT), dict(bot._HOST_GAP))
+    bot._cffi, bot.requests.request, bot.time.sleep = fake, plain_req, lambda x: None
+    err = None
+    try:
+        wd = bot._request("GET", "https://visa.wd5.myworkdayjobs.com/visa/siteMap.xml")
+        other = bot._request("GET", "https://jobs.example.org/api/list")
+        again = bot._request("GET", "https://jobs.example.org/api/next")
+        try:
+            bot._request("GET", "https://ats.rippling.com/api/v2/board/missing/jobs")
+        except requests.HTTPError as e:
+            err = e
+        bot._cffi = None
+        no_lib = bot._fingerprinted("https://visa.wd5.myworkdayjobs.com/x")
+    finally:
+        (bot._cffi, bot.requests.request, bot.time.sleep) = saved[:3]
+        bot._FP_LEARNED.clear(); bot._FP_LEARNED.update(saved[3])
+        bot._HOST_NEXT.clear(); bot._HOST_NEXT.update(saved[4])
+        bot._HOST_GAP.clear(); bot._HOST_GAP.update(saved[5])
+    return [("fingerprint: Workday never tries plain requests", wd.status_code == 200
+             and not any("myworkdayjobs" in u for u in plain)),
+            ("fingerprint: impersonates a browser", fp[0][1] == bot.IMPERSONATE),
+            ("fingerprint: challenged host retried once", other.status_code == 200
+             and plain.count("https://jobs.example.org/api/list") == 1),
+            ("fingerprint: learned host skips plain next time", again.status_code == 200
+             and "https://jobs.example.org/api/next" not in plain),
+            ("fingerprint: curl_cffi 4xx raises requests.HTTPError",
+             err is not None and err.response.status_code == 404),
+            ("fingerprint: off without curl_cffi", no_lib is False)]
+
+
+def icims_linkedin_cases():
+    """Offline iCIMS boards (Booking, AMD…) are searched on LinkedIn by name,
+    like Workday boards behind the bot check; they drop out once back."""
+    import requests
+    rows = [{"company": "Booking.com", "ats": "jibe", "confidence": "ok"},
+            {"company": "AMD", "ats": "jibe", "confidence": "ok"},
+            {"company": "GitHub", "ats": "jibe", "confidence": "broken"}]
+    health = {}
+    bot.mark_workday_blocked([(rows[0], [], requests.ConnectionError("dns")),
+                              (rows[1], [{"id": 1}], None)], health)
+    saved = set(bot.WORKDAY_BLOCKED)
+    try:
+        blocked = set(bot.load_workday_blocked(rows, health))
+    finally:
+        bot.WORKDAY_BLOCKED.clear(); bot.WORKDAY_BLOCKED.update(saved)
+    return [("icims: down board marked", health["Booking.com"].get("icims_down") is True),
+            ("icims: working board not marked", health["AMD"].get("icims_down") is False),
+            ("icims: down board gets a LinkedIn search", blocked == {bot._norm_company("Booking.com")})]
+
+
+def greenhouse_search_cases():
+    """Greenhouse search: reads listed boards except those the CSV covers,
+    keeps searched titles in target places, describes them, names the employer."""
+    import tempfile, types
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    boards = {"acmeco": [{"id": 1, "title": "Senior Frontend Engineer", "location": {"name": "Toronto, ON, Canada"},
+                          "absolute_url": "https://job-boards.greenhouse.io/acmeco/jobs/1", "first_published": now,
+                          "company_name": "AcmeCo"},
+                         {"id": 2, "title": "Account Executive", "location": {"name": "Toronto"}, "first_published": now},
+                         {"id": 3, "title": "Senior Frontend Engineer", "location": {"name": "Austin, TX, USA"},
+                          "first_published": now}],
+              "stripe": [{"id": 9, "title": "Senior Frontend Engineer", "location": {"name": "Dublin"}, "first_published": now}]}
+    calls = []
+    def fake(method, url, **kw):
+        calls.append(url)
+        tok = url.split("/boards/")[1].split("/")[0]
+        if url.endswith("/jobs"):
+            data = {"jobs": boards.get(tok, [])}
+        else:
+            data = {"content": "&lt;p&gt;React and TypeScript&lt;/p&gt;"}
+        return types.SimpleNamespace(json=lambda: data, status_code=200)
+    f = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False); f.write("acmeco\nstripe\n"); f.close()
+    saved = (bot._request, bot.GREENHOUSE_BOARDS_FILE, bot._gh_direct_tokens)
+    bot._request, bot.GREENHOUSE_BOARDS_FILE = fake, bot.Path(f.name)
+    bot._gh_direct_tokens = lambda: {"stripe"}
+    try:
+        jobs = bot.fetch_greenhouse_search()
+    finally:
+        bot._request, bot.GREENHOUSE_BOARDS_FILE, bot._gh_direct_tokens = saved
+    return [("gh search: one candidate (title + target place)", [j["id"] for j in jobs] == ["acmeco:1"]),
+            ("gh search: employer from company_name", jobs and jobs[0]["employer"] == "AcmeCo"),
+            ("gh search: described", jobs and "React" in jobs[0]["description"]),
+            ("gh search: skips boards read directly", not any("/boards/stripe/" in u for u in calls))]
 
 
 def source_fix_cases():
@@ -912,7 +1018,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases() + intel_cases() + apply_kit_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + fingerprint_cases() + icims_linkedin_cases() + greenhouse_search_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases() + intel_cases() + apply_kit_cases()
     for name, ok in extra:
         if not ok:
             failed += 1

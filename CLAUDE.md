@@ -253,12 +253,17 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
 - Boards are fetched with `FETCH_WORKERS` threads. `_request()` paces each
   host with a random gap (`_pace`), retries 429/503 and connection errors with
   jittered exponential backoff (honouring Retry-After), and slows a host that
-  rate-limited us for the rest of the run (`_slow_down`). **Policy (owner
-  asked for "by hook or crook", 2026-10-25): be a patient client, never defeat
-  a block** — no CAPTCHA/Cloudflare-challenge solving, proxy rotation,
-  disguise to get past a 403/429 wall, or anything behind a login. Boards
-  that only open that way stay `broken` with the reason in notes (Clio,
-  Zepto, Confluent, Citadel from CI IPs, Wayfair).
+  rate-limited us for the rest of the run (`_slow_down`). **Bot checks
+  (owner, 2027-01-02, revoking the 2026-10-25 "never defeat a block"
+  policy):** `_send()` asks `FINGERPRINT_HOSTS` (Workday, Rippling) — and
+  any host that answers a plain request with `cf-mitigated: challenge`
+  (`_FP_LEARNED`, retried once) — through `curl_cffi` with Chrome's TLS/HTTP-2
+  fingerprint (`IMPERSONATE`). The bot's own User-Agent is kept (it still
+  passes) and so is the pacing. curl_cffi is optional: without it challenged
+  boards are reported as before. Still out: anything behind a login (the
+  LinkedIn account rule stands — account bans). Rows marked `broken` for
+  bot walls (Clio, Zepto, Confluent, Citadel, Wayfair, Sun Life, Moneris)
+  were never re-tried with the fingerprint: worth a pass.
 - Amazon is fetched one search per target country (`AMAZON_COUNTRIES`,
   `normalized_country_code[]`): a single global search capped at 400 was ~70%
   US and saw 5 of India's 373 software roles. ByteDance's own site uses the
@@ -315,8 +320,9 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   (`fetch_atlassian`, careersGallery component) — no date, descriptions from
   the details page for candidates only.
 - **Rippling's boards (2026-12) sit behind a Cloudflare challenge**
-  (`cf-mitigated: challenge` to CI, open to a home browser). Same policy as
-  Workday: never get past it. `_other_challenged()` groups them in one note.
+  (`cf-mitigated: challenge` to CI, open to a home browser). Read with the
+  browser fingerprint since 2027-01-02 (423 postings on the Rippling board);
+  `_other_challenged()` still groups any that stay challenged in one note.
 - `check_health` skips `broken` rows (0 is expected) and doesn't flag
   sitemap boards for blank list locations (they come from each job page).
   `catchup_note` names a board as back only if it listed something
@@ -340,11 +346,23 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   on 2026-10-06. Playwright is a discovery tool only — fetchers use `requests`.
 
 ## Conventions
-- Single-file, dependency-light (`requests`, `pypdf` only). No web framework.
+- Single-file, dependency-light (`requests`, `pypdf`, plus optional
+  `curl_cffi` for bot-checked hosts). No web framework.
   `apply_kit.py` (local only: queue, packets, rendering, tracker) imports the
   bot; PDFs come from the installed Chrome (`--headless --print-to-pdf`), no
   new dependency. Tailoring text is written by Claude Code on request
   (`.claude/commands/tailor.md`), never by an API call (owner, 2027-01-01).
+- Greenhouse search (row `ats=greenhouse_search`, owner 2027-01-02):
+  Greenhouse has no public cross-board search (MyGreenhouse needs a login),
+  so `greenhouse_boards.txt` (committed) lists every board token in the
+  latest Common Crawl URL index (`--gh-boards` rebuilds it, no key).
+  `fetch_greenhouse_search` skips boards the CSV reads directly, reads each
+  board's list with `GH_SEARCH_WORKERS` threads (`FAST_HOST_GAPS` paces the
+  Greenhouse API at 0.05 s), makes a detail call only for searched titles
+  in target places (`GH_SEARCH_DETAILS_MAX`), and stops at
+  `GH_SEARCH_MINUTES`. A portal: `employer` = the board's name.
+- Schedule (owner, 2027-01-02: applies at night, India time): cron
+  `30 11,23 * * *` — 17:00 and 05:00 IST.
 - Aggregators (tier `9-aggregator`, 2027-01-01): Himalayas search
   (`fetch_himalayas`, keyless, country=IN/CA/NL/DE/GB/IE/AE, salary field),
   Arbeitnow (`fetch_arbeitnow`, keyless EU feed), Adzuna (`fetch_adzuna`, off
@@ -410,6 +428,22 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   Millennium (403 to CI), G-Research, Two Sigma, Starling, Skyscanner,
   Rokt. Dropped after checking: Lowe's (Phenom list is US stores), Gemini
   (US-only Greenhouse board), "Maven" on Ashby (a course marketplace).
+- Top-tech sweep (owner, 2027-01-02: "all major tech companies in the top
+  100, upcoming, prestigious and high pay"): ~316 names checked against the
+  CSV; 27 rows added after a live fetch — Graphcore, Pigment, Alan, Mirakl,
+  Proton, Farfetch, ASOS, Trainline, Netlify, Thought Machine, PhysicsX,
+  Darktrace (Workday `DarktaceExternal`, sic), Strava, Substack, Patreon,
+  AppLovin, GoDaddy, Yelp (Phenom), PolyAI, Improbable, Arm (classic iCIMS,
+  offline), Verkada, Wayve, Box (`boxinc`), Lucid, Stability AI,
+  DigitalOcean (`digitalocean98`), Wix (SmartRecruiters `Wix2`). No board
+  found (careers pages JS-only or own systems): IBM, Tesla (403), Revolut,
+  Monday.com, Zerodha, Zoho, Nykaa, Alibaba, Sea/Shopee, Rakuten, EA, Etsy,
+  Marqeta, Bumble, Dynatrace, Sky, Bolt, Tencent, Chime — LinkedIn search
+  and the Greenhouse search are their only cover. Covered by a parent row:
+  DeepMind/Alphabet (Google), AWS/Twitch (Amazon), Slack (Salesforce),
+  Splunk (Cisco), Activision (Microsoft), Red Hat, Tinder (Match Group).
+  Not eligible: SpaceX/Anduril (US persons/clearance), Cruise (closed),
+  Builder.ai (bankrupt).
 - India feeds found by logging each site's XHRs in a browser (all public):
   `fetch_makemytrip` (careers.makemytrip.com/api/jobs + /api/jobDetails;
   hangs for the bot UA, so `_bget`), `fetch_urbancompany` (POST
@@ -477,9 +511,11 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   another IP change nothing. Last good run 2026-11-16 04:13 UTC, first bad
   14:28, no code change between; other job tools hit it the same day
   (github.com/career-ops-hq/career-ops/issues/7182, #7785 — some now strip
-  TLS ALPN to look like curl). **Owner policy: never get past a bot check** —
-  no TLS/fingerprint tweaks, impersonation libraries, challenge solving or
-  proxies. So `_request` fails a challenged request at once (no retry, no
+  TLS ALPN to look like curl). **Since 2027-01-02 the bot sends Workday
+  requests with a Chrome TLS fingerprint (curl_cffi, see `_send`) and the
+  check lets them through** (tested: Broadcom 527, Visa 978, TD 1,403, CIBC
+  465 from the Mac that was refused with plain requests). If a request is
+  still challenged, `_request` fails it at once (no retry, no
   penalty), `fetch_workday` doesn't fall back to more calls, the lane asks
   refused boards again in up to `WORKDAY_RETRY_ROUNDS` end passes, and the
   email names them as "bot check". A real 429 (no header) still gets
@@ -494,7 +530,9 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   companies by name (referral companies first). Those roles carry
   `LINKEDIN_BLOCKED_VIA`; main() also saves a `title:<company>:<title>` seen
   key so the same role isn't alerted again when the Workday board answers
-  and catch-up reads it. The bot check itself is still never worked around.
+  and catch-up reads it. Boards stop being "blocked" once the fingerprinted
+  request passes. Since 2027-01-02 iCIMS rows offline on the last run
+  (`icims_down`) get the same LinkedIn name searches (`_is_icims`).
 - Boards with ANOTHER public front read that instead of Workday (19 moved
   on 2026-12-05): Eightfold PCSX (NVIDIA, Autodesk, PayPal, Morgan Stanley,
   HP, Micron), Phenom (Adobe, King, Cisco, Mastercard, HPE, Philips

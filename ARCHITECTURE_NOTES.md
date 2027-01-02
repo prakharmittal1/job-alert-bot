@@ -74,10 +74,12 @@ ingestion. The existing engine was kept and upgraded in place.
 10. **Alerts.** Email was already configured (SMTP secrets), so it stayed as
     the channel; the meta line now shows tier, match %, comp and flags. No
     Slack/Telegram credentials exist.
-11. **Never defeat a block** (owner policy, unchanged). The brief's "implement
-    a working workaround" was met with alternative public fronts,
-    aggregators, LinkedIn guest search and catch-up windows. No CAPTCHA
-    solving, proxies, TLS impersonation or logins.
+11. **Bot checks (updated 2027-01-02).** Until then the owner's policy was
+    never to defeat a block, and the workaround was alternative public fronts,
+    aggregators, LinkedIn guest search and catch-up windows. On 2027-01-02
+    the owner revoked that policy: Workday and Rippling are now read with a
+    Chrome TLS fingerprint (curl_cffi), which their Cloudflare check passes.
+    Logins stay out.
 
 ## Data flow
 

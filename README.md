@@ -15,8 +15,8 @@ Design decisions: [ARCHITECTURE_NOTES.md](ARCHITECTURE_NOTES.md).
   ATS, token, pay tier, confidence, notes)
 - `apply_kit.py` — local queue, application packets, resume rendering, tracker
 - `.claude/commands/tailor.md` — `/tailor <uid>` in Claude Code writes the tailored resume + packet
-- `requirements.txt` — deps (`requests`, `pypdf`)
-- `.github/workflows/job-alerts.yml` — GitHub Actions scheduler (every 6 h)
+- `requirements.txt` — deps (`requests`, `pypdf`, `curl_cffi` for bot-checked boards)
+- `.github/workflows/job-alerts.yml` — GitHub Actions scheduler (twice a day: 17:00 and 05:00 IST)
 - `resumes/Prakhar_Mittal.pdf` — your resume (gitignored; skills are read from it)
 
 ## Quick start (local)
@@ -180,7 +180,7 @@ stale skills:
 python job_alert_bot.py --dump-skills && git commit -am "update skills" && git push
 ```
 
-It runs every 6 hours and force-adds `seen_jobs.json` back so state survives
+It runs twice a day (11:30 and 23:30 UTC) and force-adds `seen_jobs.json` back so state survives
 between runs.
 
 **Source health** — each run records how many postings every source returned
