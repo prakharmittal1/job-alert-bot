@@ -3912,7 +3912,7 @@ def fetch_linkedin_search(_token=None):
             job = {**c, "employer": c.pop("company", ""), "via": LINKEDIN_BLOCKED_VIA}
             if _linkedin_keep(job, tiers):
                 out.append(job)
-        print(f"  LinkedIn search: {name} (Workday blocked): {len(cards)} cards, "
+        print(f"  LinkedIn search: {name} (own board unreachable): {len(cards)} cards, "
               f"{len(out) - n0} kept", flush=True)
         time.sleep(random.uniform(2.0, 4.0))
     # Locations in a fresh order each run, so a refusal or the time budget
