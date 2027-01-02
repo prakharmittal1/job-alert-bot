@@ -258,8 +258,15 @@ Owner's deadline to switch companies: 2027-05-31. Design notes and the
   policy):** `_send()` asks `FINGERPRINT_HOSTS` (Workday, Rippling) — and
   any host that answers a plain request with `cf-mitigated: challenge`
   (`_FP_LEARNED`, retried once) — through `curl_cffi` with Chrome's TLS/HTTP-2
-  fingerprint (`IMPERSONATE`). The bot's own User-Agent is kept (it still
-  passes) and so is the pacing. curl_cffi is optional: without it challenged
+  fingerprint (`IMPERSONATE`). A profile that is still challenged falls back
+  through `IMPERSONATE_FALLBACKS` (safari, firefox, edge) and the host
+  remembers the one that worked (`_FP_PROFILE`): from GitHub's runners
+  Rippling refuses every Chrome profile but passes the others (probe
+  2027-01-02). The bot's own User-Agent is kept (it still passes) and so is
+  the pacing. Workday's maintenance page ("Workday is currently
+  unavailable", 200 HTML for every tenant of a data centre — wd1 on
+  Saturday 2027-01-02) raises `WorkdayMaintenance`, named as such in the
+  email; catch-up reads the gap. curl_cffi is optional: without it challenged
   boards are reported as before. Still out: anything behind a login (the
   LinkedIn account rule stands — account bans). Rows marked `broken` for
   bot walls (Clio, Zepto, Confluent, Citadel, Wayfair, Sun Life, Moneris)

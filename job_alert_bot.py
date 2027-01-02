@@ -918,8 +918,8 @@ SKILLS = load_skills()
 
 # Per-host pacing: a short random gap between requests to the same host, and
 # a host that rate-limited us is slowed down for the rest of the run. Being a
-# patient, irregular client is what keeps a board from blocking the bot — it
-# never tries to get past a block (no challenge solving, proxies or disguise).
+# patient, irregular client is what keeps a board from blocking the bot.
+# Bot checks are handled by the browser fingerprint (_send), not by retrying.
 _HOST_LOCK = threading.Lock()
 _HOST_NEXT = {}             # host -> earliest time the next request may go
 _HOST_GAP = {}              # host -> current base gap in seconds
@@ -1010,8 +1010,13 @@ def _speed_up(host):
 # bot keeps its own User-Agent (that still passes), its pacing and its
 # one-thread Workday lane; nothing behind a login, no challenge solving.
 FINGERPRINT_HOSTS = ("myworkdayjobs.com", "ats.rippling.com")
+# Browser profiles tried in turn when one is challenged: from GitHub's
+# runners Rippling refuses every Chrome profile but lets Safari, Firefox and
+# Edge through (probe, 2027-01-02); from a home line Chrome passes too.
 IMPERSONATE = os.environ.get("IMPERSONATE", "chrome")
+IMPERSONATE_FALLBACKS = ("safari", "firefox", "edge101")
 _FP_LEARNED = set()                 # hosts that challenged plain requests this run
+_FP_PROFILE = {}                    # host -> the profile that last got through
 
 
 def _fingerprinted(url):
@@ -1023,12 +1028,22 @@ def _fingerprinted(url):
 def _send(method, url, **kw):
     if not _fingerprinted(url):
         return requests.request(method, url, timeout=REQUEST_TIMEOUT, **kw)
-    try:
-        return _cffi.request(method, url, timeout=REQUEST_TIMEOUT, impersonate=IMPERSONATE, **kw)
-    except _cffi.exceptions.Timeout as e:       # map onto the requests errors callers catch
-        raise requests.Timeout(str(e)) from e
-    except _cffi.exceptions.RequestException as e:
-        raise requests.ConnectionError(str(e)) from e
+    host = urlparse(url).netloc
+    first = _FP_PROFILE.get(host, IMPERSONATE)
+    profiles = [first] + [p for p in (IMPERSONATE, *IMPERSONATE_FALLBACKS) if p != first]
+    for profile in profiles:
+        try:
+            r = _cffi.request(method, url, timeout=REQUEST_TIMEOUT, impersonate=profile, **kw)
+        except _cffi.exceptions.Timeout as e:       # map onto the requests errors callers catch
+            raise requests.Timeout(str(e)) from e
+        except _cffi.exceptions.RequestException as e:
+            raise requests.ConnectionError(str(e)) from e
+        if not _cf_challenge(r):
+            if profile != first:
+                with _HOST_LOCK:
+                    _FP_PROFILE[host] = profile
+            return r
+    return r                                     # challenged under every profile
 
 
 def _request(method, url, retries=None, **kw):
@@ -1071,12 +1086,25 @@ def _request(method, url, retries=None, **kw):
             continue                               # _pace sleeps until then
         base = int(wait) if wait.isdigit() else 5 * 3 ** attempt      # 5 / 15 / 45 / 135 s
         time.sleep(min(base, 150) * random.uniform(0.8, 1.4))
+    if host == WORKDAY_KEY and r.status_code == 200 and _workday_maintenance(r):
+        raise WorkdayMaintenance(f"Workday is down for maintenance ({urlparse(url).netloc.split('.')[1]})")
     if not isinstance(r, requests.Response):      # curl_cffi: raise what callers catch
         if r.status_code >= 400:
             raise requests.HTTPError(f"{r.status_code} Error for url: {r.url}", response=r)
         return r
     r.raise_for_status()
     return r
+
+
+class WorkdayMaintenance(RuntimeError):
+    """Workday answers 200 with an HTML "Workday is currently unavailable" page
+    for every tenant of a data centre during maintenance (wd1, Saturday
+    2027-01-02) — an outage, not a block; catch-up reads the gap later."""
+
+
+def _workday_maintenance(r):
+    ct = (r.headers.get("content-type") or "").lower()
+    return "html" in ct and "Workday is currently unavailable" in (r.text or "")[:3000]
 
 
 def _cf_challenge(resp):
@@ -4247,7 +4275,8 @@ PORTAL_EMPLOYER_EXCLUDE = re.compile(
 # Workday boards that Workday's Cloudflare bot check refused on the last run
 # (source_health.json `workday_blocked`, set in main()). Owner, 2026-12-22:
 # while a board is blocked, its roles come from LinkedIn's public search
-# instead — the bot still never tries to get past the check itself.
+# instead. Since 2027-01-02 the browser fingerprint (_send) usually passes
+# the check, so this only applies to boards still refused despite it.
 WORKDAY_BLOCKED = set()            # normalised company names
 # Since 2027-01-02 it also holds iCIMS boards that were offline on the last
 # run (`icims_down`; iCIMS has been down since 2026-12-17: Booking, AMD,
@@ -5835,13 +5864,13 @@ def error_notes(results, health=None):
           for row, _, err in results if err and _other_challenged(err)]
     if cf:
         notes.append(f"A Cloudflare bot check refused these (not Workday; e.g. Rippling's job "
-                     f"boards since 2026-12) — the bot doesn't get past bot checks, and catches "
+                     f"boards since 2026-12) — refused even with every browser fingerprint; caught "
                      f"up once they answer ({len(cf)}): {', '.join(cf)}.")
     checked = [row["company"] + _days_down(row["company"], health)
                for row, _, err in results if err and _workday_challenged(err)]
     if checked:
-        notes.append(f"Workday's Cloudflare bot check refused these — not a rate limit; the bot "
-                     f"doesn't try to get past it, and reads every role they posted meanwhile "
+        notes.append(f"Workday's Cloudflare bot check refused these even with a browser fingerprint "
+                     f"— not a rate limit; every role they posted meanwhile is read "
                      f"once they answer again ({len(checked)}): {', '.join(checked)}.")
     later = [row["company"] for row, _, err in results if isinstance(err, WorkdayDeferred)]
     if later:

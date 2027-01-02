@@ -682,6 +682,47 @@ def fingerprint_cases():
             ("fingerprint: off without curl_cffi", no_lib is False)]
 
 
+def fingerprint_profile_cases():
+    """A profile that is challenged (Chrome on Rippling from CI) falls back to
+    the next one, and the host remembers the one that worked."""
+    import types
+    tried = []
+    class R:
+        def __init__(self, code, hdr): self.status_code, self.headers, self.url = code, hdr, "u"
+    def req(method, url, impersonate=None, **kw):
+        tried.append(impersonate)
+        return R(403, {"cf-mitigated": "challenge"}) if impersonate.startswith("chrome") else R(200, {})
+    fake = types.SimpleNamespace(request=req, exceptions=types.SimpleNamespace(Timeout=TimeoutError, RequestException=OSError))
+    saved = (bot._cffi, dict(bot._FP_PROFILE))
+    bot._cffi = fake
+    try:
+        r1 = bot._send("GET", "https://ats.rippling.com/api/v2/board/x/jobs")
+        first = list(tried); tried.clear()
+        r2 = bot._send("GET", "https://ats.rippling.com/api/v2/board/y/jobs")
+    finally:
+        bot._cffi = saved[0]; bot._FP_PROFILE.clear(); bot._FP_PROFILE.update(saved[1])
+    return [("profile: falls back past a challenged Chrome", r1.status_code == 200 and first == ["chrome", "safari"]),
+            ("profile: remembers what worked for the host", r2.status_code == 200 and tried == ["safari"])]
+
+
+def workday_maintenance_cases():
+    """Workday's "currently unavailable" page is reported as maintenance, not
+    as a JSON error."""
+    import types
+    page = types.SimpleNamespace(status_code=200, url="u", headers={"content-type": "text/html"},
+                                 text="<html><title>Workday is currently unavailable.</title></html>")
+    saved = (bot._send, bot.time.sleep, dict(bot._HOST_NEXT))
+    bot._send, bot.time.sleep = (lambda method, url, **kw: page), (lambda x: None)
+    err = None
+    try:
+        bot._request("GET", "https://sprinklr.wd1.myworkdayjobs.com/careers/siteMap.xml")
+    except Exception as e:
+        err = e
+    finally:
+        bot._send, bot.time.sleep = saved[:2]; bot._HOST_NEXT.clear(); bot._HOST_NEXT.update(saved[2])
+    return [("workday maintenance: named as such", isinstance(err, bot.WorkdayMaintenance) and "wd1" in str(err))]
+
+
 def icims_linkedin_cases():
     """Offline iCIMS boards (Booking, AMD…) are searched on LinkedIn by name,
     like Workday boards behind the bot check; they drop out once back."""
@@ -1018,7 +1059,7 @@ def main():
         if got != want:
             failed += 1
             print(f"FAIL want={want} got={got}: {title!r} @ {loc!r}")
-    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + fingerprint_cases() + icims_linkedin_cases() + greenhouse_search_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases() + intel_cases() + apply_kit_cases()
+    extra = boilerplate_cases() + backfill_cases() + health_cases() + pay_tier_cases() + reason_cases() + workday_facet_cases() + portal_cases() + workday_sitemap_cases() + catchup_cases() + workday_lane_cases() + workday_penalty_cases() + workday_challenge_cases() + fingerprint_cases() + fingerprint_profile_cases() + workday_maintenance_cases() + icims_linkedin_cases() + greenhouse_search_cases() + source_fix_cases() + blocked_source_cases() + india_feed_cases() + format_tier_linkedin_cases() + workday_blocked_cases() + intel_cases() + apply_kit_cases()
     for name, ok in extra:
         if not ok:
             failed += 1
